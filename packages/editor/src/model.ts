@@ -1,5 +1,6 @@
 import type { SectionDefinition } from './define-section.js'
 import type { ContentTypes } from './content-types.js'
+import type { LocalesOptions } from './locales.js'
 import type { ContentVersioning } from './migrate.js'
 import type { SiteDefinition } from './site.js'
 import type { ThemeDefinition } from './theme.js'
@@ -31,4 +32,9 @@ export interface ContentModel extends ContentVersioning {
    * 404 page and `pages` are built in and need no entry here. Default: only the built-in ones.
    */
   types?: ContentTypes
+  /**
+   * The site's languages, from `defineLocales`: `{ default: 'en', list: ['en', 'de'] }`. The default keeps today's paths
+   * and addresses; the others live under `content/<locale>/` and `/<locale>/`. Default: one language, no locales.
+   */
+  locales?: LocalesOptions
 }

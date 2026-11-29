@@ -78,6 +78,20 @@ export type {
   SortRule,
   TypeOptions,
 } from './content-types.js'
+export {
+  LOCALE_CODE,
+  SITE_LOCALE_KEYS,
+  createTranslator,
+  defineLocales,
+  localeDir,
+  localePath,
+  localizedKey,
+  mergeSiteOverlay,
+  resolveLocales,
+  siteKey,
+  siteOverlayIssues,
+} from './locales.js'
+export type { Dictionary, LocalesOptions, ResolvedLocales, TranslatorOptions } from './locales.js'
 export { findRoute, isDraft, matchPath, siteRoutes } from './routing.js'
 export type { ListedEntry, ListingRoute, PageRoute, Pagination, PathMatch, Route, RouteOptions, SiteContent } from './routing.js'
 export { API_PREFIX } from './model.js'

@@ -20,8 +20,8 @@ export { githubStore } from './github-store.js'
 export type { GithubStoreOptions } from './github-store.js'
 export type { ContentStore, FileStoreOptions, StoreOperation, UploadStore } from './store.js'
 
-export { loadContent, loadPages, loadSite } from './load.js'
-export type { LoadOptions, LoadedContent } from './load.js'
+export { loadContent, loadLocaleSite, loadPages, loadSite } from './load.js'
+export type { LoadOptions, LoadedContent, LocaleContent } from './load.js'
 
 export { bearminionHostedEditor } from './hosted-integration.js'
 export type { HostedEditorIntegrationOptions } from './hosted-integration.js'
