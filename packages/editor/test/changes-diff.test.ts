@@ -10,6 +10,8 @@ describe('version diff', () => {
     expect(fieldName('props.heading')).toBe('heading')
     expect(fieldName('props.someNewThing')).toBe('some new thing')
     expect(fieldName('seo.title')).toBe('SEO title')
+    expect(fieldName('links.4.href')).toBe('link 5')
+    expect(fieldName('links.4.label')).toBe('link 5 › text')
   })
 
   it('describes a page: sections added and removed, then each changed value with its raw path', () => {
