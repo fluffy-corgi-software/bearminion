@@ -1352,6 +1352,12 @@ function freeKey(slug: string, ...lists: readonly StoredPage[][]): string {
   return `${slug}-${n}`
 }
 
+/**
+ * Where a write across languages goes: the default locale's store, with full keys. In pull-request mode that is one
+ * pull request for translation links (`translations`), so a linked pair is reviewed and merged together.
+ */
+const translationScope = (context: EditorContext): EditorContext => scoped(rootOf(context), 'translations')
+
 /** The full store key of `key` (as the handlers write it) in `code`, for one write across languages. */
 function fullKey(context: EditorContext, code: string, key: string): string {
   return localizedKey(rootOf(context).locales ?? null, code, key)
@@ -1465,7 +1471,7 @@ async function createTranslation(
     const read = await readDocument(context, singleDocument(context, type))
     if (read.response) return read.response
     const copy = withoutKey(retitled(read.document as Entry, type.slug), 'translation')
-    await writeDocuments(rootOf(context), [[fullKey(context, input.locale, type.key), copy]])
+    await writeDocuments(translationScope(context), [[fullKey(context, input.locale, type.key), copy]])
     return json(201, { locale: input.locale, slug: type.slug, path: localePath(locales, input.locale, type.path) })
   }
   const { type } = target
@@ -1495,7 +1501,7 @@ async function createTranslation(
   if (!validated.success) return validation(fieldIssues(validated.error))
   const writes: [string, unknown][] = [[fullKey(context, input.locale, entryKey(type, slug)), validated.data]]
   if (found.page.translation === undefined) writes.push([fullKey(context, here, found.key), { ...found.page, translation: key }])
-  await writeDocuments(rootOf(context), writes)
+  await writeDocuments(translationScope(context), writes)
   return json(201, { locale: input.locale, slug, key, path: localePath(locales, input.locale, entryPath(type, slug)) })
 }
 
@@ -1528,7 +1534,7 @@ async function linkTranslation(
   const writes: [string, unknown][] = []
   if (mine.page.translation !== key) writes.push([fullKey(context, here, mine.key), { ...mine.page, translation: key }])
   if (other.page.translation !== key) writes.push([fullKey(context, input.locale, other.key), { ...other.page, translation: key }])
-  if (writes.length > 0) await writeDocuments(rootOf(context), writes)
+  if (writes.length > 0) await writeDocuments(translationScope(context), writes)
   return json(200, { key, linked: [target.slug, otherSlug] })
 }
 
@@ -1539,7 +1545,7 @@ async function unlinkTranslation(context: EditorContext, target: TranslationTarg
   const mine = own.find((entry) => entry.page.slug === target.slug)
   if (!mine) return problem(404, 'not_found', `No ${noun(target.type)} with slug "${target.slug}".`)
   if (mine.page.translation !== undefined) {
-    await writeDocuments(rootOf(context), [[fullKey(context, here, mine.key), withoutKey(mine.page, 'translation')]])
+    await writeDocuments(translationScope(context), [[fullKey(context, here, mine.key), withoutKey(mine.page, 'translation')]])
   }
   return json(200, { unlinked: target.slug })
 }

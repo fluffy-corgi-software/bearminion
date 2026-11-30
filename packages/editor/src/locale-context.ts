@@ -15,6 +15,16 @@ export function isSharedKey(key: string): boolean {
   return key.startsWith('/') || SHARED.test(key)
 }
 
+/**
+ * The pull-request scope of an edit in `code`, so a German edit never lands in the English one's pull request:
+ * `page:about` is `page:de:about`, `site` is `site:de`, `blog:_listing` is `blog:de:_listing`. Uploads are shared.
+ */
+export function localizeScope(scope: string, code: string): string {
+  if (scope === 'uploads') return scope
+  const at = scope.indexOf(':')
+  return at === -1 ? `${scope}:${code}` : `${scope.slice(0, at)}:${code}:${scope.slice(at + 1)}`
+}
+
 /** `store`, with every content key moved under `code/`. */
 export function localeStore(store: ContentStore, code: string): ContentStore {
   const at = (key: string) => (isSharedKey(key) ? key : `${code}/${key}`)
@@ -33,7 +43,7 @@ export function localeStore(store: ContentStore, code: string): ContentStore {
   }
   if (store.scoped) {
     const scoped = store.scoped.bind(store)
-    wrapped.scoped = (scope) => localeStore(scoped(scope), code)
+    wrapped.scoped = (scope) => localeStore(scoped(localizeScope(scope, code)), code)
   }
   return wrapped
 }

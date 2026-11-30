@@ -39,9 +39,10 @@ const pathname = `/${Astro.params.slug ?? ''}`
 const live = Astro.locals.bearminion
 let { site, route, alternates = [] } = Astro.props as Partial<Props>
 if (live) {
-  site = (await live.content.getSite()) as Site
   route = await live.content.getRoute(pathname)
   if (!route || route.path === '/404') return Astro.rewrite('/404')
+  site = (await live.content.getSite(route.locale)) as Site
+  alternates = await live.content.getAlternates(route)
 } else if (!route) {
   // A server build has no props: a visitor to a hosted editor with `signIn: 'optional'` gets the build's content.
   route = await getRoute(pathname)
