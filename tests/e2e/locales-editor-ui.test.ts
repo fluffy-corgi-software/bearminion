@@ -72,8 +72,9 @@ describe('locales in the editor UI', () => {
     // About is linked to Über uns already, so only the other English pages are offered.
     const link = missing.getByRole('combobox', { name: 'Link to a page in English' })
     await link.selectOption('preview')
-    await expect.poll(() => site.readJson('content/de/pages/nur-deutsch.json').translation).toBe('preview')
-    expect(site.readJson('content/pages/preview.json').translation).toBe('preview')
+    // The two now share a key: the open page's slug, since neither had one.
+    await expect.poll(() => site.readJson('content/de/pages/nur-deutsch.json').translation).toBe('nur-deutsch')
+    expect(site.readJson('content/pages/preview.json').translation).toBe('nur-deutsch')
     await page.close()
   }, 60_000)
 
@@ -85,7 +86,9 @@ describe('locales in the editor UI', () => {
     await expect.poll(async () => card.locator('[data-locale="de"]').textContent()).toContain('Start')
     await page.close()
 
-    site.writeJson('content/pages/contact.json', { ...site.readJson('content/pages/about.json'), slug: 'contact', title: 'Contact' })
+    // A copy of About without its translation key: Contact starts untranslated.
+    const { translation: _key, ...about } = site.readJson('content/pages/about.json')
+    site.writeJson('content/pages/contact.json', { ...about, slug: 'contact', title: 'Contact' })
     const next = await browser.newPage()
     await openClean(next, origin, '/contact')
     const row = (await pageTab(next)).locator('[data-locale="de"]')
