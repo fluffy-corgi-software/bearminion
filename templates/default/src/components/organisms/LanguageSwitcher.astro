@@ -1,0 +1,53 @@
+---
+import type { Alternate } from 'bearminion'
+
+/**
+ * Links to the page in the site's other languages: to its translation when it has one, otherwise to that language's
+ * home page. Drawn only when the site shows the switcher (Site settings) and has more than one language.
+ */
+interface Props {
+  alternates: Alternate[]
+  /** The list's accessible name, such as "Language". */
+  label: string
+  class?: string
+}
+
+const { alternates, label, class: className } = Astro.props
+
+/** The language's own name for itself: Deutsch, Polski, Français. */
+function nameOf(code: string): string {
+  try {
+    const name = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code
+    return name.charAt(0).toLocaleUpperCase(code) + name.slice(1)
+  } catch {
+    return code
+  }
+}
+---
+
+{
+  alternates.length > 1 && (
+    <nav aria-label={label} data-language-switcher class:list={['flex items-center', className]}>
+      <ul class="flex items-center gap-1 rounded-full p-1 shadow-[inset_0_0_0_1px_var(--line)]">
+        {alternates.map((alternate) => (
+          <li>
+            <a
+              href={alternate.path}
+              hreflang={alternate.locale}
+              lang={alternate.locale}
+              title={nameOf(alternate.locale)}
+              aria-current={alternate.current ? 'page' : undefined}
+              class:list={[
+                'inline-flex h-8 min-w-10 items-center justify-center rounded-full px-2 font-mono text-xs uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                alternate.current ? 'bg-fg text-bg' : 'text-muted hover:text-fg',
+              ]}
+            >
+              <span aria-hidden="true">{alternate.locale}</span>
+              <span class="sr-only">{nameOf(alternate.locale)}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

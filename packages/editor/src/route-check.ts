@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { resolveTypes } from './content-types.js'
 import { loadContent } from './load.js'
+import { resolveLocales } from './locales.js'
 import type { ContentModel } from './model.js'
 import { normalizePath, siteRoutes } from './routing.js'
 
@@ -22,6 +23,13 @@ function declaresTypes(model: Pick<ContentModel, 'types'>): boolean {
   return types.multi.length > 1 || types.singles.some((type) => !type.builtIn)
 }
 
+/** True when the model declares a locale besides the default, whose pages a route file from before 1.27 does not build. */
+function declaresLocales(model: Pick<ContentModel, 'locales' | 'types'>): boolean {
+  return (resolveLocales(model)?.others.length ?? 0) > 0
+}
+
+export const LOCALES_UPGRADE_DOCS = 'https://docs.bearminion.com/locales/#upgrading'
+
 /** `blog/first/`, `/blog/first/index.html` and `blog/first.html` are all the address `/blog/first`. */
 function emittedPath(pathname: string): string {
   const trimmed = pathname.replace(/(^|\/)index\.html$/, '').replace(/\.html$/, '')
@@ -33,21 +41,31 @@ function emittedPath(pathname: string): string {
  * the `pathname` of every page Astro built. Empty for a model that declares nothing of its own.
  */
 export function missingRoutes(model: ContentModel, contentDir: string, emitted: readonly string[]): string[] {
-  if (!declaresTypes(model)) return []
+  if (!declaresTypes(model) && !declaresLocales(model)) return []
   const types = resolveTypes(model)
   const builtIn = new Set([types.home.id, types.notFound.id, types.pages.id])
   const content = loadContent(contentDir, model)
   const lang = (content.site as { lang?: unknown }).lang
   const built = new Set(emitted.map(emittedPath))
-  return siteRoutes(model, content, typeof lang === 'string' ? { locale: lang } : {})
-    .filter((route) => !builtIn.has(route.type))
-    .map((route) => route.path)
-    .filter((routePath) => !built.has(routePath))
+  return (
+    siteRoutes(model, content, typeof lang === 'string' ? { locale: lang } : {})
+      // Another locale's pages are new addresses too, whatever their type.
+      .filter((route) => !builtIn.has(route.type) || (route.locale !== undefined && route.locale !== resolveLocales(model)?.default))
+      .map((route) => route.path)
+      .filter((routePath) => !built.has(routePath))
+  )
 }
 
-export function missingRoutesMessage(missing: readonly string[]): string {
+export function missingRoutesMessage(missing: readonly string[], model?: ContentModel): string {
   const shown = missing.slice(0, 10).join(', ')
   const more = missing.length > 10 ? ` and ${missing.length - 10} more` : ''
+  if (model && declaresLocales(model) && !declaresTypes(model)) {
+    return (
+      `The content model declares locales, but the build wrote no page for: ${shown}${more}. ` +
+      `${ROUTE_FILE} and src/lib/content.ts are the starter's files from before locales. ` +
+      `Update the site's files with \`npx bearminion add locale --files-only\`, then build again. ${LOCALES_UPGRADE_DOCS}`
+    )
+  }
   return (
     `The content model declares content types, but the build wrote no page for: ${shown}${more}. ` +
     `${ROUTE_FILE} is the starter's file from before content types and knows only pages. ` +
@@ -61,7 +79,9 @@ export function missingRoutesMessage(missing: readonly string[]): string {
  * and there is no list of built pages to compare.
  */
 export function staleRouteFile(model: ContentModel, root: string): string | undefined {
-  if (!declaresTypes(model)) return undefined
+  const types = declaresTypes(model)
+  const locales = declaresLocales(model)
+  if (!types && !locales) return undefined
   const file = path.join(root, ROUTE_FILE)
   let source: string
   try {
@@ -70,7 +90,13 @@ export function staleRouteFile(model: ContentModel, root: string): string | unde
   } catch {
     return undefined
   }
-  if (source.includes('getRoute')) return undefined
+  if (locales && !source.includes('routeAlternates')) {
+    return (
+      `The content model declares locales, but ${ROUTE_FILE} is the starter's file from before locales: ` +
+      `pages of other languages will answer 404. Update the site's files with \`npx bearminion add locale --files-only\`. ${LOCALES_UPGRADE_DOCS}`
+    )
+  }
+  if (!types || source.includes('getRoute')) return undefined
   return (
     `The content model declares content types, but ${ROUTE_FILE} is the starter's file from before content types: ` +
     `entries, singles and listing pages will answer 404. Update the site's files with ` +

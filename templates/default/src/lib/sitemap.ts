@@ -1,3 +1,5 @@
+import { hreflangLinks, resolveLocales, routeAlternates, type ContentModel, type Route } from 'bearminion'
+
 export interface SitemapPage {
   slug: string
   seo: {
@@ -44,5 +46,39 @@ export function createSitemapFilter(pages: readonly (SitemapPage | SitemapRoute)
       pathname = pageUrl
     }
     return indexable.has(normalizePathname(pathname))
+  }
+}
+
+/** One sitemap entry as `@astrojs/sitemap` hands it to `serialize`, with the alternates it may carry. */
+interface SitemapEntry {
+  url: string
+  links?: { url: string; lang: string }[]
+}
+
+/**
+ * The `serialize` option of `@astrojs/sitemap` for a site with locales: each page that is published in more than one
+ * language lists its translations (`xhtml:link`), the same set as its `hreflang` tags. Nothing for a site in one
+ * language, so its sitemap stays as it was.
+ */
+export function createSitemapAlternates(
+  model: ContentModel,
+  routes: readonly Route[],
+  siteUrl: string,
+): { serialize?: <TEntry extends SitemapEntry>(entry: TEntry) => TEntry } {
+  if (!resolveLocales(model)) return {}
+  const byPath = new Map(routes.map((route) => [route.path, route]))
+  return {
+    serialize(entry) {
+      let pathname: string
+      try {
+        pathname = normalizePathname(new URL(entry.url).pathname)
+      } catch {
+        return entry
+      }
+      const route = byPath.get(pathname)
+      const links = route ? hreflangLinks(routeAlternates(model, routes, route)) : []
+      if (links.length === 0) return entry
+      return { ...entry, links: links.map((link) => ({ url: new URL(link.path, siteUrl).href, lang: link.hreflang })) }
+    },
   }
 }

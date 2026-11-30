@@ -1,5 +1,5 @@
 ---
-import type { Route } from 'bearminion'
+import { routeAlternates, type Alternate, type Route } from 'bearminion'
 import EntryList from '../components/organisms/EntryList.astro'
 import Pagination from '../components/organisms/Pagination.astro'
 import type { Site } from '../components/organisms/site-definition'
@@ -7,52 +7,59 @@ import type { Section } from '../components/sections/definitions'
 import SectionList from '../components/sections/SectionList.astro'
 import Base from '../layouts/Base.astro'
 import { getRoute, getRoutes, getSite } from '../lib/content'
+import { contentModel } from '../lib/content-model'
 
 export async function getStaticPaths() {
-  const site = await getSite()
-  // Pages, and the entries, singles and listing pages of the content types declared in content-model.ts.
+  // Pages, and the entries, singles and listing pages of the content types declared in content-model.ts, in every
+  // language the model declares (`/de/uber-uns`). Each language draws with its own site settings.
   // 404.json is rendered by src/pages/404.astro, so Astro emits /404.html instead of /404/index.html.
-  const routes = (await getRoutes()).filter((route) => route.path !== '/404')
+  const all = await getRoutes()
+  const routes = all.filter((route) => route.path !== '/404')
+  const sites = new Map<string | undefined, Site>()
+  for (const route of routes) if (!sites.has(route.locale)) sites.set(route.locale, await getSite(route.locale))
 
   return routes.map((route) => ({
     params: {
       // The home page is published at `/`. An entry's address has two segments, such as `blog/first-post`.
       slug: route.path === '/' ? undefined : route.path.slice(1),
     },
-    props: { site, route },
+    props: { site: sites.get(route.locale) as Site, route, alternates: routeAlternates(contentModel, all, route) },
   }))
 }
 
 interface Props {
   site: Site
   route: Route
+  /** The page in the site's other languages, for the language switcher and `hreflang`. Empty in one language. */
+  alternates: Alternate[]
 }
 
 const pathname = `/${Astro.params.slug ?? ''}`
 // The hosted editor draws the repository's current content (`Astro.locals.bearminion`); a static build uses the props.
 const live = Astro.locals.bearminion
-let { site, route } = Astro.props as Partial<Props>
+let { site, route, alternates = [] } = Astro.props as Partial<Props>
 if (live) {
   site = (await live.content.getSite()) as Site
   route = await live.content.getRoute(pathname)
   if (!route || route.path === '/404') return Astro.rewrite('/404')
 } else if (!route) {
   // A server build has no props: a visitor to a hosted editor with `signIn: 'optional'` gets the build's content.
-  site = await getSite()
   route = await getRoute(pathname)
   if (!route || route.path === '/404') return Astro.rewrite('/404')
+  site = await getSite(route.locale)
+  alternates = routeAlternates(contentModel, await getRoutes(), route)
 }
 if (!site || !route) throw new Error(`No content for ${Astro.url.pathname}.`)
 const page = route.page
 ---
 
-<Base site={site} page={page}>
+<Base site={site} page={page} alternates={alternates}>
   <SectionList sections={page.sections as Section[]} motion={site.theme.motion} />
   {
     route.kind === 'listing' && (
       <>
         <EntryList entries={route.entries} heading={page.sections.length === 0 ? page.title : undefined} lang={site.lang ?? 'en'} />
-        <Pagination pagination={route.pagination} />
+        <Pagination pagination={route.pagination} lang={site.lang ?? 'en'} />
       </>
     )
   }

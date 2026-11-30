@@ -7,6 +7,7 @@ import LogoMark from '../atoms/LogoMark.astro'
 import PoweredBy from '../atoms/PoweredBy.astro'
 import Typography from '../atoms/Typography.astro'
 import FooterLinks from './FooterLinks.astro'
+import { translator } from '../../lib/i18n'
 
 interface Props {
   site: Site
@@ -15,6 +16,7 @@ interface Props {
 }
 
 const { site, consentLabel } = Astro.props
+const t = translator(site.lang ?? 'en')
 const { variant, tone, text, legal, badge, columns } = site.footer
 // Only `false` hides the credit, so a site.json written before the option existed keeps showing it.
 const poweredBy = site.footer.poweredBy !== false
@@ -127,7 +129,7 @@ const wordmark = splitMarkedText(site.name, site.nameMarks)
             {poweredBy && <PoweredBy />}
           </div>
           <a href="#content" class="transition-colors hover:text-fg">
-            Back to top ↑
+            {t('footer.backToTop')}
           </a>
         </div>
         <p

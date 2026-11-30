@@ -72,7 +72,7 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
           contentDir,
           pages.map((page) => page.pathname),
         )
-        if (missing.length > 0) throw new Error(missingRoutesMessage(missing))
+        if (missing.length > 0) throw new Error(missingRoutesMessage(missing, options))
       },
       'astro:server:setup'({ server, logger }) {
         const context = resolveEditorContext(options, server.config.root)

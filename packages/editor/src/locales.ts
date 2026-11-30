@@ -1,4 +1,5 @@
 import { HOME_SLUG, NOT_FOUND_SLUG, PAGES_TYPE, SINGLES_DIR, resolveTypes, type ContentTypes } from './content-types.js'
+import type { SiteDefinition, SiteOf } from './site.js'
 import { PAGES_DIR } from './store-core.js'
 
 /*
@@ -213,15 +214,57 @@ export function siteOverlayIssues(overlay: unknown): OverlayIssue[] {
   return issues
 }
 
-/** `site.json` with a locale's overrides laid over it. Objects merge key by key; a list or a text replaces what was there. */
+/**
+ * `site.json` with a locale's overrides laid over it. Objects merge key by key; a list or a text replaces what was there.
+ * A translated `name` drops the default's marks (they point into the other text) unless the overrides bring their own.
+ */
 export function mergeSiteOverlay(base: unknown, overlay: unknown): unknown {
-  if (!isRecord(base) || !isRecord(overlay)) return overlay === undefined ? base : overlay
-  const merged: Record<string, unknown> = { ...base }
-  for (const [key, value] of Object.entries(overlay)) {
-    merged[key] = isRecord(value) && isRecord(base[key]) ? mergeSiteOverlay(base[key], value) : value
+  const merged = mergeObjects(base, overlay)
+  if (isRecord(merged) && isRecord(overlay) && 'name' in overlay && !('nameMarks' in overlay)) {
+    delete merged.nameMarks
+    delete merged.nameEm
   }
   return merged
 }
+
+function mergeObjects(base: unknown, overlay: unknown): unknown {
+  if (!isRecord(base) || !isRecord(overlay)) return overlay === undefined ? base : overlay
+  const merged: Record<string, unknown> = { ...base }
+  for (const [key, value] of Object.entries(overlay)) {
+    merged[key] = isRecord(value) && isRecord(base[key]) ? mergeObjects(base[key], value) : value
+  }
+  return merged
+}
+
+/**
+ * The site settings of `code`: the default locale's settings (as validated, from `site.json`) with that locale's
+ * overrides (`site.<code>.json`, raw) laid over them, validated again, with `lang` set to the code.
+ */
+export function localizeSite<TDefinition extends SiteDefinition>(
+  definition: TDefinition,
+  base: SiteOf<TDefinition>,
+  overlay: unknown,
+  code: string,
+): SiteOf<TDefinition> {
+  const own = overlay ?? {}
+  const issues = siteOverlayIssues(own)
+  if (issues.length > 0) {
+    throw new LocalesError(`site.${code}.json: ${issues.map((issue) => issue.message).join(' ')}`)
+  }
+  const merged = mergeSiteOverlay(base, own) as Record<string, unknown>
+  return definition.schema.parse({ ...merged, lang: code }) as SiteOf<TDefinition>
+}
+
+/** The name of a locale's Astro collection: `bm-de-pages`, `bm-de-listings`, `bm-de-singles`, `bm-de-type-blog`. */
+export function localeCollection(code: string, name: 'pages' | 'listings' | 'singles' | `type-${string}`): string {
+  return `bm-${code}-${name}`
+}
+
+/**
+ * The Astro collection of every locale's `site.<code>.json`, entry id = the code. It also reads `site.json` (as
+ * `_default`, unused), so a site whose languages have no overrides yet still matches a file.
+ */
+export const LOCALE_SITES_COLLECTION = 'bm-locale-sites'
 
 export interface TranslatableDocument {
   slug: string

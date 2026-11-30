@@ -1,5 +1,5 @@
 ---
-import { hasJsonLdId, mergeJsonLd, siteJsonLdIds, type Page } from 'bearminion'
+import { hasJsonLdId, hreflangLinks, mergeJsonLd, siteJsonLdIds, type Alternate, type Page } from 'bearminion'
 import type { Site } from '../organisms/site-definition'
 import { isRemote, resolveLocalAsset } from '../../lib/assets'
 import { editing } from '../../lib/editing'
@@ -8,9 +8,11 @@ interface Props {
   site: Site
   page: Page
   pathname: string
+  /** The page in the site's other languages. Only translations that are published become `hreflang` links. */
+  alternates?: Alternate[]
 }
 
-const { site, page, pathname } = Astro.props
+const { site, page, pathname, alternates = [] } = Astro.props
 
 function resolveAgainstSite(value: string): string {
   if (/^https?:\/\//i.test(value)) return value
@@ -51,12 +53,14 @@ const webPage = {
 }
 // A page's own JSON-LD replaces only the generated WebPage. Blocks with the same @id are emitted once, the page's first.
 const blocks = mergeJsonLd(siteBlocks, page.seo.jsonLd ?? [webPage])
+const hreflang = hreflangLinks(alternates).map((link) => ({ hreflang: link.hreflang, href: new URL(link.path, site.url).href }))
 ---
 
 <title>{title}</title>
 <meta name="description" content={description} />
 <link rel="canonical" href={canonical} />
 <meta name="robots" content={robots} />
+{hreflang.map((link) => <link rel="alternate" hreflang={link.hreflang} href={link.href} />)}
 <meta property="og:site_name" content={site.name} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />

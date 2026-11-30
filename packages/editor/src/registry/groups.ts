@@ -35,10 +35,40 @@ export const TYPES_GROUP: RegistryGroup = {
     'src/components/organisms/EntryList.astro',
     'src/components/organisms/Pagination.astro',
     'src/content.config.ts',
+    // The listing's labels come from the theme's texts since 1.27.
+    'src/i18n/en.json',
     'src/lib/content.ts',
+    'src/lib/i18n.ts',
     'src/lib/sitemap.ts',
     'src/pages/[...slug].astro',
   ],
 }
 
-export const GROUPS: Record<string, RegistryGroup> = { hosted: HOSTED_GROUP, types: TYPES_GROUP }
+/**
+ * What a site made before locales needs in its own files to publish more than one language: the routes and content
+ * readers that know `content/<locale>/`, the theme's texts, `hreflang`, and the language switcher in the header.
+ * `astro.config.ts` is the site's own; the docs show the line that adds the sitemap's alternates.
+ */
+export const LOCALES_GROUP: RegistryGroup = {
+  label: 'Locales',
+  description: "The starter's files that publish more than one language: routes, the theme's texts, hreflang and the language switcher.",
+  files: [
+    'src/components/organisms/EntryList.astro',
+    'src/components/organisms/Footer.astro',
+    'src/components/organisms/Header.astro',
+    'src/components/organisms/LanguageSwitcher.astro',
+    'src/components/organisms/MobileBranch.astro',
+    'src/components/organisms/MobileMenu.astro',
+    'src/components/organisms/Pagination.astro',
+    'src/components/seo/Seo.astro',
+    'src/content.config.ts',
+    'src/i18n/en.json',
+    'src/layouts/Base.astro',
+    'src/lib/content.ts',
+    'src/lib/i18n.ts',
+    'src/lib/sitemap.ts',
+    'src/pages/[...slug].astro',
+  ],
+}
+
+export const GROUPS: Record<string, RegistryGroup> = { hosted: HOSTED_GROUP, types: TYPES_GROUP, locales: LOCALES_GROUP }

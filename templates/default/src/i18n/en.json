@@ -1,0 +1,11 @@
+{
+  "skipToContent": "Skip to content",
+  "languages.label": "Language",
+  "pagination.label": "Pages",
+  "pagination.previous": "Previous",
+  "pagination.next": "Next",
+  "pagination.page": "Page {page}",
+  "entries.empty": "Nothing here yet.",
+  "footer.backToTop": "Back to top ↑",
+  "menu.showLinks": "Show links under {label}"
+}

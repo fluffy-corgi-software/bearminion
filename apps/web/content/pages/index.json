@@ -7,7 +7,7 @@
       "props": {
         "badge": {
           "href": "https://github.com/langehelp-software/bearminion/releases",
-          "tag": "BearMinion 1.26",
+          "tag": "BearMinion 1.27",
           "text": "Section spacing: None, Half or Full"
         },
         "button": false,

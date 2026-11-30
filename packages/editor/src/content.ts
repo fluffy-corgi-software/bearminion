@@ -14,6 +14,7 @@ import {
   type ContentType,
   type ResolvedTypes,
 } from './content-types.js'
+import { LOCALE_SITES_COLLECTION, localeCollection, resolveLocales } from './locales.js'
 import { DEFAULT_CONTENT_DIR, type ContentModel } from './model.js'
 import { CONTENT_COLLECTIONS_MARKER } from './reload.js'
 import { createMigrator, type ContentMigrator, type DocumentKind } from './migrate.js'
@@ -108,6 +109,68 @@ export function contentCollections<TModel extends ContentModel>(model: TModel, o
     }
   }
   const tuned = resolved.pages.fields !== null || resolved.pages.sections !== null
+  const pagesSchema = (
+    tuned
+      ? // `pages` has fields or a section list of its own, which the home and 404 pages stored beside it do not follow.
+        bySlug((slug) => pageType(resolved, slug), documentSchema, '')
+      : upgraded(
+          migrator,
+          'page',
+          options.tolerateOrphans ? createTolerantPageSchema(model.sections) : createPageSchema<TModel['sections']>(model.sections),
+          (raw) => pageType(resolved, slugOf(raw)).id,
+        )
+  ) as ReturnType<typeof createPageSchema<TModel['sections']>>
+
+  // Every other locale gets the same collections under its own names, from `content/<code>/`, plus its site overrides.
+  const others = resolveLocales(model)?.others ?? []
+  if (others.length > 0) {
+    types[LOCALE_SITES_COLLECTION] = {
+      loader: glob({
+        pattern: ['site.json', ...others.map((code) => `site.${code}.json`)],
+        base: directoryUrl(contentDir),
+        generateId: ({ entry }) => (entry === 'site.json' ? '_default' : entry.slice('site.'.length, -'.json'.length)),
+      }),
+      // Checked when merged (`localizeSite`), where the message can name the language.
+      schema: z.record(z.string(), z.unknown()),
+    }
+  }
+  for (const code of others) {
+    const localeDir = path.join(contentDir, code)
+    types[localeCollection(code, 'pages')] = {
+      loader: glob({ pattern: '*.json', base: directoryUrl(path.join(localeDir, 'pages')), generateId: ({ data }) => String(data.slug) }),
+      schema: pagesSchema,
+    }
+    for (const type of declared) {
+      types[localeCollection(code, `type-${type.id}`)] = {
+        loader: glob({
+          pattern: ['*.json', '!_*.json'],
+          base: directoryUrl(path.join(localeDir, type.dir)),
+          generateId: ({ data }) => String(data.slug),
+        }),
+        schema: documentSchema(type),
+      }
+    }
+    if (listed.length > 0) {
+      types[localeCollection(code, 'listings')] = {
+        loader: glob({
+          pattern: listed.map((type) => `${type.dir}/${LISTING_FILE}`),
+          base: directoryUrl(localeDir),
+          generateId: ({ entry }) => entry.split('/')[0] ?? entry,
+        }),
+        schema: upgraded(migrator, 'page', createListingSchema(model.sections, { tolerateOrphans }), LISTING_MIGRATION_TYPE),
+      }
+    }
+    if (singles.length > 0) {
+      types[localeCollection(code, 'singles')] = {
+        loader: glob({
+          pattern: singles.map((type) => `${type.id}.json`),
+          base: directoryUrl(path.join(localeDir, SINGLES_DIR)),
+          generateId: ({ entry }) => entry.replace(/\.json$/, ''),
+        }),
+        schema: bySlug((slug) => singles.find((type) => type.slug === slug), documentSchema, 'No single is declared for this file.'),
+      }
+    }
+  }
   return {
     types,
     pages: {
@@ -116,15 +179,7 @@ export function contentCollections<TModel extends ContentModel>(model: TModel, o
         base: directoryUrl(path.join(contentDir, 'pages')),
         generateId: ({ data }) => String(data.slug),
       }),
-      schema: (tuned
-        ? // `pages` has fields or a section list of its own, which the home and 404 pages stored beside it do not follow.
-          bySlug((slug) => pageType(resolved, slug), documentSchema, '')
-        : upgraded(
-            migrator,
-            'page',
-            options.tolerateOrphans ? createTolerantPageSchema(model.sections) : createPageSchema<TModel['sections']>(model.sections),
-            (raw) => pageType(resolved, slugOf(raw)).id,
-          )) as ReturnType<typeof createPageSchema<TModel['sections']>>,
+      schema: pagesSchema,
     },
     site: {
       loader: glob({ pattern: 'site.json', base: directoryUrl(contentDir), generateId: () => 'site' }),
@@ -133,7 +188,7 @@ export function contentCollections<TModel extends ContentModel>(model: TModel, o
   }
 }
 
-export { LISTINGS_COLLECTION, SINGLES_COLLECTION }
+export { LISTINGS_COLLECTION, LOCALE_SITES_COLLECTION, SINGLES_COLLECTION, localeCollection }
 
 function pageType(types: ResolvedTypes, slug: string): ContentType {
   return slug === types.home.slug ? types.home : slug === types.notFound.slug ? types.notFound : types.pages

@@ -52,6 +52,8 @@ const NEW: Record<string, string> = {
   'src/lib/sitemap.ts': 'export function createSitemapFilter(routes) {}\n',
   'src/components/organisms/EntryList.astro': '---\n---\n<ul></ul>\n',
   'src/components/organisms/Pagination.astro': '---\n---\n<nav></nav>\n',
+  'src/i18n/en.json': '{ "pagination.next": "Next" }\n',
+  'src/lib/i18n.ts': 'export function translator() {}\n',
 }
 const SECTIONS = 'src/components/sections'
 
@@ -104,7 +106,7 @@ describe('bearminion add type --files-only', () => {
     for (const [file, content] of Object.entries(NEW)) expect(read(root, file), file).toBe(content)
     expect(text).toContain(`update    ${ROUTE}`)
     expect(text).toContain('create    src/components/organisms/EntryList.astro')
-    expect(text).toContain('Wrote 6 files')
+    expect(text).toContain('Wrote 8 files')
     expect(Object.keys(JSON.parse(read(root, LOCK_FILE)).files)).toEqual(Object.keys(NEW).sort())
     // The site's own config is not written, and the person is told what it leaves out.
     expect(read(root, 'astro.config.ts')).toContain('content.pages')
@@ -171,7 +173,7 @@ describe('bearminion add blog', () => {
     expect(text).toContain(`create    ${TYPES_DIR}/blog.ts`)
     expect(text).toContain(`create    ${TYPES_INDEX}`)
     expect(text).toContain(`update    ${CONTENT_MODEL_PATH}`)
-    expect(text).toContain('Wrote 9 files')
+    expect(text).toContain('Wrote 11 files')
     expect(read(root, ROUTE)).toBe(NEW[ROUTE])
     expect(read(root, `${TYPES_DIR}/blog.ts`)).toBe(typeFileSource(PRESETS.blog as TypeSpec))
     expect(read(root, TYPES_INDEX)).toContain('export const siteTypes = defineTypes({\n  blog,\n})')
