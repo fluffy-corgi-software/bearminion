@@ -1,5 +1,6 @@
 import { type CollectionOptions, resolveCollections } from './collections.js'
 import { resolveTypes } from './content-types.js'
+import { resolveLocales } from './locales.js'
 import { createMigrator } from './migrate.js'
 import { DEFAULT_VIDEO_BYTE_LIMIT } from './videos.js'
 import { DEFAULT_CONTENT_DIR, DEFAULT_UPLOADS_DIR, DEFAULT_VIDEOS_DIR, type ContentModel } from './model.js'
@@ -103,6 +104,7 @@ export function resolveEditorContext(options: BearminionOptions | undefined, roo
     imageConvert: resolveConvert(options?.imageConvert),
     sections: options.sections,
     types: resolveTypes(options, pageRules),
+    locales: resolveLocales(options),
     site: options.site,
     theme: options.theme ?? defaultTheme,
     store: options.store ?? createFileStore({ root, contentDir, uploadsDir, videosDir }),

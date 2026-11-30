@@ -5661,3 +5661,49 @@ tbody .bm-tr-on:hover {
 .bm-history-body {
   padding-bottom: 64px;
 }
+
+/* Locales: the language picker over the canvas and the Page tab's Translations card. */
+.bm-language-picker select {
+  height: 32px;
+  border: 1px solid var(--bm-border);
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+}
+.bm-translations {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bm-translation,
+.bm-translation-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bm-translation > .bm-new-document-form {
+  flex-basis: 100%;
+}
+.bm-translation-lang {
+  min-width: 28px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.bm-translation-open {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.bm-translation-missing select {
+  max-width: 100%;
+}

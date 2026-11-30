@@ -13,15 +13,23 @@ const dictionaries: Record<string, Dictionary> = Object.fromEntries(
 )
 // Only a site with locales is told about missing texts: a one-language site in another language reads English as before.
 const multilingual = resolveLocales(contentModel as ContentModel) !== null
+/** Each missing file or text is reported once per server, not once per page drawn. */
+const reported = new Set<string>()
+
+function report(key: string, locale: string): void {
+  if (!multilingual || locale === 'en') return
+  const missingFile = !Object.hasOwn(dictionaries, locale)
+  const id = missingFile ? locale : `${locale}:${key}`
+  if (reported.has(id)) return
+  reported.add(id)
+  console.warn(
+    missingFile
+      ? `[bearminion] There is no src/i18n/${locale}.json: the theme's own texts show in English on ${locale} pages.`
+      : `[bearminion] src/i18n/${locale}.json has no text for "${key}"; using src/i18n/en.json.`,
+  )
+}
 
 /** `t(key)` for the language `lang` (the page's `site.lang`). */
 export function translator(lang: string) {
-  return createTranslator({
-    dictionaries,
-    locale: lang.toLowerCase(),
-    fallback: 'en',
-    onMissing: multilingual
-      ? (key, locale) => console.warn(`[bearminion] src/i18n/${locale}.json has no text for "${key}"; using src/i18n/en.json.`)
-      : undefined,
-  })
+  return createTranslator({ dictionaries, locale: lang.toLowerCase(), fallback: 'en', onMissing: report })
 }

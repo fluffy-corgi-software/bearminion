@@ -14,6 +14,7 @@ import type {
   SaveRequest,
   SaveResponse,
   SitePreview,
+  TranslationsInfo,
   UploadedImage,
   UploadedVideo,
   VersionCommit,
@@ -29,10 +30,30 @@ export const API = '/__bearminion/api'
 /** A response body, or the issues that explain why there is none. Network failures land here too. */
 export type ApiResult<T> = { ok: true; value: T } | { ok: false; status: number; message: string; issues: ApiIssue[] }
 
+/** The locale the editor edits, when it is not the site's default: every request then carries `?locale=`. */
+let requestLocale: string | null = null
+
+/** Edit `code` (another locale), or the default with null. Set once the editor knows the address it opened on. */
+export function setRequestLocale(code: string | null): void {
+  requestLocale = code
+}
+
+/** The locale requests go to, or null for the default. */
+export const currentLocale = (): string | null => requestLocale
+
+/** `path` in the locale the editor edits: `/about` stays, `/de/about` in `de`, and the home page of `de` is `/de`. */
+export function localeHref(path: string, code: string | null = requestLocale): string {
+  if (code === null) return path
+  return path === '/' ? `/${code}` : `/${code}${path}`
+}
+
+const withLocale = (path: string): string =>
+  requestLocale === null ? path : `${path}${path.includes('?') ? '&' : '?'}locale=${encodeURIComponent(requestLocale)}`
+
 async function request<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
   let response: Response
   try {
-    response = await fetch(`${API}${path}`, init)
+    response = await fetch(`${API}${withLocale(path)}`, init)
   } catch {
     return failure(0, 'The dev server did not answer.')
   }
@@ -99,6 +120,19 @@ export function uploadVideo(file: File) {
   body.set('file', file)
   return request<UploadedVideo>('/videos', { method: 'POST', body })
 }
+
+/** The open document in every language: `type` and, for an entry, its `slug` in the locale being edited. */
+export const getTranslations = (type: string, slug?: string) =>
+  request<TranslationsInfo>(`/translations?type=${segment(type)}${slug === undefined ? '' : `&slug=${segment(slug)}`}`)
+/** Copy the document to `locale` as a draft, linked to it. Answers where the copy is. */
+export const createTranslation = (body: { type: string; slug?: string; locale: string; newSlug?: string; title?: string }) =>
+  request<{ locale: string; slug: string; path: string }>('/translations', sendJson('POST', body))
+/** Link the entry to `other`, an entry of the same type in `locale`. */
+export const linkTranslation = (body: { type: string; slug: string; locale: string; other: string }) =>
+  request<{ key: string }>('/translations/link', sendJson('POST', body))
+/** Take the entry out of its translation set. The others stay linked to each other. */
+export const unlinkTranslation = (body: { type: string; slug: string }) =>
+  request<{ unlinked: string }>('/translations/unlink', sendJson('POST', body))
 
 export const getGit = () => request<GitInfo>('/git')
 /** Whether the form handlers the sections post to exist in `src/forms`. */

@@ -1,0 +1,46 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { starter } from './dev-server'
+
+/*
+ * A throwaway copy of the starter with its own content model, for tests of what a model declares (content types,
+ * locales). `node_modules` is linked to the starter's, so the copy runs the workspace's bearminion.
+ */
+
+export interface StarterCopy {
+  root: string
+  /** Read a JSON file of the copy, relative to its root. */
+  readJson: (file: string) => Record<string, unknown>
+  writeJson: (file: string, value: unknown) => void
+  remove: () => void
+}
+
+export function copyStarter(options: { label: string; imports?: string; model?: string }): StarterCopy {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), `bearminion-${options.label}-`))
+  fs.cpSync(starter, root, { recursive: true, filter: (source) => !/[/\\](node_modules|dist|\.astro|\.editor)$/.test(source) })
+  fs.symlinkSync(path.join(starter, 'node_modules'), path.join(root, 'node_modules'), 'dir')
+  const file = path.join(root, 'src/lib/content-model.ts')
+  let source = fs.readFileSync(file, 'utf8')
+  if (options.imports) source = `${options.imports}\n${source}`
+  if (options.model) source = source.replace('  schemaVersion: 3,', `${options.model}\n  schemaVersion: 3,`)
+  fs.writeFileSync(file, source)
+  return {
+    root,
+    readJson: (name) => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8')) as Record<string, unknown>,
+    writeJson: (name, value) => {
+      fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true })
+      fs.writeFileSync(path.join(root, name), `${JSON.stringify(value, null, 2)}\n`)
+    },
+    remove: () => fs.rmSync(root, { recursive: true, force: true }),
+  }
+}
+
+/** A production build of a copy: vitest's own variables (NODE_ENV=test, DEV, MODE…) would make Astro build as dev. */
+export function productionEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: 'production' }
+  for (const name of ['DEV', 'PROD', 'MODE', 'SSR', 'BASE_URL', 'VITEST', 'VITEST_MODE', 'VITEST_POOL_ID', 'VITEST_WORKER_ID', 'TEST']) {
+    delete env[name]
+  }
+  return env
+}

@@ -1,4 +1,4 @@
-import type { ListMeta } from '../api-types.js'
+import type { ListMeta, LocalesInfo } from '../api-types.js'
 import type { ThemeDefinition } from '../theme.js'
 import type { CountRule } from '../draft.js'
 import type { OptionalContent } from '../section-optional.js'
@@ -18,6 +18,8 @@ export interface Option {
 export interface Catalog {
   sectionOptions: Record<string, readonly Option[]>
   siteOptions: readonly Option[]
+  /** The site's languages and the one being edited. Absent for a site in one language. */
+  locales?: LocalesInfo
   /** Caps from the site definition. Absent on an older API: the editor falls back to 2 and 3. */
   siteLimits?: { maxHeaderActions: number; maxFooterColumns: number }
   contentCounts: Record<string, Record<string, CountRule & { recommended?: number | string }>>

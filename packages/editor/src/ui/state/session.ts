@@ -2,7 +2,19 @@ import { batch } from '@preact/signals'
 import { applyPendingEdits, type PageDraft, slugFromPath } from '../../draft.js'
 import { reloadDecision } from '../../draft-store.js'
 import type { ContentTypeInfo, EntryListItem } from '../../api-types.js'
-import { getCatalog, getDocumentAt, getEntries, getGit, getImages, getPages, getSite, getTypes, saveDraft } from '../api-client.js'
+import {
+  currentLocale,
+  getCatalog,
+  getDocumentAt,
+  getEntries,
+  getGit,
+  getImages,
+  getPages,
+  getSite,
+  getTypes,
+  saveDraft,
+  setRequestLocale,
+} from '../api-client.js'
 import { setUploadRules } from '../prepare-image.js'
 import type { PageSummary, SiteDraft } from '../types.js'
 import { type DocumentStore, pruneDraft } from './document.js'
@@ -84,6 +96,13 @@ export function typeDocuments(
   return documents
 }
 
+/** The locale an address is in: the other locale whose prefix it starts with, or null for the default. */
+export function localeOfPath(locales: { default: string; list: readonly string[] } | undefined, pathname: string): string | null {
+  if (!locales) return null
+  const found = locales.list.find((code) => code !== locales.default && (pathname === `/${code}` || pathname.startsWith(`/${code}/`)))
+  return found ?? null
+}
+
 /** Loading, saving, and leaving the page: the editor's conversation with the dev server and the browser. */
 export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, drafts: LocalDrafts) {
   let ready = false
@@ -101,9 +120,19 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   /** The browser's own `location.reload`. The reload guard replaces the global one and hands the original here. */
   let nativeReload: () => void = () => location.reload()
 
+  /** Set once the editor has worked out which language the address is in. */
+  let localeKnown = false
+
   /** Load the document at the current address, with everything the editor shows beside it. */
   async function load() {
     const seq = ++loadSeq
+    if (!localeKnown) {
+      // The address says the language: `/de/...` edits the German documents, everything else the default's.
+      const first = await getCatalog()
+      if (seq !== loadSeq) return
+      setRequestLocale(first.ok ? localeOfPath(first.value.locales, normalizePathname(location.pathname)) : null)
+      localeKnown = true
+    }
     const [schemaRes, siteRes, listRes, imageRes, openedRes, typesRes] = await Promise.all([
       getCatalog(),
       getSite(),
@@ -135,7 +164,9 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       if (schemaRes.ok) {
         doc.catalog.value = schemaRes.value
         const { projectId } = schemaRes.value
-        if (typeof projectId === 'string' && projectId !== '') doc.projectId.value = projectId
+        // Drafts kept in the browser are per language: the German About page is not the English one.
+        const locale = currentLocale()
+        if (typeof projectId === 'string' && projectId !== '') doc.projectId.value = locale === null ? projectId : `${projectId}~${locale}`
       }
       doc.ref.value = opened ? { type: opened.type, kind: opened.kind } : { type: 'pages', kind: 'entry' }
       doc.savedSlug.value = slug

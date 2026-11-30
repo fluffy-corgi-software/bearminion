@@ -1,3 +1,4 @@
+import { localeHref } from '../api-client.js'
 import { batch, computed, signal } from '@preact/signals'
 import type { ContentTypeInfo } from '../../api-types.js'
 import { anchorSet, pageHref, type PageDraft } from '../../draft.js'
@@ -59,7 +60,7 @@ export function createDocumentStore() {
   const href = computed(() => {
     const { type, kind } = ref.value
     if (kind === 'listing') return null
-    if (type === 'pages') return pageHref(savedSlug.value)
+    if (type === 'pages') return localeHref(pageHref(savedSlug.value))
     const path = typeInfo.value?.path
     if (path === undefined) return null
     return kind === 'single' ? path : path.replace('{slug}', savedSlug.value)

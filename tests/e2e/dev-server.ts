@@ -25,8 +25,11 @@ export async function startDevServer(options: {
   formsDir?: string
   /** More environment for the dev server, such as `BEARMINION_FORMS_LIVE`. */
   env?: Record<string, string>
+  /** The site to serve. Default: the starter itself. A copy from `copyStarter()` serves a changed content model. */
+  root?: string
 }): Promise<DevServer> {
-  const astroBin = path.join(starter, 'node_modules', 'astro', 'bin', 'astro.mjs')
+  const root = options.root ?? starter
+  const astroBin = path.join(root, 'node_modules', 'astro', 'bin', 'astro.mjs')
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     BEARMINION_CONTENT_DIR: options.contentDir,
@@ -35,12 +38,13 @@ export async function startDevServer(options: {
     ...(options.formsDir ? { BEARMINION_FORMS_DIR: options.formsDir } : {}),
     ...options.env,
   }
-  delete env.VITEST
-  delete env.VITEST_POOL_ID
-  delete env.VITEST_WORKER_ID
+  // Vitest's own variables would reach Astro: DEV, PROD and MODE=test make it hide drafts like a build.
+  for (const name of ['VITEST', 'VITEST_POOL_ID', 'VITEST_WORKER_ID', 'VITEST_MODE', 'DEV', 'PROD', 'MODE', 'SSR', 'BASE_URL', 'TEST']) {
+    delete env[name]
+  }
   env.NODE_ENV = 'development'
   const child = spawn(process.execPath, [astroBin, 'dev', '--port', String(options.port), '--host', '127.0.0.1', '--ignore-lock'], {
-    cwd: starter,
+    cwd: root,
     detached: true,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],

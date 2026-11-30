@@ -35,10 +35,49 @@ function SettingsScreen({ view, children }: { view: SettingsView; children: Comp
   )
 }
 
+/**
+ * In another language the site settings hold only its texts and links (`site.<locale>.json`). Design is shared
+ * outright; elsewhere a change to a shared setting is refused when saving, and the note says where it is set.
+ */
+function LocaleNote({ view }: { view: SettingsView }) {
+  const { doc } = useEditor()
+  const locales = doc.catalog.value?.locales
+  if (!locales || locales.current === locales.default) return null
+  const here = locales.current.toUpperCase()
+  const main = locales.default.toUpperCase()
+  return (
+    <p class="bm-note" data-locale-note>
+      {view === 'design'
+        ? `Design is the same in every language. Switch to ${main} to change it.`
+        : `You are editing the ${here} texts and links, saved to site.${locales.current}.json. Layout, colours, tracking and indexing are the same in every language and are set in ${main}.`}
+    </p>
+  )
+}
+
 function SettingsBody({ view, catalog }: { view: SettingsView; catalog: Catalog }) {
   const { doc } = useEditor()
   const site = doc.site.value
   if (!site) return <p class="bm-note">Loading the site settings.</p>
+  const locales = doc.catalog.value?.locales
+  const elsewhere = locales !== undefined && locales.current !== locales.default
+  if (elsewhere && view === 'design') return <LocaleNote view={view} />
+  return (
+    <>
+      <LocaleNote view={view} />
+      <SettingsForm view={view} catalog={catalog} site={site} />
+    </>
+  )
+}
+
+function SettingsForm({
+  view,
+  catalog,
+  site,
+}: {
+  view: SettingsView
+  catalog: Catalog
+  site: NonNullable<ReturnType<typeof useEditor>['doc']['site']['value']>
+}) {
   switch (view) {
     case 'navigation':
       return <NavigationPanel site={site} catalog={catalog} />

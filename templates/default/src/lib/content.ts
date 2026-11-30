@@ -43,7 +43,8 @@ export async function getSite(locale?: string): Promise<Site> {
   const entry = await getEntry('site', 'site')
   if (!entry) throw new Error('content/site.json is missing')
   if (isDefault(locale)) return entry.data
-  const overlay = await entryOf(LOCALE_SITES_COLLECTION, locale as string)
+  // A language without its own `site.<locale>.json` is fine: read the list, so Astro does not warn about a missing entry.
+  const overlay = (await collectionOf(LOCALE_SITES_COLLECTION)).find((item) => item.id === locale)
   return localizeSite(contentModel.site, entry.data, overlay?.data, locale as string)
 }
 

@@ -1,5 +1,6 @@
 import { HOME_SLUG, NOT_FOUND_SLUG, PAGES_TYPE, SINGLES_DIR, resolveTypes, type ContentTypes } from './content-types.js'
 import type { SiteDefinition, SiteOf } from './site.js'
+import { stableStringify } from './stable-json.js'
 import { PAGES_DIR } from './store-core.js'
 
 /*
@@ -265,6 +266,72 @@ export function localeCollection(code: string, name: 'pages' | 'listings' | 'sin
  * `_default`, unused), so a site whose languages have no overrides yet still matches a file.
  */
 export const LOCALE_SITES_COLLECTION = 'bm-locale-sites'
+
+export interface SiteOverlaySplit {
+  /** What `site.<code>.json` should hold: the translatable values that differ from the default's. Empty: no file. */
+  overlay: Record<string, unknown>
+  /** Paths of settings every language shares that the submitted site changed. Change them in the default language. */
+  shared: string[]
+  /** Paths of translatable values the submitted site dropped. A language can change a text but not remove it. */
+  removed: string[]
+}
+
+/**
+ * How a site edited in another language splits up: the translatable texts and links that differ from the default
+ * locale's settings (`base`) go to its overrides; anything else must be as the default has it. Both sites are as the
+ * site schema returns them. `lang` is ignored: each language has its own.
+ */
+export function splitSiteOverlay(base: unknown, submitted: unknown): SiteOverlaySplit {
+  const overlay: Record<string, unknown> = {}
+  const removed: string[] = []
+  const set = (path: readonly string[], value: unknown) => {
+    let target = overlay
+    for (const key of path.slice(0, -1)) {
+      if (!isRecord(target[key])) target[key] = {}
+      target = target[key] as Record<string, unknown>
+    }
+    target[path[path.length - 1] as string] = value
+  }
+  const walk = (allowed: KeyTree, from: unknown, to: unknown, path: string[]) => {
+    for (const [key, rule] of Object.entries(allowed)) {
+      const before = isRecord(from) ? from[key] : undefined
+      const after = isRecord(to) ? to[key] : undefined
+      const here = [...path, key]
+      if (rule !== true) {
+        walk(rule, before, after, here)
+        continue
+      }
+      // A translated name drops the default's marks (see mergeSiteOverlay), so marks follow the name.
+      const renamed = path.length === 0 && key === 'nameMarks' && overlay.name !== undefined
+      if (renamed) {
+        if (after !== undefined) set(here, after)
+        continue
+      }
+      if (stableStringify(before) === stableStringify(after)) continue
+      if (after === undefined) removed.push(here.join('.'))
+      else set(here, after)
+    }
+  }
+  walk(SITE_LOCALE_KEYS, base, submitted, [])
+  const strip = (site: unknown): Record<string, unknown> => {
+    const copy = structuredClone(isRecord(site) ? site : {}) as Record<string, unknown>
+    delete copy.lang
+    const prune = (target: Record<string, unknown>, allowed: KeyTree) => {
+      for (const [key, rule] of Object.entries(allowed)) {
+        if (rule === true) delete target[key]
+        else if (isRecord(target[key])) prune(target[key] as Record<string, unknown>, rule)
+      }
+    }
+    prune(copy, SITE_LOCALE_KEYS)
+    return copy
+  }
+  const sharedBefore = strip(base)
+  const sharedAfter = strip(submitted)
+  const shared = [...new Set([...Object.keys(sharedBefore), ...Object.keys(sharedAfter)])]
+    .filter((key) => stableStringify(sharedBefore[key]) !== stableStringify(sharedAfter[key]))
+    .sort()
+  return { overlay, shared, removed }
+}
 
 export interface TranslatableDocument {
   slug: string

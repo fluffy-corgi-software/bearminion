@@ -36,6 +36,10 @@ export interface PageListItem extends ListMeta {
   file: string
   system?: boolean
   anchors?: string[]
+  /** The page's address. Set in another locale (`/de/uber-uns`); in the default the editor works it out from the slug. */
+  path?: string
+  /** The key the page shares with its translations. */
+  translation?: string
 }
 
 /** One type in `GET /types`. */
@@ -89,6 +93,39 @@ export interface EntryListItem extends ListMeta {
   /** The value the list is ordered by, when that is one of the type's fields. */
   sortValue?: unknown
   anchors: string[]
+  /** The key the entry shares with its translations. */
+  translation?: string
+}
+
+/** The site's languages, in `GET /schema`. Absent for a site in one language. */
+export interface LocalesInfo {
+  default: string
+  /** Every locale, the default first. */
+  list: string[]
+  /** The locale the request edits. */
+  current: string
+}
+
+/** One language in `GET /translations`. */
+export interface TranslationRow {
+  locale: string
+  /** The language the request edits. */
+  current: boolean
+  /** True when this language has the document: the same single, or an entry sharing its translation key. */
+  linked: boolean
+  slug: string | null
+  title: string | null
+  path: string | null
+  draft: boolean
+}
+
+/** `GET /translations?type=&slug=`: the document in every language, and the unlinked entries it could link to. */
+export interface TranslationsInfo {
+  type: string
+  key: string | null
+  locales: TranslationRow[]
+  /** Per other locale, its entries of the type that no translation claims yet. Empty for singles. */
+  candidates: Record<string, { slug: string; title: string }[]>
 }
 
 /** `GET /images` entries and the body of a successful `POST /images`. */
