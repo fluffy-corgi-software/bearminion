@@ -281,7 +281,7 @@ export type IndexEdit =
 
 const INDEX_BLOCK = /^export const siteTypes = defineTypes\(\{(\}\)|\n[\s\S]*?\n\}\))[ \t]*$/m
 
-function afterLastImport(source: string, line: string): string {
+export function afterLastImport(source: string, line: string): string {
   const imports = [...source.matchAll(/^import [^\n]*\n/gm)]
   const last = imports[imports.length - 1]
   const at = last ? (last.index ?? 0) + last[0].length : 0

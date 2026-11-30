@@ -3,6 +3,7 @@ import path from 'node:path'
 import { hashContent } from '../registry/hash.js'
 import type { LockFile, Registry } from '../registry/types.js'
 import { recordFiles } from './lock.js'
+import { sitemapNote } from './locale.js'
 import type { FileAction } from './plan.js'
 
 /*
@@ -25,9 +26,18 @@ export interface TypesPlan {
 const CONFIG_FILES = ['astro.config.ts', 'astro.config.mts', 'astro.config.mjs', 'astro.config.js']
 export const TYPES_DOCS = 'https://docs.bearminion.com/content-types/'
 
-export function planTypes(root: string, registry: Registry, lock: LockFile, overwrite: boolean): TypesPlan {
-  const group = registry.groups?.types
-  if (group === undefined) throw new Error('This copy of bearminion has no content type files. Reinstall the package.')
+/** The starter's files of a registry group (`types`, or `locales`) as this site has them, and what to write. */
+export function planTypes(
+  root: string,
+  registry: Registry,
+  lock: LockFile,
+  overwrite: boolean,
+  name: 'types' | 'locales' = 'types',
+): TypesPlan {
+  const group = registry.groups?.[name]
+  if (group === undefined) {
+    throw new Error(`This copy of bearminion has no ${name === 'types' ? 'content type' : 'locale'} files. Reinstall the package.`)
+  }
   const files: TypesFile[] = []
   for (const file of group.files) {
     const entry = registry.files[file]
@@ -45,9 +55,11 @@ export function planTypes(root: string, registry: Registry, lock: LockFile, over
   }
 
   const notes: string[] = []
-  const config = CONFIG_FILES.find((name) => fs.existsSync(path.join(root, name)))
+  const config = CONFIG_FILES.find((file) => fs.existsSync(path.join(root, file)))
+  const configSource = config === undefined ? '' : fs.readFileSync(path.join(root, config), 'utf8')
+  if (config !== undefined && name === 'locales' && !configSource.includes('createSitemapAlternates')) notes.push(sitemapNote(config))
   // The sitemap is filtered from a list the site's own config builds. A list of pages leaves entries out of it.
-  if (config !== undefined && !fs.readFileSync(path.join(root, config), 'utf8').includes('siteRoutes')) {
+  if (config !== undefined && !configSource.includes('siteRoutes')) {
     notes.push(
       `${config} is yours and was not changed. It filters the sitemap by the site's pages only, so entries and listing pages would be left out of it. Pass the routes instead: ${TYPES_DOCS}#the-sitemap`,
     )

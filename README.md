@@ -53,6 +53,7 @@ From then on: edit, save, commit, push. The site rebuilds by itself.
 - **Menus and footer**: drag to reorder and nest
 - **Images**: upload, choose how they fill their frame and which part stays in view
 - **Colors**: pick three, and the editor builds a full light and dark palette that stays readable
+- **Languages**: `npx bearminion add locale de` adds one; translate a page or write it in one language only, with a language switcher when you want it
 
 <p align="center">
   <img src=".github/assets/design.png" alt="The Design screen: color mode, brand, neutral and link colors, and a preview of every section tone in light and dark mode" width="100%" />

@@ -27,6 +27,8 @@ The file on disk is left unchanged. Successful JSON writes use a temp file in th
 
 After a content JSON file changes, the dev server invalidates its module graph, sends Astro's `astro:content-changed` event (so `getStaticPaths` runs again), and asks the editor to reload. The editor reloads when the draft is clean. When it is dirty, the editor asks to save and reload, discard, or cancel. Page data is read with `fs`, so a normal module HMR update would not see it. Uploading an image does not reload the page by itself, so the unsaved draft stays put. The preview renders that file immediately. If Vite reloads anyway, the stored draft is offered again from `localStorage`.
 
+On a site with locales, every route takes `?locale=<code>` to edit another language: its documents are read and written under `content/<code>/`, the addresses in the answers carry its prefix (`/de/uber-uns`), and `/site` reads and writes `site.json` with `site.<code>.json` laid over it (only the texts and links that differ are written; a change to a shared setting is a validation error). Without it, or with the site's own language, every route answers as before. An unknown code is `400` `unknown_locale`.
+
 | Method | Path | Body | Success |
 | --- | --- | --- | --- |
 | `GET` | `/schema` | | `{ sectionOptions, siteOptions, siteLimits, theme, contentCounts, sectionForms, … }`. `sectionForms` maps a section type to the form handler it posts to (its `form` option) |
@@ -49,6 +51,10 @@ After a content JSON file changes, the dev server invalidates its module graph, 
 | `POST` | `/types/:id/entries/:slug/rename` | `{ slug }` | The renamed entry |
 | `GET` `PUT` | `/types/:id/listing` | `{ title, seo, sections }` | The type's listing page document. Until it is saved once, `GET` answers a default with the type's label and no sections |
 | `GET` `PUT` | `/types/:id/document` | Full page JSON. `slug` must stay what it is | The document of a single: `home`, `not-found`, or one the site declares. A declared single answers an empty default until its first save |
+| `GET` | `/translations?type=&slug=` | | `{ type, key, locales: [{ locale, current, linked, slug, title, path, draft }], candidates }`: the document in every language, and per other language its entries of the type that no translation claims. `404` on a site in one language |
+| `POST` | `/translations` | `{ type?, slug?, locale, newSlug?, title? }` | `201` `{ locale, slug, key?, path }`. Copies the document to `locale` as a draft and links the two (the home page, the 404 page and singles by file). `409` when it has a translation there already |
+| `POST` | `/translations/link` | `{ type?, slug, locale, other }` | `{ key, linked }`. Links the entry to `other` in `locale`; `409` when another entry already holds the link |
+| `POST` | `/translations/unlink` | `{ type?, slug }` | `{ unlinked }`. Removes the entry's `translation` key |
 | `GET` | `/collections` | | `{ collections: [{ id, label, path, rename, delete, fields }] }`. Only when the `collections` option is set. The entry routes (`/collections/:id/entries`, `/entries/:slug`, `/rename`) are in [Markdown collections](collections.md) |
 | `GET` | `/images` | | `{ images: [{ filename, path }] }` |
 | `DELETE` | `/images/:filename` | | `{ deleted: true, filename }`. `404` for an unknown name or anything that is not a plain image file in the uploads directory. `409` `{ error: 'in_use', message, usages }` while `site.json` or a saved page points at the file; `usages` reads like `Home page › Hero` or `Site settings › brand logo`. |

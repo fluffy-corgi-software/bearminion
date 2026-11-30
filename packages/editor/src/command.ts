@@ -23,7 +23,8 @@ import {
   typeNextSteps,
   typesIndexSource,
 } from './add/type.js'
-import { addressProblem, askSpec, hasShapeFlags, idProblem, specFromFlags } from './add/type-input.js'
+import { addressProblem, askSpec, hasShapeFlags, idProblem, specFromFlags, declaredLocales } from './add/type-input.js'
+import { localeFilesNextSteps, planLocale } from './add/locale.js'
 import { applyTypes, nextSteps, planTypes, writesTypes } from './add/types.js'
 import { dirtyFiles, isPresent, planAdd, writesFile, type FileAction, type Plan } from './add/plan.js'
 import { statusOf, type FileState } from './add/status.js'
@@ -42,6 +43,8 @@ Usage
   npx bearminion add type [<id>] [--kind multi|single] [--field name:kind ...]
   npx bearminion add type --files-only
   npx bearminion add blog
+  npx bearminion add locale <code>
+  npx bearminion add locale --files-only
   npx bearminion status [--json]
   npx bearminion check form [--host <host>] [--json]
   npx bearminion sync [options]
@@ -52,6 +55,8 @@ Commands
   add type          Declare a content type: posts, projects, an About page. Asks what it is in a terminal, or takes flags.
                     First brings the site's own files up to the ones that publish types (a site made before 1.21 needs that)
   add blog          add type with a ready blog: posts at /blog/<slug> with a date, excerpt, cover and draft switch, newest first
+  add locale        Add a language: de, fr, pt-br. Its pages live in content/<code>/ and at /<code>/; the home page starts as a draft.
+                    First brings the site's own files up to the ones that publish more than one language (a site made before 1.27 needs that)
   status            Show which sections are in this site and whether their files match this release
   check form        Look for what keeps the Contact form from working: missing files, wrong names, unset variables
   sync              Rewrite sections/definitions.gen.ts and components.gen.ts from the section directories
@@ -84,7 +89,8 @@ Options for add type
   --files-only      Only bring the site's files up to date, and declare nothing: for types you declare by hand
   Without --kind, --path, --label, --field, --sort or --listing, a terminal asks instead
 
-Options for add type and add blog
+Options for add type, add blog and add locale
+  --files-only      add type and add locale: only bring the site's files up to date, and declare nothing
   --dry-run, -y, --overwrite, --json, --diff work as for sections
 
 Options for check form
@@ -238,6 +244,7 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
   if (names[0] === 'hosted') return runAddHosted(root, names.slice(1), values, io)
   if (names[0] === 'type') return runAddTypes(root, names.slice(1), values, io, values['files-only'] ? 'files' : 'type')
   if (names[0] === 'blog') return runAddTypes(root, names.slice(1), values, io, 'blog')
+  if (names[0] === 'locale') return runAddTypes(root, names.slice(1), values, io, values['files-only'] ? 'locale-files' : 'locale')
   const { log } = io
   const json = values.json === true
   const fail = (message: string, code = 1, extra: Record<string, unknown> = {}) => {
@@ -549,13 +556,14 @@ async function runAddHosted(root: string, names: string[], values: Values, io: I
   return installed === 'failed' ? 1 : 0
 }
 
-type TypesMode = 'files' | 'type' | 'blog'
+type TypesMode = 'files' | 'type' | 'blog' | 'locale' | 'locale-files'
 
-/** The files `add type` writes for one type, in the order they are written, and what is left to do by hand. */
+/** The files `add type` (or `add locale`) writes, in the order they are written, what is left to do by hand, and next. */
 interface Declaration {
-  spec: TypeSpec
+  id: string
   writes: Array<{ path: string; action: 'create' | 'update'; source: string; note: string }>
   manual: string[]
+  next: string[]
 }
 
 function planDeclaration(root: string, spec: TypeSpec): Declaration | string {
@@ -583,7 +591,7 @@ function planDeclaration(root: string, spec: TypeSpec): Declaration | string {
       note: 'passes siteTypes as types; the rest stays as it is',
     })
   }
-  return { spec, writes, manual: manualSteps(indexAction, model.action, spec.id) }
+  return { id: spec.id, writes, manual: manualSteps(indexAction, model.action, spec.id), next: typeNextSteps(spec) }
 }
 
 /** The type `add type` or `add blog` declares: the preset, the flags, the answers in a terminal, or a reason why not. */
@@ -635,12 +643,31 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
     return code
   }
   let declaration: Declaration | undefined
+  const locales = mode === 'locale' || mode === 'locale-files'
   if (mode === 'blog' && values['files-only'])
     return fail('`add blog` declares the blog. For the files alone: npx bearminion add type --files-only', 2)
-  if (mode === 'files') {
+  if (mode === 'files' || mode === 'locale-files') {
     if (names.length > 0 || hasShapeFlags(values)) {
-      return fail('--files-only updates the files and declares nothing: leave out the id and the type options.', 2)
+      return fail(
+        mode === 'files'
+          ? '--files-only updates the files and declares nothing: leave out the id and the type options.'
+          : '--files-only updates the files and declares nothing: leave out the language code.',
+        2,
+      )
     }
+  } else if (mode === 'locale') {
+    if (names.length !== 1 || hasShapeFlags(values)) {
+      return fail('Give one language code and nothing else: npx bearminion add locale de', 2)
+    }
+    let releaseTexts: string | undefined
+    try {
+      releaseTexts = fs.readFileSync(path.join(loadRegistry(io.registryDir).dir, 'files', 'src/i18n/en.json'), 'utf8')
+    } catch {
+      releaseTexts = undefined
+    }
+    const planned = planLocale(root, names[0] as string, releaseTexts)
+    if (typeof planned === 'string') return fail(planned, 2)
+    declaration = { id: planned.code, writes: planned.writes, manual: planned.manual, next: planned.next }
   } else {
     const spec = await resolveSpec(root, names, values, io, mode)
     if ('error' in spec) return fail(spec.error, spec.code)
@@ -655,7 +682,7 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
   try {
     loaded = loadRegistry(io.registryDir)
     lock = readLock(root, loaded.registry.template)
-    plan = planTypes(root, loaded.registry, lock, values.overwrite === true)
+    plan = planTypes(root, loaded.registry, lock, values.overwrite === true, locales ? 'locales' : 'types')
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
@@ -669,7 +696,7 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
   const writes = plan.files.filter((file) => writesTypes(file.action)).length + (declaration?.writes.length ?? 0)
   const declared = declaration
     ? {
-        id: declaration.spec.id,
+        id: declaration.id,
         files: declaration.writes.map(({ path: file, action }) => ({ path: file, action })),
         manual: declaration.manual,
       }
@@ -692,15 +719,21 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
     for (const note of plan.notes) log(note)
     log('')
     if (!declaration) {
-      for (const line of nextSteps()) log(line)
+      for (const line of locales ? localeFilesNextSteps() : nextSteps()) log(line)
       return
     }
     for (const line of declaration.manual) log(line)
-    for (const line of typeNextSteps(declaration.spec)) log(line)
+    for (const line of declaration.next) log(line)
   }
 
   if (!json) {
-    const what = declaration ? `the ${declaration.spec.id} type` : 'content types'
+    const what = declaration
+      ? locales
+        ? `the ${declaration.id} language`
+        : `the ${declaration.id} type`
+      : locales
+        ? 'locales'
+        : 'content types'
     log(`${values['dry-run'] ? 'Would add' : 'Adding'} ${what} (bearminion ${registry.version})`)
     log('')
     for (const file of changes) {
@@ -849,9 +882,14 @@ function runStatus(root: string, values: Values, io: Io): number {
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
+  const languages = declaredLocales(root)
   if (json) {
-    log(JSON.stringify({ ok: true, ...status }, null, 2))
+    log(JSON.stringify({ ok: true, ...status, ...(languages.length > 0 ? { locales: languages } : {}) }, null, 2))
     return 0
+  }
+  if (languages.length > 0) {
+    log(`Languages: ${languages.join(', ')} (from src/lib/content-model.ts). Add one: npx bearminion add locale <code>`)
+    log('')
   }
   log(`This release has ${status.sections.length} sections.`)
   const width = Math.max(...status.sections.map((section) => section.dir.length))

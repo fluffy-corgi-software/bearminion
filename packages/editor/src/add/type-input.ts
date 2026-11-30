@@ -104,7 +104,22 @@ export function idProblem(root: string, id: string): string | undefined {
   const problem = specProblem({ id, kind: 'single', path: `/${id}`, fields: [], listing: false })
   if (problem) return problem
   if (fs.existsSync(path.join(root, file))) return `${file} already exists. Edit it to change that type.`
+  // A language's documents are in content/<code>/ and at /<code>/: a type cannot share them.
+  if (fs.existsSync(path.join(root, 'content', id, 'pages')) || declaredLocales(root).includes(id)) {
+    return `"${id}" is one of the site's languages, which uses content/${id}/ and /${id}. Choose another id.`
+  }
   return undefined
+}
+
+/** The language codes `defineLocales` lists in the content model, read from its source. */
+export function declaredLocales(root: string): string[] {
+  try {
+    const source = fs.readFileSync(path.join(root, 'src/lib/content-model.ts'), 'utf8')
+    const list = /defineLocales\(\s*\{[\s\S]*?list\s*:\s*\[([^\]]*)\]/.exec(source)?.[1] ?? ''
+    return list.match(/['"]([^'"]+)['"]/g)?.map((item) => item.slice(1, -1)) ?? []
+  } catch {
+    return []
+  }
 }
 
 /** Where pages are stored, as the starter keeps them. A site that moved its content keeps the check in `astro dev`. */

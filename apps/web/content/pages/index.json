@@ -338,7 +338,7 @@
             "start": 15
           }
         ],
-        "note": "Need roles, approval workflows and twelve languages? The big ones do that well. BearMinion is for sites that need the bare minimum, done properly.",
+        "note": "Need roles and approval workflows? The big ones do that well. BearMinion is for sites that need the bare minimum, done properly.",
         "rows": [
           {
             "label": "Content lives",
@@ -421,6 +421,32 @@
         "releases": [
           {
             "items": [
+              "Any number of languages: npx bearminion add locale de, and German pages live at /de/. Your own language keeps every address it had.",
+              "Translate a page, link one that exists, or write a page in one language only. hreflang and the sitemap follow.",
+              "A language switcher, off until you turn it on, so you can publish a language before you show it."
+            ],
+            "link": {
+              "href": "https://github.com/langehelp-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1270",
+              "label": "Read more on GitHub"
+            },
+            "title": "Languages",
+            "version": "1.27"
+          },
+          {
+            "items": [
+              "History has two tabs: this tab's undo steps, and the repository's commits, compared field by field and restored as a new commit.",
+              "Site status in the editor: your bearminion, your sections against the release, and the command to add what is missing.",
+              "A full-screen mobile menu, one switch under Navigation."
+            ],
+            "link": {
+              "href": "https://github.com/langehelp-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1260",
+              "label": "Read more on GitHub"
+            },
+            "title": "Two kinds of history",
+            "version": "1.26"
+          },
+          {
+            "items": [
               "Every section gets top and bottom spacing in the editor: None, Half or Full of its own padding, repainted as you click.",
               "Set both to None on two sections of the same tone and they join into one band.",
               "Pages saved before stay as they were: a section without a setting keeps its full padding."
@@ -431,32 +457,6 @@
             },
             "title": "Section spacing",
             "version": "1.25"
-          },
-          {
-            "items": [
-              "One cookie choice for your site and its subdomains: answer on example.com and docs.example.com stops asking. Nothing to set up.",
-              "Count visits without cookies: Google's advanced Consent Mode, one switch under Site → Cookie banner.",
-              "A choice your visitors already made carries over, with its date, so nobody is asked twice."
-            ],
-            "link": {
-              "href": "https://github.com/langehelp-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1240",
-              "label": "Read more on GitHub"
-            },
-            "title": "One cookie choice, and cookieless counts",
-            "version": "1.24"
-          },
-          {
-            "items": [
-              "Navigation, Footer, Site and Design open beside the page, so what you change stays in view.",
-              "Errors and warnings stack as toasts in one corner and stay until you dismiss them.",
-              "A library image picked for an empty slot saves again, and Media shows placeholders while it loads."
-            ],
-            "link": {
-              "href": "https://github.com/langehelp-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1231",
-              "label": "Read more on GitHub"
-            },
-            "title": "Settings beside the page",
-            "version": "1.23.1"
           }
         ]
       },
@@ -746,7 +746,7 @@
           "https://www.npmjs.com/package/bearminion"
         ],
         "softwareRequirements": "Node.js 22.12 or later, Astro 7.3 or later",
-        "softwareVersion": "1.25.0",
+        "softwareVersion": "1.27.0",
         "url": "https://bearminion.com/"
       }
     ],

@@ -105,6 +105,7 @@ On the page, the left side shows where you are: the content type (it opens that 
 
 In the middle, the [viewport switch](#viewport) picks Desktop, Tablet or Mobile. The right side has:
 
+- **Language**, on a site with more than one language: what you are editing. Picking another goes to the open page's translation there, or to that language's home page. See [Locales](locales.md).
 - **History**, a popover with this tab's undo steps and the repository's commits. See [History](#history).
 - **The inspector button**, which shows or hides the inspector (Ctrl/Cmd+E).
 - **Commit changes**, with the number of changed files, when [git](#git) is on.
@@ -127,6 +128,8 @@ It starts at 352px. Drag its left edge, use the arrow keys on it (16px a step, H
 **Status.** Published or Draft. A draft is left out of `astro build`, the listings and the sitemap, and still shows in `astro dev` and the editor. Published is the default and is stored as no `status` at all, so files from before this setting read as published. The home and 404 pages, singles and listing pages are always published. A content type with its own `draft` field keeps using that field instead.
 
 **Show in search engines.** The opposite of the page's `seo.noindex`. The 404 page is always left out.
+
+**Translations**, on a site with more than one language: the open page in each other language. A linked translation opens with a click. For a missing one, **Add translation** copies the page there as a draft with the title and address you give it, and **Link existing…** links a page that is already there. **Unlink this page from its translations** takes it out of the set. Adding or linking also writes the open page, so save it first. See [Locales](locales.md).
 
 **Fields.** When the document belongs to a content type with fields of its own (a post's date, excerpt and cover), they follow. An optional field you empty is removed from the file.
 
