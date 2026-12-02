@@ -22,10 +22,50 @@ Use any lowercase language tag: `de`, `fr`, `pl`, `pt-br`. The command:
   ```
 
 - copies the home page to `content/de/pages/index.json` as a **draft**, and the 404 page next to it;
-- copies the theme's English texts to `src/i18n/de.json`, for you to translate;
+- copies the theme's English texts to `src/i18n/de.json`, for you to translate (unless the file exists);
 - brings the site's own files up to the ones that publish more than one language (see [Upgrading](#upgrading)).
 
 Nothing in German is published yet: a language goes live when its home page is published. Run the command again for each language. It stops, before writing anything, when the code is not a language tag, is already the site's language, or would take an address something else has: a page at `/de`, or a content type called `de`.
+
+## Make an existing site multilingual
+
+The whole way from a site in one language to a site in two. The example is a Polish site that adds English.
+
+1. **Commit**, so git is the undo.
+
+2. **Decide which language keeps today's addresses.** That is the site's own language: the **Language** field on the Site screen, `lang` in `content/site.json`, `en` when it is not set. It keeps every address and file it has now; every language you add goes under a prefix. For a Polish site that should stay at `/` with English at `/en/`, set it to `pl` now:
+
+   ```json
+   { "lang": "pl" }
+   ```
+
+   Do this before you add a language. Once a second one exists, the field is gone from the editor and the build stops if `lang` and the content model disagree: changing the main language later means moving every page's file yourself.
+
+3. **Install the latest release**:
+
+   ```sh
+   npm install bearminion@latest
+   ```
+
+4. **Add the language**:
+
+   ```sh
+   npx bearminion add locale en
+   ```
+
+   It updates the starter's files that publish more than one language (one you changed stops it: `--diff` shows how), declares `defineLocales({ default: 'pl', list: ['pl', 'en'] })` in `src/lib/content-model.ts`, and copies the home page to `content/en/pages/` as a draft. (For another language, say `de`, it also copies the theme's English texts to `src/i18n/de.json` to translate; English has its file already.) Nothing in English is published yet.
+
+5. **Add the sitemap line** to `astro.config.ts`, if the command says it is missing (see [The sitemap](#the-sitemap)). A site made from the 1.27 starter has it.
+
+6. **Translate the home page.** Start the site (`npm run dev`), open the editor, and pick **EN** in the language picker above the page. You are on the English home page: translate it, set its status to Published, and save.
+
+7. **Translate the rest.** Open each page you want in English in Polish, and use **Add translation** on the Page tab: it copies the page as an English draft, at the address you give it (`/en/about` for `/o-nas`). Translate, publish, save. Pages you do not translate stay Polish only; a page can also be English only.
+
+8. **Translate the site's texts.** With EN picked, the Navigation and Footer screens edit the English menu, buttons and footer; they are saved to `content/site.en.json`. The theme's own labels (Skip to content, Previous, Next, Back to top) come from `src/i18n/<language>.json`, in your code editor. English ships in `en.json`. For the Polish ones, copy it to `src/i18n/pl.json` and translate it; until you do, the Polish pages show those labels in English, as they did before, and `astro dev` says which file is missing.
+
+9. **Show the switcher.** Turn on **Language switcher** on the Site screen (in Polish), save, build and deploy.
+
+A site with the [hosted editor](hosted-editor.md) needs its editor deployment built again after step 4, since its code changed.
 
 ## Where each language lives
 
@@ -63,7 +103,7 @@ Renaming a page keeps its links: the key is not the slug.
 
 The switcher in the header lists every language whose home page is published. From a page with a linked translation it goes to the translation; from any other page, to that language's home page.
 
-It is **off** until you turn it on under Site settings → **Language switcher**. Off hides the switcher only: pages in every language are still built, reachable and in the sitemap. So you can publish a language and show the switcher once it is ready.
+It is **off** until you turn it on: **Language switcher** on the Site screen, in the site's own language. Off hides the switcher only: pages in every language are still built, reachable and in the sitemap. So you can publish a language and show the switcher once it is ready.
 
 The editor has its own language picker above the page. It switches what you edit, the same way: to the open page's translation, or to the other language's home page.
 
