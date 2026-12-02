@@ -11,10 +11,12 @@ interface Props {
   alternates: Alternate[]
   /** The menu's accessible name, such as "Language". */
   label: string
+  /** Leaves the globe out, for the narrow header on phones. */
+  compact?: boolean
   class?: string
 }
 
-const { alternates, label, class: className } = Astro.props
+const { alternates, label, compact = false, class: className } = Astro.props
 const current = alternates.find((alternate) => alternate.current) ?? alternates[0]
 
 /** The language's own name for itself: Deutsch, Polski, Français. */
@@ -35,10 +37,12 @@ function nameOf(code: string): string {
         <summary
           class="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-full px-3 font-mono text-xs uppercase text-muted transition-colors hover:bg-line hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent group-open/lang:bg-line group-open/lang:text-fg [&::-webkit-details-marker]:hidden"
         >
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-          </svg>
+          {!compact && (
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+            </svg>
+          )}
           <span aria-hidden="true">{current.locale}</span>
           <span class="sr-only">{`${label}: ${nameOf(current.locale)}`}</span>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="transition-transform group-open/lang:rotate-180">

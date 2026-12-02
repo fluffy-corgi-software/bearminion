@@ -98,7 +98,7 @@ const floating = variant === 'floating'
       ]}
     >
       <LogoMark name={site.name} logo={site.brandLogo} marks={site.nameMarks} size="sm" data-field="name" />
-      {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} class="ml-auto mr-1" />}
+      {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} compact class="ml-auto mr-1" />}
       <MobileMenu site={site} floating={floating} fullscreen={site.header.fullscreenMenu === true} />
     </div>
   </div>
