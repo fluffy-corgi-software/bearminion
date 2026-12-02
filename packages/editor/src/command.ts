@@ -24,7 +24,7 @@ import {
   typesIndexSource,
 } from './add/type.js'
 import { addressProblem, askSpec, hasShapeFlags, idProblem, specFromFlags, declaredLocales } from './add/type-input.js'
-import { localeFilesNextSteps, planLocale } from './add/locale.js'
+import { languageNames, localeFilesNextSteps, planLocale } from './add/locale.js'
 import { applyTypes, nextSteps, planTypes, writesTypes } from './add/types.js'
 import { dirtyFiles, isPresent, planAdd, writesFile, type FileAction, type Plan } from './add/plan.js'
 import { statusOf, type FileState } from './add/status.js'
@@ -91,6 +91,7 @@ Options for add type
 
 Options for add type, add blog and add locale
   --files-only      add type and add locale: only bring the site's files up to date, and declare nothing
+  --force           add locale: take a language code that Node's language data does not know
   --dry-run, -y, --overwrite, --json, --diff work as for sections
 
 Options for check form
@@ -170,6 +171,7 @@ function parse(argv: readonly string[]) {
       sort: { type: 'string' },
       listing: { type: 'string' },
       'files-only': { type: 'boolean', default: false },
+      force: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   })
@@ -665,7 +667,7 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
     } catch {
       releaseTexts = undefined
     }
-    const planned = planLocale(root, names[0] as string, releaseTexts)
+    const planned = planLocale(root, names[0] as string, releaseTexts, values.force === true)
     if (typeof planned === 'string') return fail(planned, 2)
     declaration = { id: planned.code, writes: planned.writes, manual: planned.manual, next: planned.next }
   } else {
@@ -729,7 +731,7 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
   if (!json) {
     const what = declaration
       ? locales
-        ? `the ${declaration.id} language`
+        ? languageLabel(declaration.id)
         : `the ${declaration.id} type`
       : locales
         ? 'locales'
@@ -1101,4 +1103,11 @@ async function runAddForm(root: string, names: string[], values: Values, io: Io)
   }
   if (handler === undefined) log(`The glue calls ${HANDLER_PATH}. Add it with: npx bearminion add form <service>`)
   return 0
+}
+
+/** "Polski (pl, Polish)" for a language Node knows, "the xx language" for one taken with --force. */
+function languageLabel(code: string): string {
+  const names = languageNames(code)
+  if (!names) return `the ${code} language`
+  return names.native === names.english ? `${names.native} (${code})` : `${names.native} (${code}, ${names.english})`
 }

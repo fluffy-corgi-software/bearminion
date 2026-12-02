@@ -42,9 +42,27 @@ export function siteLanguage(root: string): string {
   }
 }
 
-/** Why `code` cannot be a language of the site at `root`, or undefined when it can. */
-export function localeProblem(root: string, code: string): string | undefined {
+/**
+ * The language's name in English and in itself ("Polish", "polski"), from the language data Node ships, or undefined
+ * for a code it does not know: a typo (`pl-pll`), a made-up code (`xx`), or now and then a rare language.
+ */
+export function languageNames(code: string): { english: string; native: string } | undefined {
+  try {
+    const english = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' }).of(code)
+    if (english === undefined) return undefined
+    const native = new Intl.DisplayNames([code], { type: 'language', fallback: 'none' }).of(code) ?? english
+    return { english, native: native.charAt(0).toLocaleUpperCase(code) + native.slice(1) }
+  } catch {
+    return undefined
+  }
+}
+
+/** Why `code` cannot be a language of the site at `root`, or undefined when it can. `force` takes a code Node does not know. */
+export function localeProblem(root: string, code: string, force = false): string | undefined {
   if (!LOCALE_CODE.test(code)) return `"${code}" is not a language code. Use a lowercase tag such as de, fr or pt-br.`
+  if (!force && languageNames(code) === undefined) {
+    return `Node does not know "${code}" as a language. Check the code (${LOCALES_DOCS}#language-codes), or add it anyway with --force.`
+  }
   const main = siteLanguage(root)
   if (code === main) return `${code} is already the site's language (lang in content/site.json).`
   if (code === 'pages' || code === 'singles') return `"${code}" is a folder of content/ and cannot be a language.`
@@ -99,8 +117,8 @@ export function declareLocale(
  * `releaseTexts`: this release's `src/i18n/en.json`, for a site that does not have it yet (the starter's files are
  * written in the same run, before the language's copy).
  */
-export function planLocale(root: string, code: string, releaseTexts?: string): LocalePlan | string {
-  const problem = localeProblem(root, code)
+export function planLocale(root: string, code: string, releaseTexts?: string, force = false): LocalePlan | string {
+  const problem = localeProblem(root, code, force)
   if (problem) return problem
   const main = siteLanguage(root)
   const writes: LocaleWrite[] = []

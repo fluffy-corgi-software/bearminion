@@ -13,7 +13,7 @@ If your site speaks one language, skip this page. Nothing here is on until you a
 npx bearminion add locale de
 ```
 
-Use any lowercase language tag: `de`, `fr`, `pl`, `pt-br`. The command:
+Use any lowercase language tag: `de`, `fr`, `pl`, `pt-br` (see [Language codes](#language-codes)). The command:
 
 - declares the languages in `src/lib/content-model.ts`, the site's own language first (`lang` in `content/site.json`, `en` when it has none):
 
@@ -25,7 +25,23 @@ Use any lowercase language tag: `de`, `fr`, `pl`, `pt-br`. The command:
 - copies the theme's English texts to `src/i18n/de.json`, for you to translate (unless the file exists);
 - brings the site's own files up to the ones that publish more than one language (see [Upgrading](#upgrading)).
 
-Nothing in German is published yet: a language goes live when its home page is published. Run the command again for each language. It stops, before writing anything, when the code is not a language tag, is already the site's language, or would take an address something else has: a page at `/de`, or a content type called `de`.
+Nothing in German is published yet: a language goes live when its home page is published. Run the command again for each language. It names the language it adds (`Adding Deutsch (de, German)`), so a wrong code shows at once. It stops, before writing anything, when the code is not a language tag or not a language Node knows, is already the site's language, or would take an address something else has: a page at `/de`, or a content type called `de`.
+
+### Language codes
+
+A code is a language, optionally followed by a script or a country, all lowercase. Common ones:
+
+| Code | Language | Code | Language |
+| --- | --- | --- | --- |
+| `en` | English | `nl` | Nederlands (Dutch) |
+| `de` | Deutsch (German) | `sv` | Svenska (Swedish) |
+| `fr` | Français (French) | `cs` | Čeština (Czech) |
+| `es` | Español (Spanish) | `uk` | Українська (Ukrainian) |
+| `it` | Italiano (Italian) | `ja` | 日本語 (Japanese) |
+| `pl` | Polski (Polish) | `zh-hans` | 简体中文 (Simplified Chinese) |
+| `pt` | Português (Portuguese) | `pt-br` | Português (Brasil) |
+
+The full list is the [IANA language subtag registry](https://www.iana.org/assignments/language-subtag-registry/language-subtag-registry). The command checks the code against the language data Node ships, which covers every language a browser names. For one it does not know, add `--force`; the switcher then shows the code instead of a name.
 
 ## Make an existing site multilingual
 

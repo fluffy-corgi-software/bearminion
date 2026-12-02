@@ -104,7 +104,7 @@ describe('bearminion add locale', () => {
     const root = site()
     const { code, text } = await exec(['add', 'locale', 'de', '--yes', '--cwd', root], registry)
     expect(code, text).toBe(0)
-    expect(text).toContain('Adding the de language')
+    expect(text).toContain('Adding Deutsch (de, German)')
     for (const file of LOCALES_GROUP.files) expect(fs.existsSync(path.join(root, file)), file).toBe(true)
     expect(read(root, 'src/lib/content-model.ts')).toContain("locales: defineLocales({ default: 'en', list: ['en', 'de'] }),")
     expect(read(root, 'src/lib/content-model.ts')).toContain("import { defineLocales, defineTheme } from 'bearminion'")
@@ -132,6 +132,19 @@ describe('bearminion add locale', () => {
     const { code } = await exec(['add', 'locale', 'en', '--yes', '--cwd', root], registryDir())
     expect(code).toBe(0)
     expect(read(root, 'src/lib/content-model.ts')).toContain("defineLocales({ default: 'pl', list: ['pl', 'en'] })")
+  })
+
+  it('refuses a code Node does not know as a language, unless --force', async () => {
+    const registry = registryDir()
+    const root = site()
+    const refused = await exec(['add', 'locale', 'xx', '--yes', '--cwd', root], registry)
+    expect(refused.code).toBe(2)
+    expect(refused.text).toContain('Node does not know "xx" as a language')
+    expect(fs.existsSync(path.join(root, 'content/xx'))).toBe(false)
+    expect((await exec(['add', 'locale', 'pl-pll', '--yes', '--cwd', root], registry)).code).toBe(2)
+    const forced = await exec(['add', 'locale', 'xx', '--force', '--yes', '--cwd', root], registry)
+    expect(forced.code, forced.text).toBe(0)
+    expect(forced.text).toContain('Adding the xx language')
   })
 
   it('refuses what would clash, before writing anything', async () => {

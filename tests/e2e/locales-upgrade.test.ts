@@ -7,7 +7,8 @@ import { starter } from './dev-server'
 import { productionEnv } from './site-copy'
 
 /*
- * A site made from the 1.26.0 starter, upgraded: it builds the same pages before and after `add locale --files-only`,
+ * A site made from the 1.26.0 starter, upgraded: it builds the same pages before and after `add locale --files-only`
+ * (its stylesheet only gains the language switcher's rules),
  * and after `add locale de` and a published German home page it builds /de too. Needs the git tag of that release.
  */
 
@@ -42,6 +43,23 @@ function files(dir: string): Record<string, string> {
   return found
 }
 
+/**
+ * The build with hashed asset names made plain (`Base.CLnW4ZDA.css` is `Base.css`), in the file names and in the pages
+ * that link them: a stylesheet that gains rules gets a new name, and every page with it.
+ */
+function plain(dir: string): Record<string, string> {
+  const unhash = (text: string) => text.replace(/(_astro\/[\w-]+)\.[\w-]{8}\.(css|js)/g, '$1.$2')
+  return Object.fromEntries(
+    Object.entries(files(dir)).map(([name, base64]) => {
+      const text = Buffer.from(base64, 'base64').toString('utf8')
+      return [unhash(name), /\.(html|css|js|xml|txt)$/.test(name) ? unhash(text) : base64]
+    }),
+  )
+}
+
+/** The rules of a minified stylesheet, one per closing brace. */
+const rules = (css: string) => new Set(css.split('}').map((rule) => rule.trim()))
+
 const bearminion = (...args: string[]) => execFileSync(process.execPath, [cli, ...args, '--cwd', root], { encoding: 'utf8' })
 
 beforeAll(() => {
@@ -63,11 +81,24 @@ describe.skipIf(!tagged)('upgrading a 1.26.0 site to locales', () => {
     const added = bearminion('add', 'locale', '--files-only', '--yes')
     expect(added).toContain('Wrote')
     const after = build()
-    expect(files(after)).toEqual(files(before))
+    const [old, updated] = [plain(before), plain(after)]
+    expect(Object.keys(updated).sort()).toEqual(Object.keys(old).sort())
+    for (const [name, content] of Object.entries(old)) {
+      if (!name.endsWith('.css')) {
+        expect(updated[name], name).toBe(content)
+        continue
+      }
+      // The language switcher's utilities are new rules; every rule the site had is still there, unchanged.
+      const kept = rules(updated[name] ?? '')
+      expect(
+        [...rules(content)].filter((rule) => !kept.has(rule)),
+        name,
+      ).toEqual([])
+    }
   }, 240_000)
 
   it('builds the new language once its home page is published', () => {
-    expect(bearminion('add', 'locale', 'de', '--yes')).toContain('Adding the de language')
+    expect(bearminion('add', 'locale', 'de', '--yes')).toContain('Adding Deutsch (de, German)')
     const draft = build()
     // The home page starts as a draft, so nothing of the language is published yet.
     expect(fs.existsSync(path.join(draft, 'de'))).toBe(false)
