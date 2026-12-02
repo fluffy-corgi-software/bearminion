@@ -29,14 +29,14 @@ Nothing in German is published yet: a language goes live when its home page is p
 
 ## Make an existing site multilingual
 
-The whole way from a site in one language to a site in two. The example is a Polish site that adds English.
+The whole way from a site in one language to a site in two. The example adds German (`de`) to an English site; any language tag works the same way.
 
 1. **Commit**, so git is the undo.
 
-2. **Decide which language keeps today's addresses.** That is the site's own language: the **Language** field on the Site screen, `lang` in `content/site.json`, `en` when it is not set. It keeps every address and file it has now; every language you add goes under a prefix. For a Polish site that should stay at `/` with English at `/en/`, set it to `pl` now:
+2. **Check the site's own language.** It is the **Language** field on the Site screen, `lang` in `content/site.json`, and `en` when it is not set. That language keeps every address and file the site has now; every language you add goes under a prefix. If the site is not in English, set its real language now, for example:
 
    ```json
-   { "lang": "pl" }
+   { "lang": "fr" }
    ```
 
    Do this before you add a language. Once a second one exists, the field is gone from the editor and the build stops if `lang` and the content model disagree: changing the main language later means moving every page's file yourself.
@@ -50,20 +50,20 @@ The whole way from a site in one language to a site in two. The example is a Pol
 4. **Add the language**:
 
    ```sh
-   npx bearminion add locale en
+   npx bearminion add locale de
    ```
 
-   It updates the starter's files that publish more than one language (one you changed stops it: `--diff` shows how), declares `defineLocales({ default: 'pl', list: ['pl', 'en'] })` in `src/lib/content-model.ts`, and copies the home page to `content/en/pages/` as a draft. (For another language, say `de`, it also copies the theme's English texts to `src/i18n/de.json` to translate; English has its file already.) Nothing in English is published yet.
+   It updates the starter's files that publish more than one language (one you changed stops it: `--diff` shows how), declares `defineLocales({ default: 'en', list: ['en', 'de'] })` in `src/lib/content-model.ts`, copies the home page to `content/de/pages/` as a draft, and copies the theme's English texts to `src/i18n/de.json`. Nothing in German is published yet.
 
 5. **Add the sitemap line** to `astro.config.ts`, if the command says it is missing (see [The sitemap](#the-sitemap)). A site made from the 1.27 starter has it.
 
-6. **Translate the home page.** Start the site (`npm run dev`), open the editor, and pick **EN** in the language picker above the page. You are on the English home page: translate it, set its status to Published, and save.
+6. **Translate the home page.** Start the site (`npm run dev`), open the editor, and pick **DE** in the language picker above the page. You are on the German home page: translate it, set its status to Published, and save.
 
-7. **Translate the rest.** Open each page you want in English in Polish, and use **Add translation** on the Page tab: it copies the page as an English draft, at the address you give it (`/en/about` for `/o-nas`). Translate, publish, save. Pages you do not translate stay Polish only; a page can also be English only.
+7. **Translate the rest.** Open each page you want in German and use **Add translation** on the Page tab: it copies the page as a German draft, at the address you give it (`/de/uber-uns` for `/about`). Translate, publish, save. Pages you do not translate stay in the site's language only; a page can also be German only.
 
-8. **Translate the site's texts.** With EN picked, the Navigation and Footer screens edit the English menu, buttons and footer; they are saved to `content/site.en.json`. The theme's own labels (Skip to content, Previous, Next, Back to top) come from `src/i18n/<language>.json`, in your code editor. English ships in `en.json`. For the Polish ones, copy it to `src/i18n/pl.json` and translate it; until you do, the Polish pages show those labels in English, as they did before, and `astro dev` says which file is missing.
+8. **Translate the site's texts.** With DE picked, the Navigation and Footer screens edit the German menu, buttons and footer; they are saved to `content/site.de.json`. The theme's own labels (Skip to content, Previous, Next, Back to top) are in `src/i18n/de.json`: translate that file in your code editor. A site whose own language is not English has no file for it yet: copy `src/i18n/en.json` to `src/i18n/<its code>.json` and translate it too, or those labels stay in English on its pages, as they were before. `astro dev` names the missing file.
 
-9. **Show the switcher.** Turn on **Language switcher** on the Site screen (in Polish), save, build and deploy.
+9. **Show the switcher.** Turn on **Language switcher** on the Site screen (in the site's own language), save, build and deploy.
 
 A site with the [hosted editor](hosted-editor.md) needs its editor deployment built again after step 4, since its code changed.
 
