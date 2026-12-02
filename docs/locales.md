@@ -171,9 +171,3 @@ npx bearminion add locale --files-only
 It brings the starter's files that publish more than one language up to this release: the route, the content readers, the header and footer, SEO, the switcher, and the theme texts. Files you changed stop it, as with every `add`. With no language added, the site builds exactly the same pages as before. Then add a language with `npx bearminion add locale <code>`, and the sitemap line above.
 
 `astro dev` and `astro build` say when the model declares languages but the site's files are older.
-
-## Not yet
-
-- Every language under its own prefix, the site's own included (`/en/about`).
-- A domain per language.
-- Sending visitors to their browser's language.
