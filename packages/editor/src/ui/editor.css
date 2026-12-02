@@ -4515,8 +4515,13 @@ tbody .bm-tr-on:hover {
   position: relative;
   min-height: 100%;
 }
+/* On the title row, at the right edge: the height of the title, so the two share a centre line. */
 .bm-media-hint {
-  margin: 4px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 37px;
+  margin: 0 0 0 auto;
   font-size: 12px;
   color: var(--bm-help);
 }

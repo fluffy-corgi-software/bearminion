@@ -197,8 +197,11 @@ export function MediaView() {
             />
           </div>
           <p class="bm-screen-file">{folderOf(images ?? [])}</p>
-          <p class="bm-media-hint">Drag images anywhere here to upload them.</p>
         </div>
+        <p class="bm-media-hint">
+          <Icon name="image" size={14} />
+          Drag images anywhere here to upload them.
+        </p>
       </header>
       {dragging && (
         <div class="bm-media-drop-note" aria-hidden="true">
