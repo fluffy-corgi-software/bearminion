@@ -198,7 +198,7 @@ export function StatusView() {
   const attention = installed.filter(needsAttention).length
 
   return (
-    <div class="bm-listing bm-history bm-status">
+    <div class="bm-listing bm-history bm-site-status">
       <header class="bm-listing-head">
         <div class="bm-listing-heading">
           <div class="bm-listing-title-row">

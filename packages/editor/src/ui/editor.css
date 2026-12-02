@@ -5311,15 +5311,15 @@ tbody .bm-tr-on:hover {
 }
 
 /* ---------- site status ---------- */
-.bm-status {
+.bm-site-status {
   padding: 40px 40px 48px;
   gap: 28px;
 }
-.bm-status .bm-screen-title {
+.bm-site-status .bm-screen-title {
   letter-spacing: -0.035em;
   line-height: 1.05;
 }
-.bm-status > .bm-listing-head,
+.bm-site-status > .bm-listing-head,
 .bm-status-body {
   width: 100%;
   max-width: 1320px;
