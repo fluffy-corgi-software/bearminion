@@ -1,3 +1,4 @@
+import { alternatesAt } from './store-content.js'
 import { type CollectionOptions, resolveCollections } from './collections.js'
 import { resolveTypes } from './content-types.js'
 import { resolveLocales } from './locales.js'
@@ -113,6 +114,7 @@ export function resolveEditorContext(options: BearminionOptions | undefined, roo
     formsDir: resolveFormsConfig(options?.forms, root)?.dir ?? null,
   }
   if (options.collections) context.collections = resolveCollections(options.collections)
+  if (context.locales) context.alternatesAt = alternatesAt(options, context.store)
   // The local project reads its history from and commits to its own git work tree, and finds form handlers in a folder.
   context.versions = fileVersions(context)
   context.siteStatus = localSiteStatus(context)

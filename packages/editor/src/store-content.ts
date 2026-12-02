@@ -243,3 +243,20 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
     },
   }
 }
+
+/**
+ * Where the language switcher goes from the page at an address, read from `store` (the default language's): what the
+ * editor's live header preview draws. Empty when nothing lives at the address.
+ */
+export function alternatesAt(model: ContentModel, store: ContentStore): (pathname: string) => Promise<Alternate[]> {
+  const content = createStoreContent(model, store)
+  return async (pathname) => {
+    try {
+      const route = await content.getRoute(pathname)
+      return route ? await content.getAlternates(route) : []
+    } catch {
+      // A page that does not read (invalid while being edited) still gets its header drawn, without the switcher.
+      return []
+    }
+  }
+}

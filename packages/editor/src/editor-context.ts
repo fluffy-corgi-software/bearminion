@@ -1,3 +1,4 @@
+import type { Alternate } from './routing.js'
 import type { SectionRegistry } from './model.js'
 import type { Collection } from './collections.js'
 import type { ResolvedTypes } from './content-types.js'
@@ -39,6 +40,8 @@ export interface EditorContext {
   types?: ResolvedTypes
   /** The site's languages. Absent or null for a site in one language. */
   locales?: ResolvedLocales | null
+  /** With locales: where the language switcher goes from the page at an address (see `routeAlternates`), drafts included. */
+  alternatesAt?: (pathname: string) => Promise<Alternate[]>
   /** The locale this request edits, when it is not the default. Its store reads and writes under `<locale>/`. */
   locale?: string
   /** With `locale`: the default locale's context, for `site.json` and anything else every language shares. */

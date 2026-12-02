@@ -101,7 +101,7 @@ Renaming a page keeps its links: the key is not the slug.
 
 ## The language switcher
 
-The switcher in the header lists every language whose home page is published. From a page with a linked translation it goes to the translation; from any other page, to that language's home page.
+The switcher is a menu at the end of the header, after its buttons (on phones, next to the Menu button): the open language's code, and each language by its own name (English, Polski, Deutsch) once opened. It lists every language whose home page is published. From a page with a linked translation it goes to the translation; from any other page, to that language's home page.
 
 It is **off** until you turn it on: **Language switcher** on the Site screen, in the site's own language. Off hides the switcher only: pages in every language are still built, reachable and in the sitemap. So you can publish a language and show the switcher once it is ready.
 

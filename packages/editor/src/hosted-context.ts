@@ -1,3 +1,4 @@
+import { alternatesAt } from './store-content.js'
 import { type HandleMeta, handleEditorRequest } from './api.js'
 import { type CollectionOptions, resolveCollections } from './collections.js'
 import type { EditorContext } from './editor-context.js'
@@ -39,6 +40,7 @@ export function createHostedContext(options: HostedEditorOptions): EditorContext
   if (!options.site) throw new Error('createHostedContext() needs the `site` option: the site definition from defineSite().')
   if (!options.store) throw new Error('createHostedContext() needs the `store` option, such as githubStore({ ... }).')
   const pageRules = resolvePageRules(options.pages)
+  const locales = resolveLocales(options)
   return {
     // There is no local project: these folders mean nothing to a store that is not the file system.
     root: '',
@@ -51,13 +53,14 @@ export function createHostedContext(options: HostedEditorOptions): EditorContext
     imageConvert: resolveConvert(options.imageConvert),
     sections: options.sections,
     types: resolveTypes(options, pageRules),
-    locales: resolveLocales(options),
+    locales,
     site: options.site,
     theme: options.theme ?? defaultTheme,
     store: options.store,
     migrator: createMigrator(options),
     git: false,
     ...(options.store.versions ? { versions: options.store.versions } : {}),
+    ...(locales ? { alternatesAt: alternatesAt(options, options.store) } : {}),
     ...(options.collections ? { collections: resolveCollections(options.collections) } : {}),
   }
 }

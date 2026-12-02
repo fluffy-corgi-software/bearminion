@@ -66,6 +66,7 @@ export const LOCALES_GROUP: RegistryGroup = {
     'src/layouts/Base.astro',
     'src/lib/content.ts',
     'src/lib/i18n.ts',
+    'src/lib/render-preview.ts',
     'src/lib/sitemap.ts',
     'src/pages/[...slug].astro',
   ],

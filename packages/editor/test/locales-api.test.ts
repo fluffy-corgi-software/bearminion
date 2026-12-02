@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { handleEditorRequest } from '../src/api.js'
+import { alternatesAt } from '../src/store-content.js'
 import { multi, resolveTypes } from '../src/content-types.js'
 import { defineLocales, resolveLocales } from '../src/locales.js'
 import { createMigrator } from '../src/migrate.js'
@@ -96,6 +97,29 @@ const stored = (context: EditorContext, key: string) => JSON.parse(fs.readFileSy
 const exists = (context: EditorContext, key: string) => fs.existsSync(path.join(context.contentDir, key))
 
 describe('the editor API in another locale', () => {
+  it("draws the site preview's header with the page in each language, for the switcher", async () => {
+    const context = seed()
+    context.alternatesAt = alternatesAt({ sections: sectionRegistry, site: siteDefinition, types, locales }, context.store)
+    const seen: unknown[] = []
+    const renderSitePreview = async (_site: unknown, _pathname: string, alternates?: unknown) => {
+      seen.push(alternates)
+      return { header: '', footer: '' }
+    }
+    const site = await data(await call(context, 'GET', '/site'))
+    const headers = new Headers({ host: '127.0.0.1:4321', 'content-type': 'application/json' })
+    const request = new Request(`http://127.0.0.1:4321${API_PREFIX}/preview/site`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ site, pathname: '/about' }),
+    })
+    const response = await handleEditorRequest(request, context, { remoteAddress: '127.0.0.1', renderSitePreview })
+    expect(response?.status).toBe(200)
+    expect(seen[0]).toEqual([
+      { locale: 'en', path: '/about', linked: true, current: true, default: true },
+      { locale: 'de', path: '/de', linked: false, current: false, default: false },
+    ])
+  })
+
   it('refuses a locale the site does not have, and a site without locales takes none', async () => {
     expect((await call(seed(), 'GET', '/pages?locale=fr')).status).toBe(400)
     expect((await call(seed(false), 'GET', '/pages?locale=de')).status).toBe(400)

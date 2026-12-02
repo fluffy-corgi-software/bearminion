@@ -103,7 +103,8 @@ export default defineThemePreview<typeof contentModel>({
   // Draft sections as HTML. `sections` is your registry's union; orphaned sections are already removed.
   async page({ sections, motion }) { return renderSections(sections, motion) },
   // Optional: header and footer of a draft site. Without it, those changes appear after save and reload.
-  async site({ site, pathname }) { return { header: '…', footer: '…' } },
+  // `alternates` is the page at `pathname` in each language, for a language switcher; empty in one language.
+  async site({ site, pathname, alternates }) { return { header: '…', footer: '…' } },
 })
 ```
 

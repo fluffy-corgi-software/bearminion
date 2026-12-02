@@ -33,7 +33,7 @@ import {
   type SingleType,
 } from './content-types.js'
 import type { BlockEdit } from './entry-blocks.js'
-import { isDraft, matchPath } from './routing.js'
+import { type Alternate, isDraft, matchPath } from './routing.js'
 import { ContentReadError, ContentValidationError, type ContentIssue } from './errors.js'
 import { imageBodyLimit, imageTooLarge, kindFromMime, sniffImage } from './image-sniff.js'
 import { sniffVideo, videoBodyLimit, videoKindFromMime } from './video-sniff.js'
@@ -83,7 +83,7 @@ export interface HandleMeta {
    */
   renderPreview?: (page: unknown, motion: boolean) => Promise<string>
   /** Dev-only. Renders the header and footer of a draft site. Optional: a project without it keeps reload-to-see. */
-  renderSitePreview?: (site: unknown, pathname: string) => Promise<{ header: string; footer: string }>
+  renderSitePreview?: (site: unknown, pathname: string, alternates?: Alternate[]) => Promise<{ header: string; footer: string }>
 }
 
 interface StoredPage {
@@ -1599,7 +1599,9 @@ async function postSitePreview(request: Request, context: EditorContext, meta: H
   const parsed = validateSite(payload.data.site, context.site)
   if (!parsed.success) return validation(fieldIssues(parsed.error))
   try {
-    return json(200, await meta.renderSitePreview(parsed.data, payload.data.pathname))
+    // The header's language switcher needs the page in every language: the same links the page itself was drawn with.
+    const alternates = (await context.alternatesAt?.(payload.data.pathname)) ?? []
+    return json(200, await meta.renderSitePreview(parsed.data, payload.data.pathname, alternates))
   } catch (error) {
     if (error instanceof PreviewUnavailableError) return problem(501, 'preview_unavailable', error.message)
     const message = error instanceof Error ? error.message : 'Preview failed.'

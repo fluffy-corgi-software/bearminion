@@ -37,7 +37,6 @@ const floating = variant === 'floating'
         <div class="mx-auto flex max-w-[80rem] items-center justify-between gap-8 border-b border-[var(--line)] px-[clamp(1.25rem,4cqi,3rem)] py-3.5">
           <LogoMark name={site.name} logo={site.brandLogo} marks={site.nameMarks} data-field="name" />
           <Navigation site={site} pathname={pathname} class="ml-auto" />
-          {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} />}
           {actions.length > 0 && (
             <div class="flex items-center gap-2">
               {actions.map((action, index) => (
@@ -47,6 +46,7 @@ const floating = variant === 'floating'
               ))}
             </div>
           )}
+          {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} />}
         </div>
       )
     }
@@ -57,12 +57,12 @@ const floating = variant === 'floating'
           <LogoMark name={site.name} logo={site.brandLogo} marks={site.nameMarks} size="lg" stacked data-field="name" />
           <div class="flex items-center justify-end gap-7">
             <Navigation site={site} pathname={pathname} start={midpoint} class="gap-7" />
-            {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} />}
             {actions.map((action, index) => (
               <Button {...buttonLinkProps(action)} variant={index === last ? 'strong' : 'ghost'} size="sm" data-field={`header.actions.${index}.label`}>
                 {action.label}
               </Button>
             ))}
+            {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} />}
           </div>
         </div>
       )
@@ -72,7 +72,6 @@ const floating = variant === 'floating'
         <div class="mx-auto flex max-w-[80rem] items-center gap-8 rounded-full bg-[color-mix(in_oklch,var(--surface)_82%,transparent)] py-1.5 pr-1.5 pl-[1.125rem] shadow-[inset_0_0_0_1px_var(--line),0_12px_32px_-20px_oklch(0.2_0.02_255/0.35)] backdrop-blur-[16px]">
           <LogoMark name={site.name} logo={site.brandLogo} marks={site.nameMarks} size="sm" data-field="name" />
           <Navigation site={site} pathname={pathname} pills class="mx-auto gap-1" />
-          {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} />}
           {actions.length > 0 && (
             <div class="flex items-center gap-1">
               {actions.map((action, index) => (
@@ -82,6 +81,7 @@ const floating = variant === 'floating'
               ))}
             </div>
           )}
+          {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} />}
         </div>
       )
     }
@@ -98,7 +98,7 @@ const floating = variant === 'floating'
       ]}
     >
       <LogoMark name={site.name} logo={site.brandLogo} marks={site.nameMarks} size="sm" data-field="name" />
-      {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} class="ml-auto px-2" />}
+      {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} class="ml-auto mr-1" />}
       <MobileMenu site={site} floating={floating} fullscreen={site.header.fullscreenMenu === true} />
     </div>
   </div>

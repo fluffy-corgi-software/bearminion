@@ -1,4 +1,5 @@
 import type { ContentModel } from './model.js'
+import type { Alternate } from './routing.js'
 import type { SectionOf } from './section-schema.js'
 import type { SiteOf } from './site.js'
 
@@ -19,7 +20,12 @@ export interface ThemePreview<TModel extends ContentModel = ContentModel> {
    * The draft site's header and footer as HTML, so brand, layout and links update without a reload.
    * Optional: without it, header and footer changes appear after you save and reload.
    */
-  site?(input: { site: SiteOf<TModel['site']>; pathname: string }): Promise<SitePreviewHtml>
+  site?(input: {
+    site: SiteOf<TModel['site']>
+    pathname: string
+    /** The page at `pathname` in each of the site's languages, for the language switcher. Empty in one language. */
+    alternates: Alternate[]
+  }): Promise<SitePreviewHtml>
 }
 
 /**
@@ -65,7 +71,7 @@ export type ThemePreviewSource = ThemePreview | (() => ThemePreview | Promise<Th
 
 export interface PreviewRenderers {
   renderPreview: (page: unknown, motion: boolean) => Promise<string>
-  renderSitePreview: (site: unknown, pathname: string) => Promise<SitePreviewHtml>
+  renderSitePreview: (site: unknown, pathname: string, alternates?: Alternate[]) => Promise<SitePreviewHtml>
 }
 
 /**
@@ -93,11 +99,11 @@ export function previewRenderers(source: ThemePreviewSource): PreviewRenderers {
       const sections = typeof page === 'object' && page !== null && 'sections' in page && Array.isArray(page.sections) ? page.sections : []
       return preview.page({ sections, motion })
     },
-    async renderSitePreview(site, pathname) {
+    async renderSitePreview(site, pathname, alternates = []) {
       const preview = await load()
       if (!preview.site)
         throw new PreviewUnavailableError('The theme preview does not define `site`, so header and footer have no live preview.')
-      return preview.site({ site: site as never, pathname })
+      return preview.site({ site: site as never, pathname, alternates })
     },
   }
 }

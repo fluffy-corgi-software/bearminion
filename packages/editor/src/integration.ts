@@ -1,3 +1,4 @@
+import type { Alternate } from './routing.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -98,7 +99,8 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
         server.middlewares.use(
           createEditorMiddleware(context, {
             renderPreview: (page, motion) => renderPreview(server.environments.ssr, previewModule, page, motion),
-            renderSitePreview: (site, pathname) => renderSitePreview(server.environments.ssr, previewModule, site, pathname),
+            renderSitePreview: (site, pathname, alternates) =>
+              renderSitePreview(server.environments.ssr, previewModule, site, pathname, alternates),
           }),
         )
       },
@@ -154,12 +156,18 @@ async function renderPreview(environment: object, previewModule: string, page: u
   return preview.page({ sections, motion })
 }
 
-async function renderSitePreview(environment: object, previewModule: string, site: unknown, pathname: string): Promise<SitePreviewHtml> {
+async function renderSitePreview(
+  environment: object,
+  previewModule: string,
+  site: unknown,
+  pathname: string,
+  alternates: Alternate[] = [],
+): Promise<SitePreviewHtml> {
   const preview = await loadThemePreview(environment, previewModule)
   if (!preview.site) {
     throw new PreviewUnavailableError(`${previewModule} does not define \`site\`, so header and footer have no live preview.`)
   }
-  return preview.site({ site: site as never, pathname })
+  return preview.site({ site: site as never, pathname, alternates })
 }
 
 function rootPath(root: unknown): string {
