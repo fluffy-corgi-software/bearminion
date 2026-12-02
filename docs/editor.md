@@ -199,9 +199,9 @@ A listing page and a single are marked `listing` and `single`: their content is 
 
 #### Media
 
-![The Media screen: a grid of uploaded images, each with where it is used, and a drop target.](images/editor-media.webp)
+![The Media screen: a grid of uploaded images, each with where it is used.](images/editor-media.webp)
 
-Every uploaded image in `src/assets/uploads`, with where the saved content uses it (“Used on Home page › Hero”) or “Not used”. **Upload**, or drop images on the last tile, adds them; an image nothing uses can be deleted from its card. The same rules as the [image picker](#images) apply.
+Every uploaded image in `src/assets/uploads`, with where the saved content uses it (“Used on Home page › Hero”) or “Not used”. **Upload**, or images dropped anywhere on the screen, adds them; an image nothing uses can be deleted from its card. The same rules as the [image picker](#images) apply.
 
 #### Site status
 

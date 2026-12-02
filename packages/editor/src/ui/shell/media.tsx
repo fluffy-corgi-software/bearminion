@@ -71,6 +71,10 @@ export function MediaView() {
   const [pending, setPending] = useState<PendingUpload[]>([])
   const busy = pending.length > 0
   const [dragging, setDragging] = useState(false)
+  /** Enter and leave fire for every child the pointer crosses: count them, so the highlight does not flicker. */
+  const depth = useRef(0)
+  /** Only a drag that carries files is an upload: text or a link dragged from the page is left alone. */
+  const carriesFiles = (event: DragEvent) => [...(event.dataTransfer?.types ?? [])].includes('Files')
   const input = useRef<HTMLInputElement>(null)
 
   async function refresh() {
@@ -146,7 +150,32 @@ export function MediaView() {
   }
 
   return (
-    <div class="bm-listing bm-media">
+    <div
+      class={dragging ? 'bm-listing bm-media bm-media-dropping' : 'bm-listing bm-media'}
+      onDragEnter={(event) => {
+        if (!carriesFiles(event)) return
+        event.preventDefault()
+        depth.current += 1
+        setDragging(true)
+      }}
+      onDragOver={(event) => {
+        if (!carriesFiles(event)) return
+        event.preventDefault()
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+      }}
+      onDragLeave={(event) => {
+        if (!carriesFiles(event)) return
+        depth.current = Math.max(0, depth.current - 1)
+        if (depth.current === 0) setDragging(false)
+      }}
+      onDrop={(event) => {
+        if (!carriesFiles(event)) return
+        event.preventDefault()
+        depth.current = 0
+        setDragging(false)
+        if (!busy) void upload(event.dataTransfer?.files)
+      }}
+    >
       <header class="bm-listing-head">
         <div class="bm-listing-heading">
           <div class="bm-listing-title-row">
@@ -168,10 +197,21 @@ export function MediaView() {
             />
           </div>
           <p class="bm-screen-file">{folderOf(images ?? [])}</p>
+          <p class="bm-media-hint">Drag images anywhere here to upload them.</p>
         </div>
       </header>
+      {dragging && (
+        <div class="bm-media-drop-note" aria-hidden="true">
+          <span>
+            <Icon name="upload" size={20} />
+            Drop to upload
+          </span>
+        </div>
+      )}
       {images === null ? (
         <MediaSkeleton />
+      ) : images.length === 0 && pending.length === 0 ? (
+        <p class="bm-note">No images yet. Drag some here, or use Upload.</p>
       ) : (
         <ul class="bm-media-grid">
           {images.map((image) => {
@@ -204,26 +244,6 @@ export function MediaView() {
           {pending.map((item) => (
             <PendingCard key={item.id} item={item} />
           ))}
-          <li class="bm-media-card">
-            <button
-              type="button"
-              class={dragging ? 'bm-media-drop bm-media-drop-on' : 'bm-media-drop'}
-              onClick={() => input.current?.click()}
-              onDragOver={(event) => {
-                event.preventDefault()
-                setDragging(true)
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(event) => {
-                event.preventDefault()
-                setDragging(false)
-                void upload(event.dataTransfer?.files)
-              }}
-            >
-              <Icon name="image" size={22} />
-              Drop images here
-            </button>
-          </li>
         </ul>
       )}
     </div>
