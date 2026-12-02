@@ -39,7 +39,8 @@ export function planTypes(
     throw new Error(`This copy of bearminion has no ${name === 'types' ? 'content type' : 'locale'} files. Reinstall the package.`)
   }
   const files: TypesFile[] = []
-  for (const file of group.files) {
+  // What the group's files import comes too: on a site whose starter files are older, the new ones would not build without it.
+  for (const file of [...group.files, ...(group.needs ?? [])]) {
     const entry = registry.files[file]
     if (entry === undefined) throw new Error(`The registry lists ${file} for content types but holds no copy of it.`)
     const target = path.join(root, file)

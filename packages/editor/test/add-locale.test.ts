@@ -56,6 +56,9 @@ function registryDir(): string {
   write(template, `${SECTIONS}/media/Media.astro`, '---\n---\n<p>media</p>\n')
   for (const file of LOCALES_GROUP.files)
     write(template, file, file.endsWith('.json') ? '{ "skipToContent": "Skip to content" }\n' : `// ${file} 1.27\n`)
+  // The footer imports an atom that is not in the group, as the real one imports PoweredBy (added in 1.19).
+  write(template, 'src/components/organisms/Footer.astro', "---\nimport PoweredBy from '../atoms/PoweredBy.astro'\n---\n<PoweredBy />\n")
+  write(template, 'src/components/atoms/PoweredBy.astro', '<a>Powered by BearMinion</a>\n')
   const registry = readRegistry({ templateDir: template, version: '1.27.0', history: {}, groups: { locales: LOCALES_GROUP } })
   const dir = folder('registry')
   writeRegistry(registry, template, dir)
@@ -81,6 +84,21 @@ async function exec(argv: string[], registry: string) {
 }
 
 describe('bearminion add locale', () => {
+  it('brings what the new files import along: created when missing, refused when the site changed its copy', async () => {
+    const registry = registryDir()
+    const root = site()
+    const { code, text } = await exec(['add', 'locale', 'de', '--yes', '--cwd', root], registry)
+    expect(code, text).toBe(0)
+    expect(read(root, 'src/components/atoms/PoweredBy.astro')).toContain('Powered by')
+    const edited = site()
+    write(edited, 'src/components/atoms/PoweredBy.astro', '<a>mine</a>\n')
+    const refused = await exec(['add', 'locale', 'de', '--yes', '--cwd', edited], registry)
+    expect(refused.code).not.toBe(0)
+    expect(refused.text).toContain('src/components/atoms/PoweredBy.astro')
+    expect(read(edited, 'src/components/atoms/PoweredBy.astro')).toBe('<a>mine</a>\n')
+    expect(fs.existsSync(path.join(edited, 'src/lib/i18n.ts'))).toBe(false)
+  })
+
   it('writes the starter files, declares the language, copies the home and 404 pages, and the theme texts', async () => {
     const registry = registryDir()
     const root = site()

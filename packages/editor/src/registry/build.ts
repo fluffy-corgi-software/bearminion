@@ -6,6 +6,8 @@ import { hashContent } from './hash.js'
 import { REGISTRY_SCHEMA_VERSION, type Registry, type RegistryGroup, type RegistryHistory, type RegistryItem } from './types.js'
 
 export const SECTIONS_DIR = 'src/components/sections'
+/** The site's own: its declared types and languages live there, and `add` edits it in place rather than replacing it. */
+const CONTENT_MODEL = 'src/lib/content-model.ts'
 
 /** The string a `defineSection({ … })` call gives `key`, read from the source: `label` and `description` are plain literals. */
 export function literalProperty(source: string, key: string): string | undefined {
@@ -77,7 +79,15 @@ export function readRegistry(options: BuildOptions): Registry {
       present.push(file)
       tracked.add(file)
     }
-    groups[name] = { ...group, files: present.sort() }
+    // What the group's files import from the rest of the template, less what the sections bring with them.
+    const reached = closureOf(templateDir, present).files
+    const sectionFiles = new Set(
+      fs.existsSync(path.join(templateDir, SECTIONS_DIR)) ? closureOf(templateDir, filesUnder(templateDir, SECTIONS_DIR)).files : [],
+    )
+    const needs = reached.filter((file) => !present.includes(file) && !sectionFiles.has(file) && file !== CONTENT_MODEL)
+    for (const file of needs) tracked.add(file)
+    const { needs: _listed, ...rest } = group
+    groups[name] = { ...rest, files: present.sort(), ...(needs.length > 0 ? { needs } : {}) }
   }
 
   const files: Registry['files'] = {}
