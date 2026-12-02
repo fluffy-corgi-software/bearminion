@@ -1,5 +1,22 @@
 # bearminion
 
+## 1.27.0
+
+### Minor Changes
+
+- c1b0da5: Locales: `npx bearminion add locale <code>` adds a language (and `--files-only` brings a site made before this release up to the files it needs). `defineLocales({ default, list })` in the content model declares the site's languages. The default keeps today's paths and addresses; other languages live in `content/<locale>/` and are published under `/<locale>/`, with `site.<locale>.json` overriding texts and links of `site.json`. Pages that translate each other share an optional `translation` key. The starter publishes every language with `<html lang>`, `hreflang` and sitemap alternates between linked pages, its own texts per language in `src/i18n/`, and a language switcher shown when `languageSwitcher` is on in `site.json`. In the editor, a language picker switches to the open page's translation (or that language's home page), and the Page tab's Translations card adds a translation as a draft, links an existing page or unlinks one; site settings in another language save only its texts and links. The hosted editor draws and edits every language, and in pull request mode each language's edits get their own branch (`bearminion/page/de/about`, `bearminion/site-de`). `bearminion status` lists the languages, and `add type` refuses an id that is one. The registry history now knows the earlier releases of the header, footer, mobile menu and base layout, so `add` updates them on sites that never changed them. A site without `locales` builds and edits exactly as before.
+
+### Patch Changes
+
+- 6ca78bb: `add locale` and `add type --files-only` also bring the starter files their new files import (the consent scripts, the Powered by link): created when missing, updated when untouched, a conflict when changed. A site whose other starter files were older than the group's stopped building after the command.
+- 1a29036: History: a changed navigation or footer link reads "Header · link 5", not "Header · link 5 › link". Its text stays "link 5 › text".
+- a4fb6d3: Locales: the language switcher is a menu after the header's buttons (the open language's code, each language by its own name in the list), so it fits any number of languages. The editor's tablet and phone frames, and the header after a settings change, draw it too: the theme preview's `site` renderer gets `alternates`.
+- a2854f6: Lists: the search box sits in the row of the status tabs (All, Published, Draft, Unsaved), on the right, and focusing it draws one ring around the box instead of a second one around the text inside.
+- 9aa6a40: The status pill in the page and entry lists is its normal size again. The Site status screen used the same class name for its page, and its padding blew the pill up.
+- 9025c3e: `add locale` checks the code against Node's language data and names the language it adds (`Adding Deutsch (de, German)`). A code it does not know, such as a typo, stops it; `--force` takes it anyway. The docs list common codes and link the full registry.
+- 61107e7: Media: drop images anywhere on the screen to upload them, with an outline while they are over it. The drop tile at the end of the grid is gone, and an empty library says how to add images.
+- f469fd9: Site status: More to add lists Language, with the site's languages and the `add locale` command.
+
 ## 1.26.0
 
 ### Minor Changes
