@@ -4,6 +4,8 @@ import type { SectionState, SiteStatus, StatusSection } from '../../api-types.js
 import { isNewerVersion } from '../../site-status.js'
 import { getSiteStatus, latestVersion } from '../api-client.js'
 import { Icon } from '../icons.js'
+import { useEditor } from '../state/editor.js'
+import { languageName } from './languages.js'
 
 /**
  * How a section that is not plainly up to date is shown. `attention` rows go first, carry a note with a command, and
@@ -42,6 +44,20 @@ const ADD_ONS = [
   { label: 'Content type', description: 'A type of your own: news, case studies, team members.', command: 'npx bearminion add type' },
   { label: 'Form handler', description: 'Where the Contact form sends its messages.', command: 'npx bearminion add form --list' },
 ] as const
+
+/** A language to show in the example command: the first of these the site does not have yet. */
+const EXAMPLE_LOCALES = ['de', 'fr', 'es', 'pl', 'it', 'en'] as const
+
+/** "Language": the site's languages, and the command that adds one more. */
+function languageAddOn(list: readonly string[] | undefined) {
+  const example = EXAMPLE_LOCALES.find((code) => !list?.includes(code)) ?? 'pt-br'
+  const has = list && list.length > 1 ? ` This site: ${list.map(languageName).join(', ')}.` : ''
+  return {
+    label: 'Language',
+    description: `Another language, with its pages under /${example}/ and a switcher you turn on in Site settings. Any language code works.${has}`,
+    command: `npx bearminion add locale ${example}`,
+  }
+}
 
 const needsAttention = (section: StatusSection): boolean => (section.state ? (FLAGS[section.state]?.attention ?? false) : false)
 
@@ -178,6 +194,8 @@ function StatusCard({ status, installed, missing }: { status: SiteStatus; instal
 
 /** Site status, for the developer: the version, the installed sections and what can be added, with commands to copy. */
 export function StatusView() {
+  const { doc } = useEditor()
+  const addOns = [...ADD_ONS, languageAddOn(doc.catalog.value?.locales?.list)]
   const [status, setStatus] = useState<SiteStatus | null | 'failed'>(null)
   useEffect(() => {
     let live = true
@@ -261,7 +279,7 @@ export function StatusView() {
 
           <aside class="bm-status-group bm-status-side" aria-label="More to add">
             <GroupHead title="More to add" />
-            {ADD_ONS.map((item) => (
+            {addOns.map((item) => (
               <div key={item.label} class="bm-status-addon">
                 <div class="bm-status-addon-text">
                   <span class="bm-status-name">{item.label}</span>

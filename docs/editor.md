@@ -210,7 +210,7 @@ For the developer: what the site runs and what can be added, with each command n
 - **The status card**: the installed `bearminion` and whether it is the **Latest release** (the screen asks npm, `registry.npmjs.org/bearminion/latest`; with a newer one it says **Update available** and offers `npm install bearminion@latest`), then the verdict, such as "All 17 sections up to date" or "2 of 15 sections need attention · 2 not installed", with `npx bearminion status`.
 - **Installed sections**, compared with the release the way [`bearminion status`](cli.md#see-what-is-out-of-date) does. Healthy sections carry no badge. Those that need attention come first, with a note and a command: **Out of date** (`npx bearminion@latest add <name>`) and **Changed** where you and the release both changed files (`npx bearminion add <name> --diff`). A section you changed that the release did not is marked **Changed** with nothing to do; a section the site defines itself is **Your own**.
 - **Not installed**: the release's sections the site does not have, with `npx bearminion add <name>`.
-- **More to add**, beside them: the hosted editor (`add hosted --install`), a blog, a content type and a form handler. The editor does not tell whether these are set up already.
+- **More to add**, beside them: the hosted editor (`add hosted --install`), a blog, a content type, a form handler and another language (`add locale <code>`, with the languages the site has listed). The editor does not tell whether these are set up already.
 
 In the hosted editor there are no files to compare, so the list shows the installed sections without badges and the card points to `npx bearminion status`.
 
