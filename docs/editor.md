@@ -105,6 +105,7 @@ On the page, the left side shows where you are: the content type (it opens that 
 
 In the middle, the [viewport switch](#viewport) picks Desktop, Tablet or Mobile. The right side has:
 
+- **Language**, on a site with more than one language: what you are editing. Picking another goes to the open page's translation there, or to that language's home page. See [Locales](locales.md).
 - **History**, a popover with this tab's undo steps and the repository's commits. See [History](#history).
 - **The inspector button**, which shows or hides the inspector (Ctrl/Cmd+E).
 - **Commit changes**, with the number of changed files, when [git](#git) is on.
@@ -127,6 +128,8 @@ It starts at 352px. Drag its left edge, use the arrow keys on it (16px a step, H
 **Status.** Published or Draft. A draft is left out of `astro build`, the listings and the sitemap, and still shows in `astro dev` and the editor. Published is the default and is stored as no `status` at all, so files from before this setting read as published. The home and 404 pages, singles and listing pages are always published. A content type with its own `draft` field keeps using that field instead.
 
 **Show in search engines.** The opposite of the page's `seo.noindex`. The 404 page is always left out.
+
+**Translations**, on a site with more than one language: the open page in each other language. A linked translation opens with a click. For a missing one, **Add translation** copies the page there as a draft with the title and address you give it, and **Link existing…** links a page that is already there. **Unlink this page from its translations** takes it out of the set. Adding or linking also writes the open page, so save it first. See [Locales](locales.md).
 
 **Fields.** When the document belongs to a content type with fields of its own (a post's date, excerpt and cover), they follow. An optional field you empty is removed from the file.
 
@@ -196,9 +199,9 @@ A listing page and a single are marked `listing` and `single`: their content is 
 
 #### Media
 
-![The Media screen: a grid of uploaded images, each with where it is used, and a drop target.](images/editor-media.webp)
+![The Media screen: a grid of uploaded images, each with where it is used.](images/editor-media.webp)
 
-Every uploaded image in `src/assets/uploads`, with where the saved content uses it (“Used on Home page › Hero”) or “Not used”. **Upload**, or drop images on the last tile, adds them; an image nothing uses can be deleted from its card. The same rules as the [image picker](#images) apply.
+Every uploaded image in `src/assets/uploads`, with where the saved content uses it (“Used on Home page › Hero”) or “Not used”. **Upload**, or images dropped anywhere on the screen, adds them; an image nothing uses can be deleted from its card. The same rules as the [image picker](#images) apply.
 
 #### Site status
 
@@ -207,7 +210,7 @@ For the developer: what the site runs and what can be added, with each command n
 - **The status card**: the installed `bearminion` and whether it is the **Latest release** (the screen asks npm, `registry.npmjs.org/bearminion/latest`; with a newer one it says **Update available** and offers `npm install bearminion@latest`), then the verdict, such as "All 17 sections up to date" or "2 of 15 sections need attention · 2 not installed", with `npx bearminion status`.
 - **Installed sections**, compared with the release the way [`bearminion status`](cli.md#see-what-is-out-of-date) does. Healthy sections carry no badge. Those that need attention come first, with a note and a command: **Out of date** (`npx bearminion@latest add <name>`) and **Changed** where you and the release both changed files (`npx bearminion add <name> --diff`). A section you changed that the release did not is marked **Changed** with nothing to do; a section the site defines itself is **Your own**.
 - **Not installed**: the release's sections the site does not have, with `npx bearminion add <name>`.
-- **More to add**, beside them: the hosted editor (`add hosted --install`), a blog, a content type and a form handler. The editor does not tell whether these are set up already.
+- **More to add**, beside them: the hosted editor (`add hosted --install`), a blog, a content type, a form handler and another language (`add locale <code>`, with the languages the site has listed). The editor does not tell whether these are set up already.
 
 In the hosted editor there are no files to compare, so the list shows the installed sections without badges and the card points to `npx bearminion status`.
 

@@ -6,6 +6,7 @@ import { PageForm } from '../forms/page-form.js'
 import { SectionForm } from '../forms/section-form.js'
 import { Segmented } from '../forms/segmented.js'
 import { SiteForm, SiteGroup, siteOptionControl } from '../forms/site-form.js'
+import { TranslationsCard } from './languages.js'
 import { NavForm } from '../nav.js'
 import { text } from '../shared.js'
 import { headerActions, navLinks, themeColorsOf } from '../site-draft.js'
@@ -54,41 +55,44 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
   const ref = doc.ref.value
   if (!page) return <p class="bm-note">This address is not a content document. Site settings are still editable.</p>
   return (
-    <PageForm
-      page={page}
-      labels={catalog.sectionLabels}
-      siteName={text(site?.name)}
-      siteUrl={text(site?.url)}
-      siteOgImage={text(getAt(site, 'seo.ogImage'))}
-      selectedId={ui.selectedId.value}
-      onChange={(next) => edits.updatePage(next)}
-      canRename={doc.renameRule.value.allowed}
-      fixedReason={doc.renameRule.value.reason}
-      kind={documentKind(ref)}
-      address={ref.kind === 'listing' ? location.pathname : (doc.href.value ?? undefined)}
-      fields={ref.kind === 'listing' ? null : (doc.typeInfo.value?.fields ?? null)}
-      images={doc.images.value}
-      onUploaded={doc.addImage}
-      onDeleted={doc.dropImage}
-      onEditSeo={() => {
-        ui.dialog.value = { kind: 'seo' }
-      }}
-      onAddSection={(anchor) => {
-        ui.picker.value = {
-          id: page.sections[page.sections.length - 1]?.id ?? '',
-          where: 'below',
-          at: {
-            top: Math.max(8, Math.min(anchor.top - 300, window.innerHeight - PICKER_HEIGHT)),
-            left: Math.max(8, window.innerWidth - ui.inspectorWidth.peek() - PICKER_OFFSET),
-          },
-        }
-      }}
-      onSelectSection={ui.showSection}
-      onMoveSection={sections.move}
-      onReorderSections={sections.reorder}
-      onDuplicateSection={sections.askDuplicate}
-      onRemoveSection={sections.askDelete}
-    />
+    <>
+      <PageForm
+        page={page}
+        labels={catalog.sectionLabels}
+        siteName={text(site?.name)}
+        siteUrl={text(site?.url)}
+        siteOgImage={text(getAt(site, 'seo.ogImage'))}
+        selectedId={ui.selectedId.value}
+        onChange={(next) => edits.updatePage(next)}
+        canRename={doc.renameRule.value.allowed}
+        fixedReason={doc.renameRule.value.reason}
+        kind={documentKind(ref)}
+        address={ref.kind === 'listing' ? location.pathname : (doc.href.value ?? undefined)}
+        fields={ref.kind === 'listing' ? null : (doc.typeInfo.value?.fields ?? null)}
+        images={doc.images.value}
+        onUploaded={doc.addImage}
+        onDeleted={doc.dropImage}
+        onEditSeo={() => {
+          ui.dialog.value = { kind: 'seo' }
+        }}
+        onAddSection={(anchor) => {
+          ui.picker.value = {
+            id: page.sections[page.sections.length - 1]?.id ?? '',
+            where: 'below',
+            at: {
+              top: Math.max(8, Math.min(anchor.top - 300, window.innerHeight - PICKER_HEIGHT)),
+              left: Math.max(8, window.innerWidth - ui.inspectorWidth.peek() - PICKER_OFFSET),
+            },
+          }
+        }}
+        onSelectSection={ui.showSection}
+        onMoveSection={sections.move}
+        onReorderSections={sections.reorder}
+        onDuplicateSection={sections.askDuplicate}
+        onRemoveSection={sections.askDelete}
+      />
+      <TranslationsCard />
+    </>
   )
 }
 

@@ -2,14 +2,18 @@
 import type { Link } from 'bearminion'
 import { anchorAttrs } from '../../lib/link-attrs'
 import MobileBranch from './MobileBranch.astro'
+import { translator } from '../../lib/i18n'
 
 interface Props {
   link: Link
   fieldPath: string
   depth: number
+  /** The page's language, for the button's label. */
+  lang?: string
 }
 
-const { link, fieldPath, depth } = Astro.props
+const { link, fieldPath, depth, lang = 'en' } = Astro.props
+const t = translator(lang)
 const children = link.children ?? []
 ---
 
@@ -32,7 +36,7 @@ const children = link.children ?? []
           type="button"
           data-accordion
           aria-expanded="false"
-          aria-label={`Show links under ${link.label}`}
+          aria-label={t('menu.showLinks', { label: link.label })}
           class="inline-flex size-10 items-center justify-center rounded-full text-lg"
         >
           <span aria-hidden="true">+</span>
@@ -44,7 +48,7 @@ const children = link.children ?? []
     children.length > 0 && (
       <div hidden data-accordion-panel class="pb-2">
         {children.map((child, index) => (
-          <MobileBranch link={child} fieldPath={`${fieldPath}.children.${index}`} depth={depth + 1} />
+          <MobileBranch link={child} fieldPath={`${fieldPath}.children.${index}`} depth={depth + 1} lang={lang} />
         ))}
       </div>
     )

@@ -50,7 +50,7 @@ const { actions } = site.header
     <nav aria-label="Primary" class="flex flex-col">
       {
         site.header.links.map((link, index) => (
-          <MobileBranch link={link} fieldPath={`header.links.${index}`} depth={1} />
+          <MobileBranch link={link} fieldPath={`header.links.${index}`} depth={1} lang={site.lang ?? 'en'} />
         ))
       }
     </nav>

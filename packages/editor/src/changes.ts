@@ -261,6 +261,9 @@ export function fieldName(path: string): string {
       context.push(`${noun} ${Number(segment) + 1}`)
     } else context.push(words(segment))
   }
+  // `links.4.href` reads "link 5", not "link 5 › link".
+  const tail = context.at(-1)
+  if (tail && tail.split(' ')[0] === name && /^\S+ \d+$/.test(tail)) return context.join(' › ')
   return [...context, name].join(' › ')
 }
 

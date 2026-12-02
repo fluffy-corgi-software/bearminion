@@ -176,19 +176,6 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
           </div>
           <p class="bm-screen-file">{storage}</p>
         </div>
-        <label class="bm-listing-search">
-          <Icon name="search" size={16} />
-          <input
-            type="search"
-            placeholder={`Search ${label.toLowerCase()}`}
-            aria-label={`Search ${label.toLowerCase()}`}
-            value={query}
-            onInput={(event) => {
-              setQuery(event.currentTarget.value)
-              setPage(1)
-            }}
-          />
-        </label>
       </header>
       {creating && (
         <NewDocumentDialog noun={noun} storage={storage} onClose={() => setCreating(false)}>
@@ -203,24 +190,40 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
           />
         </NewDocumentDialog>
       )}
-      <div class="bm-listing-filters" role="tablist" aria-label="Status">
-        {FILTERS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={filter === item.id}
-            class={filter === item.id ? 'bm-filter bm-filter-on' : 'bm-filter'}
-            onClick={() => {
-              setFilter(item.id)
+      {/* The status tabs and the search share one row; the tablist holds only tabs. */}
+      <div class="bm-listing-toolbar">
+        <div class="bm-listing-filters" role="tablist" aria-label="Status">
+          {FILTERS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === item.id}
+              class={filter === item.id ? 'bm-filter bm-filter-on' : 'bm-filter'}
+              onClick={() => {
+                setFilter(item.id)
+                setPage(1)
+                setSelected(new Set())
+              }}
+            >
+              {item.label}
+              <span class="bm-filter-count">{counts[item.id]}</span>
+            </button>
+          ))}
+        </div>
+        <label class="bm-listing-search">
+          <Icon name="search" size={16} />
+          <input
+            type="search"
+            placeholder={`Search ${label.toLowerCase()}`}
+            aria-label={`Search ${label.toLowerCase()}`}
+            value={query}
+            onInput={(event) => {
+              setQuery(event.currentTarget.value)
               setPage(1)
-              setSelected(new Set())
             }}
-          >
-            {item.label}
-            <span class="bm-filter-count">{counts[item.id]}</span>
-          </button>
-        ))}
+          />
+        </label>
       </div>
       {selected.size > 0 && (
         <div class="bm-bulk" role="region" aria-label="Selection">

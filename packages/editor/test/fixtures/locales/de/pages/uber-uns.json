@@ -1,0 +1,28 @@
+{
+  "slug": "uber-uns",
+  "title": "\u00dcber uns",
+  "seo": {
+    "title": "\u00dcber uns",
+    "description": "\u00dcber uns"
+  },
+  "sections": [
+    {
+      "id": "hero",
+      "type": "hero",
+      "props": {
+        "eyebrow": "Eyebrow",
+        "heading": "Hello",
+        "sub": "A valid fixture hero.",
+        "primary": {
+          "label": "Go",
+          "href": "#cta"
+        },
+        "secondary": {
+          "label": "More",
+          "href": "#features"
+        }
+      }
+    }
+  ],
+  "translation": "about"
+}

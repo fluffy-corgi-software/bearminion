@@ -143,6 +143,19 @@ Your `astro.config.ts` and your content model are never edited. The command tell
 
 You only need this when you declare a type. A site with no `types` in its content model builds exactly as before with its old files, and `astro build` stops with the list of missing addresses if you declare a type without running it. `--dry-run`, `-y`, `--overwrite`, `--diff`, `--json` and `--cwd` work as for sections.
 
+## Add a language
+
+```sh
+npx bearminion add locale de                 # declare German, copy the home and 404 pages
+npx bearminion add locale --files-only       # only bring the site's files up to date
+```
+
+`add locale` adds one language: any lowercase tag, such as `de`, `fr` or `pt-br`. It declares the languages in `src/lib/content-model.ts` with `defineLocales` (the site's own language first, from `lang` in `content/site.json`), copies the home page to `content/<code>/pages/` as a draft and the 404 page next to it, and copies `src/i18n/en.json` to `src/i18n/<code>.json` to translate. A content model of another shape is left alone and gets the lines to add. Before writing, it checks that the code is a language tag Node knows (`--force` takes one it does not), is not the site's language, and that no page or content type has its address (`/de`, `content/de/`).
+
+First it brings the starter's files that publish more than one language up to this release, as for content types: the page route, the content readers, `Base.astro`, the header, footer and mobile menu, `Seo.astro`, `LanguageSwitcher.astro`, `src/lib/i18n.ts` and `src/i18n/en.json`. `--files-only` does that alone. A site with no languages builds the same pages before and after. Your `astro.config.ts` is never edited; the command tells you when its sitemap has no alternates yet. `status` lists the declared languages. More in [Locales](locales.md).
+
+`--dry-run`, `-y`, `--overwrite`, `--diff`, `--json` and `--cwd` work as for sections.
+
 ## Check the form
 
 When the Contact form does not deliver, start here:

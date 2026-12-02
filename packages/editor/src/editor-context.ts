@@ -1,6 +1,8 @@
+import type { Alternate } from './routing.js'
 import type { SectionRegistry } from './model.js'
 import type { Collection } from './collections.js'
 import type { ResolvedTypes } from './content-types.js'
+import type { ResolvedLocales } from './locales.js'
 import type { ContentMigrator } from './migrate.js'
 import type { GitPort } from './git-types.js'
 import type { PageRules } from './page.js'
@@ -36,6 +38,14 @@ export interface EditorContext {
   git: boolean
   /** The site's content types. Absent means only the built-in ones: the home page, the 404 page and `pages`. */
   types?: ResolvedTypes
+  /** The site's languages. Absent or null for a site in one language. */
+  locales?: ResolvedLocales | null
+  /** With locales: where the language switcher goes from the page at an address (see `routeAlternates`), drafts included. */
+  alternatesAt?: (pathname: string) => Promise<Alternate[]>
+  /** The locale this request edits, when it is not the default. Its store reads and writes under `<locale>/`. */
+  locale?: string
+  /** With `locale`: the default locale's context, for `site.json` and anything else every language shares. */
+  defaultContext?: EditorContext
   /** Markdown collections the editor can edit, by id. Absent when the site has none. */
   collections?: Record<string, Collection>
   /** The folder with the site's form handlers, or `null` when the `forms` option turns them off. */

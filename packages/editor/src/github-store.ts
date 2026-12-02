@@ -118,8 +118,9 @@ interface Target {
 }
 
 function branchStem(scope: string): string {
-  // `collection:<id>:<slug>` keeps its parts apart: `blog-en` + `x` and `blog` + `en-x` must not share a branch.
-  if (scope.startsWith('collection:')) {
+  // `collection:<id>:<slug>` keeps its parts apart: `blog-en` + `x` and `blog` + `en-x` must not share a branch. So does
+  // an entry of another language, `page:de:about`, which must not meet the default's page `de-about`.
+  if (scope.startsWith('collection:') || scope.split(':').length >= 3) {
     const parts = scope
       .split(':')
       .map((piece) =>
@@ -141,6 +142,8 @@ function branchStem(scope: string): string {
 }
 
 const MAX_BRANCHES_PER_SCOPE = 20
+/** Scopes without an entry part that another language suffixes with its code: `site:de`, `edits:de`, `translations:de`. */
+const LOCALIZED_SCOPES = new Set(['site', 'edits', 'translations'])
 
 export function githubStore(options: GithubStoreOptions): ContentStore {
   const match = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(options.repo)
@@ -698,7 +701,15 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
   async function openPullRequest(scope: string, name: string, change: { written: string[]; removed: string[] }): Promise<void> {
     if ((await pullState(name)) === 'open') return
     const [head, collectionId, entrySlug] = scope.split(':')
-    const kind = head === 'collection' && collectionId && entrySlug ? `${collectionId}: ${entrySlug}` : scope.replace(':', ': ')
+    const kind =
+      head === 'collection' && collectionId && entrySlug
+        ? `${collectionId}: ${entrySlug}`
+        : // `page:de:about` reads "page: about (de)"; `site:de` reads "site (de)".
+          entrySlug !== undefined
+          ? `${head}: ${entrySlug} (${collectionId})`
+          : collectionId !== undefined && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(collectionId) && LOCALIZED_SCOPES.has(head ?? '')
+            ? `${head} (${collectionId})`
+            : scope.replace(':', ': ')
     const files = [...change.written.map((path) => `- ${path}`), ...change.removed.map((path) => `- ${path} (removed)`)].join('\n')
     const text = options.pullRequest?.({ scope, ...change }) ?? {
       title: `Edit ${kind}`,

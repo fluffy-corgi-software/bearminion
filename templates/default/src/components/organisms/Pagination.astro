@@ -1,28 +1,32 @@
 ---
 import type { Pagination } from 'bearminion'
+import { translator } from '../../lib/i18n'
 
 /** The page numbers under a listing. Nothing is drawn while the listing fits on one page. */
 interface Props {
   pagination: Pagination
+  /** The page's language, for the labels. */
+  lang?: string
 }
 
-const { pagination } = Astro.props
+const { pagination, lang = 'en' } = Astro.props
+const t = translator(lang)
 const step = 'inline-flex h-10 min-w-10 items-center justify-center rounded-full px-3 font-mono text-sm ring-line transition-colors'
 const link = `${step} bg-surface hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent`
 ---
 
 {
   pagination.pages > 1 && (
-    <nav aria-label="Pages" data-pagination class="mx-auto max-w-[80rem] px-[clamp(1.25rem,4cqi,3rem)] pb-16">
+    <nav aria-label={t('pagination.label')} data-pagination class="mx-auto max-w-[80rem] px-[clamp(1.25rem,4cqi,3rem)] pb-16">
       <ul class="flex flex-wrap items-center justify-center gap-2">
         <li>
           {pagination.previous ? (
             <a href={pagination.previous} rel="prev" class={link}>
-              Previous
+              {t('pagination.previous')}
             </a>
           ) : (
             <span aria-disabled="true" class={`${step} text-muted opacity-50`}>
-              Previous
+              {t('pagination.previous')}
             </span>
           )}
         </li>
@@ -33,7 +37,7 @@ const link = `${step} bg-surface hover:text-accent focus-visible:outline-none fo
                 {item.page}
               </span>
             ) : (
-              <a href={item.path} aria-label={`Page ${item.page}`} class={link}>
+              <a href={item.path} aria-label={t('pagination.page', { page: item.page })} class={link}>
                 {item.page}
               </a>
             )}
@@ -42,11 +46,11 @@ const link = `${step} bg-surface hover:text-accent focus-visible:outline-none fo
         <li>
           {pagination.next ? (
             <a href={pagination.next} rel="next" class={link}>
-              Next
+              {t('pagination.next')}
             </a>
           ) : (
             <span aria-disabled="true" class={`${step} text-muted opacity-50`}>
-              Next
+              {t('pagination.next')}
             </span>
           )}
         </li>

@@ -24,6 +24,8 @@ Run these in your site's folder.
 
    With pnpm, yarn or bun: `pnpm add bearminion@latest`, `yarn add bearminion@latest`, `bun add bearminion@latest`.
 
+   A site made before 1.27 that wants a second language runs `npx bearminion add locale --files-only` once ([Locales](locales.md#upgrading)).
+
 3. **See which of your files are behind**:
 
    ```sh

@@ -1,17 +1,23 @@
 ---
+import type { Alternate } from 'bearminion'
 import type { Site } from './site-definition'
 import Button from '../atoms/Button.astro'
 import { buttonLinkProps } from '../../lib/link-attrs'
 import LogoMark from '../atoms/LogoMark.astro'
+import LanguageSwitcher from './LanguageSwitcher.astro'
 import MobileMenu from './MobileMenu.astro'
 import Navigation from './Navigation.astro'
 
 interface Props {
   site: Site
   pathname: string
+  /** The language switcher's items. Empty when the site does not show it. */
+  languages?: Alternate[]
+  languagesLabel?: string
 }
 
-const { site, pathname } = Astro.props
+const { site, pathname, languages = [], languagesLabel = 'Language' } = Astro.props
+const switcher = languages.length > 1
 const { variant, tone, sticky } = site.header
 const { actions } = site.header
 const last = actions.length - 1
@@ -40,6 +46,7 @@ const floating = variant === 'floating'
               ))}
             </div>
           )}
+          {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} />}
         </div>
       )
     }
@@ -55,6 +62,7 @@ const floating = variant === 'floating'
                 {action.label}
               </Button>
             ))}
+            {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} />}
           </div>
         </div>
       )
@@ -73,6 +81,7 @@ const floating = variant === 'floating'
               ))}
             </div>
           )}
+          {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} />}
         </div>
       )
     }
@@ -89,6 +98,7 @@ const floating = variant === 'floating'
       ]}
     >
       <LogoMark name={site.name} logo={site.brandLogo} marks={site.nameMarks} size="sm" data-field="name" />
+      {switcher && <LanguageSwitcher alternates={languages} label={languagesLabel} compact class="ml-auto mr-1" />}
       <MobileMenu site={site} floating={floating} fullscreen={site.header.fullscreenMenu === true} />
     </div>
   </div>

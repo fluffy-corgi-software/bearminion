@@ -30,4 +30,16 @@ describe('the real registry history', () => {
   it('tracks every file of the hosted group', () => {
     for (const file of registry.groups?.hosted?.files ?? []) expect(registry.files[file], file).toBeDefined()
   })
+
+  it("lists what the locales group's files import from outside it, PoweredBy included, and tracks it", () => {
+    const needs = registry.groups?.locales?.needs ?? []
+    expect(needs).toContain('src/components/atoms/PoweredBy.astro')
+    // Each release's copies are on record, so an older site's untouched copy is updated rather than refused.
+    for (const file of ['src/lib/consent.ts', 'src/components/atoms/PoweredBy.astro']) expect(history['1.22.0']?.[file], file).toBeDefined()
+    for (const file of needs) {
+      expect(registry.files[file], file).toBeDefined()
+      expect(file.startsWith('src/components/sections/'), file).toBe(false)
+      expect(file, "the content model is the site's").not.toBe('src/lib/content-model.ts')
+    }
+  })
 })

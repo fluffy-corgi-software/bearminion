@@ -3,6 +3,7 @@ import {
   createEntrySchema,
   createListingSchema,
   entryKey,
+  entryPath,
   listingKey,
   resolveTypes,
   type ContentType,
@@ -14,7 +15,9 @@ import { ContentReadError, ContentValidationError } from './errors.js'
 import { type DocumentKind, createMigrator } from './migrate.js'
 import type { ContentModel } from './model.js'
 import { type Page, createPageSchema, createTolerantPageSchema, slugSchema, withoutOrphanSections } from './page.js'
-import { type Route, emptySingle, listedEntries, listingRoute, matchPath, normalizePath } from './routing.js'
+import { localeStore } from './locale-context.js'
+import { localePath, localizeSite, resolveLocales } from './locales.js'
+import { type Alternate, type Route, emptySingle, listedEntries, listingRoute, matchPath, normalizePath } from './routing.js'
 import { type ContentStore, SITE_KEY, pageKey } from './store-core.js'
 
 /*
@@ -24,8 +27,11 @@ import { type ContentStore, SITE_KEY, pageKey } from './store-core.js'
  */
 
 export interface StoreContent {
-  /** `site.json`. Throws `ContentReadError` when it is missing or not JSON, `ContentValidationError` when it is invalid. */
-  getSite(): Promise<unknown>
+  /**
+   * `site.json`, or for another locale `site.json` with `site.<locale>.json` laid over it. Throws `ContentReadError` when
+   * it is missing or not JSON, `ContentValidationError` when it is invalid.
+   */
+  getSite(locale?: string): Promise<unknown>
   /** One page by slug (the home page is `index`), or `undefined` when there is none or the slug is not a slug. */
   getPage(slug: string): Promise<Page | undefined>
   /**
@@ -34,6 +40,11 @@ export interface StoreContent {
    * Undefined when nothing lives there.
    */
   getRoute(pathname: string): Promise<Route | undefined>
+  /**
+   * Where the language switcher goes from `route` (see `routeAlternates`), read from the store: the linked translation
+   * in each language, otherwise that language's home page. Empty for a site in one language.
+   */
+  getAlternates(route: Route): Promise<Alternate[]>
 }
 
 export interface StoreContentOptions {
@@ -45,6 +56,90 @@ export interface StoreContentOptions {
 }
 
 export function createStoreContent(model: ContentModel, store: ContentStore, options: StoreContentOptions = {}): StoreContent {
+  const locales = resolveLocales(model)
+  const main = createLocaleReader(model, store, options)
+  /** The reader of one language: the default's store, or the same store one folder down. */
+  const readers = new Map<string, LocaleReader>()
+  const readerOf = (code: string | undefined): LocaleReader => {
+    if (!locales || code === undefined || code === locales.default) return main
+    let reader = readers.get(code)
+    if (!reader) {
+      reader = createLocaleReader(model, localeStore(store, code), options)
+      readers.set(code, reader)
+    }
+    return reader
+  }
+  /** The locale an address is in, and the address within it: `/de/uber-uns` is `de` and `/uber-uns`. */
+  const split = (pathname: string): { code: string | undefined; rest: string } => {
+    const path = normalizePath(pathname)
+    const code = locales?.others.find((other) => path === `/${other}` || path.startsWith(`/${other}/`))
+    return code === undefined ? { code: locales?.default, rest: path } : { code, rest: path.slice(code.length + 1) || '/' }
+  }
+  const at = (code: string | undefined, path: string) => localePath(locales, code, path)
+
+  return {
+    async getSite(locale) {
+      const site = await main.getSite()
+      if (!locales || locale === undefined || locale === locales.default) return site
+      return localizeSite(model.site, site as never, await main.readRaw(`site.${locale}.json`), locale)
+    },
+    getPage: (slug) => main.getPage(slug),
+    async getRoute(pathname) {
+      const { code, rest } = split(pathname)
+      const route = await readerOf(code).getRoute(rest)
+      if (!route || !locales) return route
+      return relocate(route, code as string, (path) => at(code, path))
+    },
+    async getAlternates(route) {
+      if (!locales || route.locale === undefined) return []
+      const types = resolveTypes(model)
+      const type = types.get(route.type)
+      const result: Alternate[] = []
+      for (const code of locales.list) {
+        const isDefault = code === locales.default
+        if (code === route.locale) {
+          result.push({ locale: code, path: route.path, linked: true, current: true, default: isDefault })
+          continue
+        }
+        const reader = readerOf(code)
+        if (!(await reader.exists(types.home.key))) continue
+        let path: string | undefined
+        if (type?.kind === 'single') {
+          if (await reader.exists(type.key)) path = at(code, type.path)
+        } else if (type?.kind === 'multi' && route.kind === 'listing') {
+          const there = await reader.getRoute(route.path.slice(route.locale === locales.default ? 0 : route.locale.length + 1) || '/')
+          if (there) path = at(code, there.path)
+        } else if (type?.kind === 'multi' && route.page.translation !== undefined) {
+          const match = (await reader.entriesOf(type)).find((entry) => entry.translation === route.page.translation)
+          if (match) path = at(code, entryPath(type, match.slug))
+        }
+        result.push({ locale: code, path: path ?? at(code, '/'), linked: path !== undefined, current: false, default: isDefault })
+      }
+      return result
+    },
+  }
+}
+
+/** `route`, read in another locale's store, with its addresses in that locale and its `locale` set. */
+function relocate(route: Route, code: string, at: (path: string) => string): Route {
+  if (route.kind === 'page') return { ...route, path: at(route.path), locale: code }
+  return {
+    ...route,
+    locale: code,
+    path: at(route.path),
+    entries: route.entries.map((entry) => ({ ...entry, path: at(entry.path) })),
+    pagination: {
+      ...route.pagination,
+      previous: route.pagination.previous && at(route.pagination.previous),
+      next: route.pagination.next && at(route.pagination.next),
+      links: route.pagination.links.map((link) => ({ ...link, path: at(link.path) })),
+    },
+  }
+}
+
+type LocaleReader = ReturnType<typeof createLocaleReader>
+
+function createLocaleReader(model: ContentModel, store: ContentStore, options: StoreContentOptions) {
   const migrator = createMigrator(model)
   const tolerant = options.tolerateOrphans !== false
 
@@ -94,7 +189,19 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
   }
 
   return {
-    async getSite() {
+    exists: (key: string) => store.exists(key),
+    entriesOf,
+    /** A file as it is, parsed, or undefined: a locale's site overrides carry no schema version to migrate. */
+    async readRaw(key: string): Promise<unknown> {
+      const text = await store.read(key)
+      if (text === undefined) return undefined
+      try {
+        return JSON.parse(text)
+      } catch (error) {
+        throw new ContentReadError(key, `Invalid JSON in ${key}: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    },
+    async getSite(): Promise<unknown> {
       const raw = await read(SITE_KEY, 'site')
       if (raw === undefined) throw new ContentReadError(SITE_KEY, `Content file not found: ${SITE_KEY}`)
       const parsed = model.site.schema.safeParse(raw)
@@ -102,7 +209,7 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
       return parsed.data
     },
 
-    async getPage(slug) {
+    async getPage(slug: string): Promise<Page | undefined> {
       if (!slugSchema.safeParse(slug).success) return undefined
       const key = pageKey(slug)
       const raw = await read(key, 'page')
@@ -111,7 +218,7 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
       if (!parsed.success) throw new ContentValidationError(key, parsed.error.issues)
       return withoutOrphanSections(parsed.data as Page, model.sections)
     },
-    async getRoute(pathname) {
+    async getRoute(pathname: string): Promise<Route | undefined> {
       const match = matchPath(types, pathname)
       if (match === null) return undefined
       if (match.kind === 'single') {
@@ -134,5 +241,22 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
       ])
       return listingRoute(type, listing, listedEntries(type, entries, { locale, drafts: true }), page)
     },
+  }
+}
+
+/**
+ * Where the language switcher goes from the page at an address, read from `store` (the default language's): what the
+ * editor's live header preview draws. Empty when nothing lives at the address.
+ */
+export function alternatesAt(model: ContentModel, store: ContentStore): (pathname: string) => Promise<Alternate[]> {
+  const content = createStoreContent(model, store)
+  return async (pathname) => {
+    try {
+      const route = await content.getRoute(pathname)
+      return route ? await content.getAlternates(route) : []
+    } catch {
+      // A page that does not read (invalid while being edited) still gets its header drawn, without the switcher.
+      return []
+    }
   }
 }

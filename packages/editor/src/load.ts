@@ -5,13 +5,24 @@ import { ContentReadError, ContentValidationError, type ContentIssue } from './e
 import {
   LISTING_FILE,
   LISTING_MIGRATION_TYPE,
+  SINGLES_DIR,
   createEntrySchema,
   createListingSchema,
   resolveTypes,
   type ContentType,
   type Entry,
   type ListingDocument,
+  type MultiType,
 } from './content-types.js'
+import {
+  checkLocaleSlugs,
+  checkSiteLang,
+  mergeSiteOverlay,
+  resolveLocales,
+  siteOverlayIssues,
+  translationClashes,
+  type TranslatableDocument,
+} from './locales.js'
 import type { ContentModel, SectionRegistry } from './model.js'
 import { createPageSchema, createTolerantPageSchema, type Page } from './page.js'
 import type { SectionOf } from './section-schema.js'
@@ -29,7 +40,8 @@ export interface LoadOptions {
   tolerateOrphans?: boolean
 }
 
-export interface LoadedContent<TModel extends ContentModel = ContentModel> {
+/** The documents of one locale. */
+export interface LocaleContent<TModel extends ContentModel = ContentModel> {
   site: SiteOf<TModel['site']>
   /** Everything in `pages/`: the home page (`index`), the 404 page and the pages. */
   pages: Page<SectionOf<TModel['sections']>>[]
@@ -41,8 +53,17 @@ export interface LoadedContent<TModel extends ContentModel = ContentModel> {
   singles: Record<string, Entry>
 }
 
+/** The site's content. The top level is the default locale, which is the whole site when the model has no locales. */
+export interface LoadedContent<TModel extends ContentModel = ContentModel> extends LocaleContent<TModel> {
+  /**
+   * Every other locale, by code: `content/<code>/` and `site.<code>.json` over `site.json`, with `site.lang` set to the
+   * code. A locale nobody has written for yet has no pages. Absent when the model has no locales.
+   */
+  localized?: Record<string, LocaleContent<TModel>>
+}
+
 /**
- * Load `site.json` and `pages/*.json` from a content directory.
+ * Load `site.json` and `pages/*.json` from a content directory, plus the other locales when the model has them.
  * Throws {@link ContentReadError} or {@link ContentValidationError} with the file path.
  */
 export function loadContent<TModel extends ContentModel>(
@@ -51,8 +72,37 @@ export function loadContent<TModel extends ContentModel>(
   options: Pick<LoadOptions, 'tolerateOrphans'> = {},
 ): LoadedContent<TModel> {
   const migrator = createMigrator(model)
+  const locales = resolveLocales(model)
+  const site = loadSite(contentDir, model.site, { migrator }) as SiteOf<TModel['site']>
+  const main = loadLocale(contentDir, model, site, migrator, options.tolerateOrphans === true, 'throw')
+  if (!locales) return main
+  checkSiteLang(locales, (site as { lang?: string }).lang, path.join(contentDir, 'site.json'))
+  checkLocaleSlugs(
+    locales,
+    main.pages.map((page) => page.slug),
+    path.join(contentDir, 'pages'),
+  )
+  checkTranslationKeys(contentDir, model, main)
+  const localized: Record<string, LocaleContent<TModel>> = {}
+  for (const code of locales.others) {
+    const dir = path.join(contentDir, code)
+    const localeSite = loadLocaleSite(contentDir, code, model.site, migrator) as SiteOf<TModel['site']>
+    const content = loadLocale(dir, model, localeSite, migrator, options.tolerateOrphans === true, 'empty')
+    checkTranslationKeys(dir, model, content)
+    localized[code] = content
+  }
+  return { ...main, localized }
+}
+
+function loadLocale<TModel extends ContentModel>(
+  contentDir: string,
+  model: TModel,
+  site: SiteOf<TModel['site']>,
+  migrator: ContentMigrator,
+  tolerateOrphans: boolean,
+  missingPages: 'empty' | 'throw',
+): LocaleContent<TModel> {
   const types = resolveTypes(model)
-  const tolerateOrphans = options.tolerateOrphans === true
   const entries: Record<string, Entry[]> = {}
   const listings: Record<string, ListingDocument> = {}
   const singles: Record<string, Entry> = {}
@@ -84,16 +134,88 @@ export function loadContent<TModel extends ContentModel>(
     singles[type.id] = parseFile(file, createEntrySchema(model.sections, type, { tolerateOrphans }), migrator, 'page', type.id)
   }
   return {
-    site: loadSite(contentDir, model.site, { migrator }) as SiteOf<TModel['site']>,
+    site,
     pages: loadPages<TModel['sections']>(contentDir, model.sections, {
       migrator,
-      ...options,
+      tolerateOrphans,
+      missing: missingPages,
       // The home and 404 pages are stored among the pages but are not of the `pages` type.
       typeOf: (slug: string) => (slug === types.home.slug ? types.home : slug === types.notFound.slug ? types.notFound : types.pages),
     }),
     entries,
     listings,
     singles,
+  }
+}
+
+/**
+ * The site settings of a locale other than the default: `site.json` with `site.<code>.json` laid over it. The overrides
+ * may only touch texts and links ({@link SITE_LOCALE_KEYS}); `lang` becomes the locale's code.
+ */
+export function loadLocaleSite<TDefinition extends SiteDefinition>(
+  contentDir: string,
+  code: string,
+  site: TDefinition,
+  migrator: ContentMigrator = createMigrator(),
+): SiteOf<TDefinition> {
+  const basePath = path.join(contentDir, 'site.json')
+  const overlayPath = path.join(contentDir, `site.${code}.json`)
+  const overlay = fs.existsSync(overlayPath) ? readJsonFile(overlayPath) : {}
+  const issues = siteOverlayIssues(overlay)
+  if (issues.length > 0) throw new ContentValidationError(overlayPath, issues)
+  const upgraded = migrator.upgrade(readJsonFile(basePath), 'site')
+  if (!upgraded.ok) throw new ContentValidationError(basePath, [{ path: [SCHEMA_VERSION_KEY], message: upgraded.message }])
+  const merged = mergeSiteOverlay(upgraded.value, overlay) as Record<string, unknown>
+  const result = (site.schema as z.ZodType<SiteOf<TDefinition>>).safeParse({ ...merged, lang: code })
+  if (!result.success) throw new ContentValidationError(overlayPath, toIssues(result.error.issues))
+  return result.data
+}
+
+/** Home, 404 and singles pair by file name, so they take no key; elsewhere a key names one page per type and locale. */
+function checkTranslationKeys(
+  contentDir: string,
+  model: ContentModel,
+  content: {
+    pages: readonly TranslatableDocument[]
+    entries: Readonly<Record<string, readonly TranslatableDocument[]>>
+    singles: Readonly<Record<string, TranslatableDocument>>
+  },
+): void {
+  const types = resolveTypes(model)
+  const pagesDir = path.join(contentDir, 'pages')
+  const issues: ContentIssue[] = []
+  for (const page of content.pages) {
+    if ((page.slug === types.home.slug || page.slug === types.notFound.slug) && page.translation !== undefined) {
+      issues.push({
+        path: [page.slug, 'translation'],
+        message: 'The home and 404 pages are paired by file name and take no translation key.',
+      })
+    }
+  }
+  for (const clash of translationClashes(content.pages)) {
+    issues.push({
+      path: ['translation'],
+      message: `The pages ${clash.slugs.join(', ')} all use the translation key "${clash.key}". One page per language.`,
+    })
+  }
+  if (issues.length > 0) throw new ContentValidationError(pagesDir, issues)
+  for (const [id, entries] of Object.entries(content.entries)) {
+    const clashes = translationClashes(entries)
+    if (clashes.length === 0) continue
+    throw new ContentValidationError(
+      path.join(contentDir, (types.get(id) as MultiType).dir),
+      clashes.map((clash) => ({
+        path: ['translation'],
+        message: `The entries ${clash.slugs.join(', ')} all use the translation key "${clash.key}". One entry per language.`,
+      })),
+    )
+  }
+  for (const [id, single] of Object.entries(content.singles)) {
+    if (single.translation !== undefined) {
+      throw new ContentValidationError(path.join(contentDir, SINGLES_DIR, `${id}.json`), [
+        { path: ['translation'], message: 'A single is paired by file name and takes no translation key.' },
+      ])
+    }
   }
 }
 
@@ -151,10 +273,15 @@ export function loadSite<TDefinition extends SiteDefinition>(
 export function loadPages<TRegistry extends SectionRegistry>(
   contentDir: string,
   registry: TRegistry,
-  { migrator = createMigrator(), tolerateOrphans = false, typeOf }: LoadOptions & { typeOf?: (slug: string) => ContentType } = {},
+  {
+    migrator = createMigrator(),
+    tolerateOrphans = false,
+    typeOf,
+    missing = 'throw',
+  }: LoadOptions & { typeOf?: (slug: string) => ContentType; missing?: 'empty' | 'throw' } = {},
 ): Page<SectionOf<TRegistry>>[] {
   const pagesDir = path.join(contentDir, 'pages')
-  const files = jsonFiles(pagesDir, { missing: 'throw' })
+  const files = jsonFiles(pagesDir, { missing })
   const pageSchema = (tolerateOrphans ? createTolerantPageSchema(registry) : createPageSchema(registry)) as z.ZodType<
     Page<SectionOf<TRegistry>>
   >

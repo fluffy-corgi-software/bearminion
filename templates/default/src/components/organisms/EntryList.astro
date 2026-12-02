@@ -2,6 +2,7 @@
 import type { ListedEntry } from 'bearminion'
 import Typography from '../atoms/Typography.astro'
 import MediaFrame from '../molecules/MediaFrame.astro'
+import { translator } from '../../lib/i18n'
 
 /**
  * The entries of a content type on its listing page, one card each. It shows what an entry has: `date`, `excerpt`
@@ -17,6 +18,7 @@ interface Props {
 }
 
 const { entries, heading, lang } = Astro.props
+const t = translator(lang)
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
@@ -51,7 +53,7 @@ const cards = entries.map((entry) => ({
     {
       cards.length === 0 ? (
         <Typography as="p" size="lead" color="muted" class={heading ? 'mt-6' : undefined}>
-          Nothing here yet.
+          {t('entries.empty')}
         </Typography>
       ) : (
         <ul class:list={['grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4', heading && 'mt-12']}>

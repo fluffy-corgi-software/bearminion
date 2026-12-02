@@ -91,6 +91,9 @@ export function isSystemPage(slug: string): boolean {
 export const pageStatusSchema = z.enum(['published', 'draft'])
 export type PageStatus = z.infer<typeof pageStatusSchema>
 
+/** The key pages share when they translate each other: any slug-like name, unique per type and locale. */
+export const translationSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'A translation key is lowercase kebab-case, like a slug')
+
 export const slugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug must be lowercase kebab-case (the home page uses "index")')
 
 const cache = new WeakMap<SectionRegistry, z.ZodType>()
@@ -121,6 +124,8 @@ function buildPageSchema(section: z.ZodType) {
       title: textSchema,
       /** Absent means published, so files from before page status read as they always did. */
       status: pageStatusSchema.optional(),
+      /** Pages of other locales with the same key are its translations. Absent: no linked translation. */
+      translation: translationSchema.optional(),
       seo: seoSchema,
       sections: z.array(section).superRefine((sections, ctx) => {
         addSectionIdentityIssues(sections, ctx)
@@ -137,6 +142,8 @@ export interface Page<TSection extends BaseSection = BaseSection> {
   title: string
   /** Absent means published. */
   status?: PageStatus
+  /** Shared with the pages of other locales that translate this one. */
+  translation?: string
   seo: Seo
   sections: TSection[]
 }

@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import { pageHref, suggestPageSlug } from '../../draft.js'
-import { createEntry } from '../api-client.js'
+import { createEntry, localeHref } from '../api-client.js'
 import type { PageSummary } from '../types.js'
 import { Field } from './fields.js'
 
@@ -90,7 +90,7 @@ export function NewDocumentForm({
             ...(template === '' ? {} : { template }),
             ...(canDraft && draft ? { status: 'draft' as const } : {}),
           }).then((result) => {
-            if (result.ok) onNavigate(path === undefined ? pageHref(slug) : path.replace('{slug}', slug))
+            if (result.ok) onNavigate(path === undefined ? localeHref(pageHref(slug)) : path.replace('{slug}', slug))
             else setError(result.status === 0 ? `Could not create the ${noun}.` : result.message)
           })
         }}

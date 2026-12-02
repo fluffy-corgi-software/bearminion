@@ -14,6 +14,7 @@ import {
   type SingleType,
   type TypesInput,
 } from './content-types.js'
+import { localePath, resolveLocales, type LocalesOptions, type ResolvedLocales } from './locales.js'
 
 /*
  * Which address shows which document. One function answers it for the static build (every address, from the content
@@ -31,7 +32,15 @@ export interface SiteContent {
   listings?: Readonly<Record<string, ListingDocument>>
   /** The document of each declared single that has been saved, by type id. */
   singles?: Readonly<Record<string, Entry>>
+  /**
+   * The documents of every locale other than the default, by code, as `loadContent()` returns them. Read only when the
+   * model declares locales; the top level is then the default locale.
+   */
+  localized?: Readonly<Record<string, SiteContent>>
 }
+
+/** What {@link siteRoutes} needs of the content model. */
+export type RoutesModel = TypesInput & { locales?: LocalesOptions }
 
 /** One entry as a listing shows it. */
 export interface ListedEntry {
@@ -59,6 +68,8 @@ export interface Pagination {
 
 export interface PageRoute {
   kind: 'page'
+  /** The locale the document is written in. Set only when the model declares locales. */
+  locale?: string
   /** Id of the document's content type: `home`, `not-found`, `pages`, or one the site declares. */
   type: string
   path: string
@@ -67,6 +78,8 @@ export interface PageRoute {
 
 export interface ListingRoute {
   kind: 'listing'
+  /** The locale of the listing. Set only when the model declares locales. */
+  locale?: string
   type: string
   path: string
   /** The listing as a page: its sections are shown above the list on the first page only. */
@@ -78,7 +91,7 @@ export interface ListingRoute {
 export type Route = PageRoute | ListingRoute
 
 export interface RouteOptions {
-  /** The language strings are sorted in. Pass the site's `lang`. Default `en`. */
+  /** The language strings are sorted in. Pass the site's `lang`. Default `en`. Other locales sort in their own. */
   locale?: string
   /** Include entries whose `fields.draft` is true. For `astro dev` and the editor; a build leaves them out. */
   drafts?: boolean
@@ -121,6 +134,8 @@ export function listingRoute(
   listing: ListingDocument | undefined,
   entries: readonly Entry[],
   page: number,
+  /** Turns an address of the default locale into the address in the listing's locale. Default: as it is. */
+  at: (path: string) => string = (path) => path,
 ): ListingRoute | undefined {
   if (!type.listing) return undefined
   const pages = listingPageCount(type, entries.length)
@@ -131,7 +146,7 @@ export function listingRoute(
   return {
     kind: 'listing',
     type: type.id,
-    path: listingPath(type, page),
+    path: at(listingPath(type, page)),
     page: {
       slug,
       title: document.title,
@@ -142,7 +157,7 @@ export function listingRoute(
     entries: entries.slice((page - 1) * perPage, page * perPage).map((entry) => ({
       slug: entry.slug,
       title: entry.title,
-      path: entryPath(type, entry.slug),
+      path: at(entryPath(type, entry.slug)),
       description: entry.seo.description,
       fields: entry.fields ?? {},
     })),
@@ -151,11 +166,11 @@ export function listingRoute(
       pages,
       total: entries.length,
       perPage,
-      previous: first ? null : listingPath(type, page - 1),
-      next: page === pages ? null : listingPath(type, page + 1),
+      previous: first ? null : at(listingPath(type, page - 1)),
+      next: page === pages ? null : at(listingPath(type, page + 1)),
       links: Array.from({ length: pages }, (_, index) => ({
         page: index + 1,
-        path: listingPath(type, index + 1),
+        path: at(listingPath(type, index + 1)),
         current: index + 1 === page,
       })),
     },
@@ -164,33 +179,20 @@ export function listingRoute(
 
 /**
  * Every address of the site with what it shows: the home page, the 404 page (at `/404`), declared singles, pages,
- * and for each declared type its listing pages and its entries. Throws when two documents claim one address, naming
- * both, so a hand-made file cannot silently replace another page.
+ * and for each declared type its listing pages and its entries. With locales, then the same for every other locale
+ * under its prefix (`/de`, `/de/uber-uns`), each route carrying its `locale`. Throws when two documents claim one
+ * address, naming both, so a hand-made file cannot silently replace another page.
  */
-export function siteRoutes(model: TypesInput, content: SiteContent, options: RouteOptions = {}): Route[] {
+export function siteRoutes(model: RoutesModel, content: SiteContent, options: RouteOptions = {}): Route[] {
   const types = resolveTypes(model)
-  const routes: Route[] = []
-  const bySlug = new Map(content.pages.map((page) => [page.slug, page]))
-
-  const home = bySlug.get(HOME_SLUG)
-  if (home) routes.push({ kind: 'page', type: types.home.id, path: types.home.path, page: home })
-  const notFound = bySlug.get(NOT_FOUND_SLUG)
-  if (notFound) routes.push({ kind: 'page', type: types.notFound.id, path: types.notFound.path, page: notFound })
-  for (const type of types.singles) {
-    if (type.builtIn) continue
-    routes.push({ kind: 'page', type: type.id, path: type.path, page: content.singles?.[type.id] ?? emptySingle(type) })
-  }
-  for (const type of types.multi) {
-    const own =
-      type === types.pages
-        ? content.pages.filter((page) => page.slug !== HOME_SLUG && page.slug !== NOT_FOUND_SLUG)
-        : (content.entries?.[type.id] ?? [])
-    const listed = listedEntries(type, own, options)
-    for (let page = 1; page <= listingPageCount(type, listed.length); page++) {
-      const route = listingRoute(type, content.listings?.[type.id], listed, page)
-      if (route) routes.push(route)
+  const locales = resolveLocales(model)
+  const routes = localeRoutes(types, content, options, null)
+  if (locales) {
+    for (const route of routes) route.locale = locales.default
+    for (const code of locales.others) {
+      const localized = content.localized?.[code]
+      if (localized) routes.push(...localeRoutes(types, localized, { ...options, locale: code }, { locales, code }))
     }
-    for (const entry of listed) routes.push({ kind: 'page', type: type.id, path: entryPath(type, entry.slug), page: entry })
   }
 
   const seen = new Map<string, Route>()
@@ -206,6 +208,103 @@ export function siteRoutes(model: TypesInput, content: SiteContent, options: Rou
   return routes
 }
 
+/**
+ * The routes of one locale. `other` is null for the default locale, which keeps every address and rule a site without
+ * locales has. In another locale a draft home page or single is left out too, a listing waits for its first entry, and
+ * the 404 page is not routed: a static host serves one 404 page, the default's.
+ */
+function localeRoutes(
+  types: ResolvedTypes,
+  content: SiteContent,
+  options: RouteOptions,
+  other: { locales: ResolvedLocales; code: string } | null,
+): Route[] {
+  const at = other ? (path: string) => localePath(other.locales, other.code, path) : (path: string) => path
+  const locale = other ? { locale: other.code } : {}
+  const shown = (page: Entry) => !other || options.drafts === true || !isDraft(page)
+  const routes: Route[] = []
+  const bySlug = new Map(content.pages.map((page) => [page.slug, page]))
+
+  const home = bySlug.get(HOME_SLUG)
+  if (home && shown(home)) routes.push({ kind: 'page', type: types.home.id, path: at(types.home.path), page: home, ...locale })
+  const notFound = bySlug.get(NOT_FOUND_SLUG)
+  if (notFound && !other) routes.push({ kind: 'page', type: types.notFound.id, path: types.notFound.path, page: notFound })
+  for (const type of types.singles) {
+    if (type.builtIn) continue
+    const saved = content.singles?.[type.id]
+    // In another locale a single nobody has written is not there yet; the default shows its label until it is saved.
+    if (other && !saved) continue
+    const page = saved ?? emptySingle(type)
+    if (shown(page)) routes.push({ kind: 'page', type: type.id, path: at(type.path), page, ...locale })
+  }
+  for (const type of types.multi) {
+    const own =
+      type === types.pages
+        ? content.pages.filter((page) => page.slug !== HOME_SLUG && page.slug !== NOT_FOUND_SLUG)
+        : (content.entries?.[type.id] ?? [])
+    const listed = listedEntries(type, own, options)
+    // Another language lists a type once it has an entry there or its listing page was written in it.
+    const listing = !other || listed.length > 0 || content.listings?.[type.id] !== undefined
+    for (let page = 1; listing && page <= listingPageCount(type, listed.length); page++) {
+      const route = listingRoute(type, content.listings?.[type.id], listed, page, at)
+      if (route) routes.push({ ...route, ...locale })
+    }
+    for (const entry of listed) routes.push({ kind: 'page', type: type.id, path: at(entryPath(type, entry.slug)), page: entry, ...locale })
+  }
+  return routes
+}
+
+/** One locale of the language switcher, or one `hreflang` link. */
+export interface Alternate {
+  locale: string
+  /** The translation's address when the page has one in this locale, otherwise the locale's home page. */
+  path: string
+  /** True when `path` is this page in that locale: the same single, listing page, or the entry sharing its translation key. */
+  linked: boolean
+  /** True for the locale of the route asked about. */
+  current: boolean
+  /** True for the site's default locale. */
+  default: boolean
+}
+
+/** Home, 404 and singles pair by type, listing pages by type and number, entries by their translation key. */
+function linkedTo(route: Route, candidate: Route, single: boolean): boolean {
+  if (candidate.type !== route.type || candidate.kind !== route.kind) return false
+  if (route.kind === 'listing') return candidate.kind === 'listing' && candidate.pagination.page === route.pagination.page
+  if (single) return true
+  return route.page.translation !== undefined && candidate.page.translation === route.page.translation
+}
+
+/**
+ * Where each locale's item of the language switcher goes from `route`: its translation when one is published, otherwise
+ * that locale's home page. A locale whose home page is not published is left out. Empty for a site without locales.
+ * `routes` is what {@link siteRoutes} returned. The links with `linked` set are the page's `hreflang` alternates.
+ */
+export function routeAlternates(model: RoutesModel, routes: readonly Route[], route: Route): Alternate[] {
+  const locales = resolveLocales(model)
+  if (!locales || route.locale === undefined) return []
+  const types = resolveTypes(model)
+  const single = types.get(route.type)?.kind === 'single'
+  const result: Alternate[] = []
+  for (const code of locales.list) {
+    if (code === route.locale) {
+      result.push({ locale: code, path: route.path, linked: true, current: true, default: code === locales.default })
+      continue
+    }
+    const home = routes.find((candidate) => candidate.locale === code && candidate.type === types.home.id)
+    if (!home) continue
+    const match = routes.find((candidate) => candidate.locale === code && linkedTo(route, candidate, single))
+    result.push({
+      locale: code,
+      path: match?.path ?? home.path,
+      linked: match !== undefined,
+      current: false,
+      default: code === locales.default,
+    })
+  }
+  return result
+}
+
 function describe(route: Route): string {
   return route.kind === 'listing' ? `the listing of "${route.type}"` : `"${route.page.slug}" (${route.type})`
 }
@@ -217,7 +316,7 @@ export function normalizePath(pathname: string): string {
 }
 
 /** The route at `pathname`, or undefined. */
-export function findRoute(model: TypesInput, content: SiteContent, pathname: string, options: RouteOptions = {}): Route | undefined {
+export function findRoute(model: RoutesModel, content: SiteContent, pathname: string, options: RouteOptions = {}): Route | undefined {
   const wanted = normalizePath(pathname)
   return siteRoutes(model, content, options).find((route) => route.path === wanted)
 }
@@ -262,4 +361,16 @@ export function matchPath(types: ResolvedTypes, pathname: string): PathMatch | n
     return type && page >= 2 ? { kind: 'listing', type, page } : null
   }
   return null
+}
+
+/**
+ * The `hreflang` links of a page: one per locale it is published in, only when it is in more than one, then `x-default`
+ * on the default locale's page when the set has one. `alternates` is what {@link routeAlternates} returned.
+ */
+export function hreflangLinks(alternates: readonly Alternate[]): { hreflang: string; path: string }[] {
+  const linked = alternates.filter((alternate) => alternate.linked)
+  if (linked.length < 2) return []
+  const links = linked.map((alternate) => ({ hreflang: alternate.locale, path: alternate.path }))
+  const main = linked.find((alternate) => alternate.default)
+  return main ? [...links, { hreflang: 'x-default', path: main.path }] : links
 }

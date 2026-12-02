@@ -4,6 +4,7 @@ import { CommitButton, SaveButton, SavePill } from '../chrome/save.js'
 import { unsavedFiles } from '../dialogs/editor-dialogs.js'
 import { Icon, type IconName } from '../icons.js'
 import { useEditor } from '../state/editor.js'
+import { LanguagePicker } from './languages.js'
 import { listedType, type NavGroup, viewTitle } from './nav-items.js'
 import { POPOVER_TRIGGER } from './popover.js'
 
@@ -154,6 +155,7 @@ export function TopBar({ groups }: { groups: NavGroup[] }) {
       </div>
       {showsPage(view) && <ViewportSwitch />}
       <div class="bm-topbar-right">
+        <LanguagePicker />
         <IconButton
           icon="history"
           label="Version history"

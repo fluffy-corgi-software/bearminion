@@ -227,6 +227,8 @@ function createSiteSchema(header: HeaderParts, footer: FooterParts) {
       seo: siteSeoSchema,
       analytics: siteAnalyticsSchema.optional(),
       consent: siteConsentSchema.optional(),
+      /** Shows the language switcher on a site with more than one locale. Only `true` is stored; absent means hidden. */
+      languageSwitcher: z.boolean().optional(),
       theme: themeSchema.default({ mode: 'light', motion: true }),
       header: headerSchema,
       footer: footerSchema,

@@ -1,0 +1,14 @@
+{
+  "name": "Fixture DE",
+  "seo": {
+    "description": "Deutsche Beschreibung."
+  },
+  "header": {
+    "links": [
+      {
+        "label": "Start",
+        "href": "/de"
+      }
+    ]
+  }
+}

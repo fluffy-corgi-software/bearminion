@@ -34,6 +34,12 @@ export interface RegistryGroup {
   label: string
   description: string
   files: string[]
+  /**
+   * Files the group's files import that are not in the group, a section's, or the site's content model. A site whose starter
+   * files are older than the group's can lack them or have older copies: `add` treats them as the group's own files.
+   * Filled in by the build.
+   */
+  needs?: string[]
 }
 
 /** `registry/<template>/registry.json`, built from `templates/<template>` when the package is built. */

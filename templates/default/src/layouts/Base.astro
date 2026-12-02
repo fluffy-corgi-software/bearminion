@@ -1,11 +1,12 @@
 ---
-import { themeCss, type Page } from 'bearminion'
+import { themeCss, type Alternate, type Page } from 'bearminion'
 import type { Site } from '../components/organisms/site-definition'
 import ConsentBanner from '../components/organisms/ConsentBanner.astro'
 import Footer from '../components/organisms/Footer.astro'
 import Header from '../components/organisms/Header.astro'
 import Seo from '../components/seo/Seo.astro'
 import { analyticsEnabled } from '../lib/analytics'
+import { translator } from '../lib/i18n'
 import { resolveLocalAsset } from '../lib/assets'
 import { consentAdvanced, consentCopy, consentDefaultScript, consentDomain, consentRequired } from '../lib/consent'
 import '../styles/global.css'
@@ -15,9 +16,14 @@ interface Props {
   page: Page
   /** False for a page that is only its sections, such as a section preview: no header, footer or consent banner. */
   chrome?: boolean
+  /** The page in the site's other languages: `hreflang` links, and the language switcher when the site shows it. */
+  alternates?: Alternate[]
 }
 
-const { site, page, chrome = true } = Astro.props
+const { site, page, chrome = true, alternates = [] } = Astro.props
+const t = translator(site.lang ?? 'en')
+// Site settings › Language switcher. Off hides it only: the pages of every language are still built and indexed.
+const languages = site.languageSwitcher === true ? alternates : []
 const icon = site.favicon ? resolveLocalAsset(site.favicon.src) : undefined
 const ICON_TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif' }
 const iconType = icon ? ICON_TYPES[icon.format] : undefined
@@ -42,7 +48,7 @@ const sharedDomain = consentDomain(process.env)
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <Seo site={site} page={page} pathname={Astro.url.pathname} />
+    <Seo site={site} page={page} pathname={Astro.url.pathname} alternates={alternates} />
     <meta name="theme-color" content={themeColor} />
     {gated && <script is:inline set:html={consentDefaultScript(sharedDomain)} />}
     {headNow && <Fragment set:html={analytics?.head} />}
@@ -75,11 +81,11 @@ const sharedDomain = consentDomain(process.env)
           href="#content"
           class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-fg focus:px-4 focus:py-2 focus:text-bg"
         >
-          Skip to content
+          {t('skipToContent')}
         </a>
       )
     }
-    {chrome && <Header site={site} pathname={Astro.url.pathname} />}
+    {chrome && <Header site={site} pathname={Astro.url.pathname} languages={languages} languagesLabel={t('languages.label')} />}
     <main id="content">
       <slot />
     </main>

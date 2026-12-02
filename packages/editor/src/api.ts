@@ -33,7 +33,7 @@ import {
   type SingleType,
 } from './content-types.js'
 import type { BlockEdit } from './entry-blocks.js'
-import { isDraft, matchPath } from './routing.js'
+import { type Alternate, isDraft, matchPath } from './routing.js'
 import { ContentReadError, ContentValidationError, type ContentIssue } from './errors.js'
 import { imageBodyLimit, imageTooLarge, kindFromMime, sniffImage } from './image-sniff.js'
 import { sniffVideo, videoBodyLimit, videoKindFromMime } from './video-sniff.js'
@@ -56,6 +56,8 @@ import { buildSiteStatus } from './site-status.js'
 import { VERSION } from './version.js'
 import { PreviewUnavailableError } from './preview.js'
 import { isSystemPage, withoutOrphanSections } from './page.js'
+import { localeContext } from './locale-context.js'
+import { LocalesError, localePath, localizeSite, localizedKey, splitSiteOverlay } from './locales.js'
 import { isOrphanSection } from './section-schema.js'
 import type { Site } from './site.js'
 import { SCHEMA_VERSION_KEY, type DocumentKind } from './migrate.js'
@@ -81,7 +83,7 @@ export interface HandleMeta {
    */
   renderPreview?: (page: unknown, motion: boolean) => Promise<string>
   /** Dev-only. Renders the header and footer of a draft site. Optional: a project without it keeps reload-to-see. */
-  renderSitePreview?: (site: unknown, pathname: string) => Promise<{ header: string; footer: string }>
+  renderSitePreview?: (site: unknown, pathname: string, alternates?: Alternate[]) => Promise<{ header: string; footer: string }>
 }
 
 interface StoredPage {
@@ -95,6 +97,15 @@ interface StoredPage {
 const typesOf = (context: EditorContext): ResolvedTypes => context.types ?? resolveTypes({})
 
 const isPages = (type: MultiType): boolean => type.id === PAGES_TYPE
+/** The address of `path` in the locale the request edits: `/about`, or `/de/about`. */
+const at = (context: EditorContext, path: string): string => localePath(context.locales ?? null, context.locale, path)
+/** The default locale's context: the one that reads `site.json` and every locale's files by their full keys. */
+const rootOf = (context: EditorContext): EditorContext => context.defaultContext ?? context
+/** The context that edits `code`, from any context of the same site. */
+function contextIn(context: EditorContext, code: string): EditorContext {
+  const root = rootOf(context)
+  return code === root.locales?.default ? root : localeContext(root, code)
+}
 const noun = (type: MultiType): string => (isPages(type) ? 'page' : 'entry')
 /** The pull-request scope of one entry. Pages keep `page:<slug>`, so pull requests opened before types existed still match. */
 const entryScope = (type: MultiType, slug: string): string => (isPages(type) ? `page:${slug}` : `${type.id}:${slug}`)
@@ -119,6 +130,10 @@ function validateEntry(context: EditorContext, type: MultiType, slug: string, in
 
 /** Why `slug` cannot be an entry of `type`, or null when it can. */
 function reservedSlug(context: EditorContext, type: MultiType, slug: string): Response | null {
+  // A page of the default locale at `/de` would sit where the locale `de` starts.
+  if (isPages(type) && context.locale === undefined && context.locales?.others.includes(slug)) {
+    return problem(409, 'reserved_slug', `"${slug}" cannot be used here: "/${slug}" is where the ${slug} language starts.`)
+  }
   // The home page's own slug is handled where it matters: a site without a home page may create it.
   if (slug === HOME_SLUG || !reservedSlugs(typesOf(context), type).has(slug)) return null
   const why =
@@ -142,7 +157,7 @@ export async function handleEditorRequest(request: Request, context: EditorConte
   }
 }
 
-async function route(request: Request, context: EditorContext, meta: HandleMeta): Promise<Response | null> {
+async function route(request: Request, baseContext: EditorContext, meta: HandleMeta): Promise<Response | null> {
   const url = new URL(request.url)
   const pathname = stripTrailingSlash(url.pathname)
   if (pathname !== API_PREFIX && !pathname.startsWith(`${API_PREFIX}/`)) return null
@@ -152,6 +167,21 @@ async function route(request: Request, context: EditorContext, meta: HandleMeta)
     if (!isSameOriginRequest(request.headers, request.url)) return problem(403, 'forbidden', 'The editor API refuses cross-site requests.')
   } else if (!isLocalRequest(request.headers, meta.remoteAddress)) {
     return problem(403, 'forbidden', 'The editor API only accepts requests from localhost.')
+  }
+
+  // `?locale=de` edits the documents of another language. Without it, or with the default, everything is as before.
+  const requested = url.searchParams.get('locale')
+  let context = baseContext
+  if (requested !== null && requested !== '') {
+    const locales = baseContext.locales
+    if (!locales?.has(requested)) {
+      return problem(
+        400,
+        'unknown_locale',
+        `"${requested}" is not one of the site's locales${locales ? `: ${locales.list.join(', ')}` : ''}.`,
+      )
+    }
+    if (requested !== locales.default) context = localeContext(baseContext, requested)
   }
 
   const parts = pathname
@@ -186,6 +216,8 @@ async function route(request: Request, context: EditorContext, meta: HandleMeta)
   if (parts[0] === 'collections') return collectionRoute(request, context, parts.slice(1), method)
 
   if (parts[0] === 'types') return typeRoute(request, context, parts.slice(1), method)
+
+  if (parts[0] === 'translations') return translationRoute(request, context, parts.slice(1), method, url)
 
   if (parts.length === 1 && parts[0] === 'document') {
     if (method === 'GET') return getDocumentAt(context, url.searchParams.get('path') ?? '')
@@ -423,9 +455,24 @@ async function getSchema(context: EditorContext): Promise<Response> {
     const images = imageFields(definition.schema)
     if (images.length > 0) fieldImages[type] = images
   }
+  const locales = context.locales ?? null
+  // With locales, `lang` is the default locale's and fixed; the switcher is one switch for the whole site. In another
+  // locale every site control is a setting all languages share, so none is shown there.
+  const siteOptions: readonly Option[] =
+    context.locale !== undefined
+      ? []
+      : locales
+        ? [
+            ...context.site.options.filter((option) => option.name !== 'lang'),
+            ...(locales.others.length > 0
+              ? [{ name: 'languageSwitcher', label: 'Language switcher', type: 'boolean', default: false } as const]
+              : []),
+          ]
+        : context.site.options
   return json(200, {
     sectionOptions,
-    siteOptions: context.site.options,
+    siteOptions,
+    ...(locales ? { locales: { default: locales.default, list: locales.list, current: context.locale ?? locales.default } } : {}),
     siteLimits: context.site.limits,
     theme: context.theme,
     contentCounts,
@@ -467,8 +514,63 @@ async function putSite(request: Request, context: EditorContext): Promise<Respon
   if (!parsed.success) return validation(fieldIssues(parsed.error))
   const missing = await missingAssets(context, parsed.data)
   if (missing.length > 0) return validation(missing)
-  await writeDocuments(context, [[SITE_KEY, parsed.data]])
-  return json(200, parsed.data)
+  const planned = await planSiteSave(context, parsed.data)
+  if (planned.issues.length > 0) return validation(planned.issues)
+  await writeDocuments(context, planned.writes, planned.removals)
+  return json(200, planned.site)
+}
+
+/** The store key of a locale's site overrides. They are written as they are: no schema version, only what differs. */
+const OVERLAY_KEY = /^site\.[a-z0-9-]+\.json$/
+
+/**
+ * Where a validated site goes. In the default locale: `site.json`, with `lang` held to the default locale when the site
+ * has locales. In another: only the texts and links that differ from the default's, to `site.<code>.json`; a change
+ * to a setting every language shares is refused, and the answer is the merged site the editor shows.
+ */
+async function planSiteSave(
+  context: EditorContext,
+  site: Site,
+): Promise<{ writes: [string, unknown][]; removals: string[]; issues: FieldIssue[]; site: Site }> {
+  const locales = context.locales ?? null
+  // Off is the default: only `true` is stored.
+  const tidy = (site as { languageSwitcher?: boolean }).languageSwitcher === false ? withoutKey(site, 'languageSwitcher') : site
+  if (context.locale === undefined || !locales) {
+    const lang = ((tidy as { lang?: string }).lang ?? 'en').toLowerCase()
+    if (locales && lang !== locales.default) {
+      return {
+        writes: [],
+        removals: [],
+        issues: [{ path: 'lang', message: `The site's language is its default locale, "${locales.default}", set in the content model.` }],
+        site: tidy,
+      }
+    }
+    return { writes: [[SITE_KEY, tidy]], removals: [], issues: [], site: tidy }
+  }
+  const base = await readSite(rootOf(context))
+  const split = splitSiteOverlay(base, tidy)
+  const other = locales.default
+  const issues: FieldIssue[] = [
+    ...split.shared.map((path) => ({
+      path,
+      message: `${path} is the same in every language. Change it in the ${other} version of the site.`,
+    })),
+    ...split.removed.map((path) => ({ path, message: `A language can change ${path} but not remove it. Write the text instead.` })),
+  ]
+  const key = `site.${context.locale}.json`
+  const empty = Object.keys(split.overlay).length === 0
+  const exists = empty ? await context.store.exists(key) : false
+  return {
+    writes: empty ? [] : [[key, split.overlay]],
+    removals: exists ? [key] : [],
+    issues,
+    site: localizeSite(context.site, base, split.overlay, context.locale),
+  }
+}
+
+function withoutKey<T extends object>(value: T, key: string): T {
+  const { [key]: _dropped, ...rest } = value as Record<string, unknown>
+  return rest as T
 }
 
 /** The parsed document at `key`, upgraded to the current version, or undefined when it is missing or not JSON. */
@@ -491,7 +593,11 @@ async function writeDocuments(
   removals: readonly string[] = [],
 ): Promise<void> {
   await context.store.apply([
-    ...documents.map(([key, value]) => ({ type: 'write' as const, key, text: stableStringify(context.migrator.stamp(value as object)) })),
+    ...documents.map(([key, value]) => ({
+      type: 'write' as const,
+      key,
+      text: stableStringify(OVERLAY_KEY.test(key) ? value : context.migrator.stamp(value as object)),
+    })),
     ...removals.map((key) => ({ type: 'remove' as const, key })),
   ])
 }
@@ -544,8 +650,11 @@ async function postSave(request: Request, context: EditorContext): Promise<Respo
       if (!site.success) failures.push(...tagIssues(fieldIssues(site.error), 'site'))
       else if (missing.length > 0) failures.push(...tagIssues(missing, 'site'))
       else {
-        writes.push([SITE_KEY, site.data])
-        result.site = site.data
+        const planned = await planSiteSave(context, site.data)
+        if (planned.issues.length > 0) failures.push(...tagIssues(planned.issues, 'site'))
+        writes.push(...planned.writes)
+        removals.push(...planned.removals)
+        result.site = planned.site
       }
     }
   }
@@ -771,6 +880,9 @@ async function getPages(context: EditorContext): Promise<Response> {
         file: entry.fileName,
         system: isSystemPage(entry.page.slug),
         anchors: sectionAnchors(entry.page.sections),
+        // Another locale's pages live under its prefix; the default's keep the address the editor works out itself.
+        ...(context.locale === undefined ? {} : { path: at(context, entry.page.slug === HOME_SLUG ? '/' : `/${entry.page.slug}`) }),
+        ...(entry.page.translation === undefined ? {} : { translation: entry.page.translation }),
         ...(await listMeta(context, entry)),
       })),
     ),
@@ -805,7 +917,8 @@ async function getEntries(context: EditorContext, type: MultiType): Promise<Resp
       slug: entry.slug,
       title: entry.title,
       file: files.get(entry.slug),
-      path: entryPath(type, entry.slug),
+      path: at(context, entryPath(type, entry.slug)),
+      ...(entry.translation === undefined ? {} : { translation: entry.translation }),
       ...(by === null ? {} : { sortValue: entry.fields?.[by] }),
       anchors: sectionAnchors(entry.sections),
       ...metas.get(entry.slug),
@@ -992,13 +1105,13 @@ function describeTypes(context: EditorContext) {
     sections: type.sections,
   })
   return [
-    ...types.singles.map((type) => ({ ...shared(type), path: type.path, builtIn: type.builtIn })),
+    ...types.singles.map((type) => ({ ...shared(type), path: at(context, type.path), builtIn: type.builtIn })),
     ...types.multi.map((type) => ({
       ...shared(type),
-      path: entryPath(type, '{slug}'),
+      path: at(context, entryPath(type, '{slug}')),
       builtIn: isPages(type),
       sort: type.sort,
-      listing: type.listing ? { ...type.listing, path: listingPath(type) } : null,
+      listing: type.listing ? { ...type.listing, path: at(context, listingPath(type)) } : null,
       rename: entryRules(context, type).rename,
       delete: entryRules(context, type).delete,
     })),
@@ -1104,10 +1217,14 @@ async function putDocument(request: Request, context: EditorContext, target: Sto
  * so it need not know how addresses map to types. A listing answers the same document for each of its pages. The home
  * and 404 pages answer as entries of `pages`, where they are stored and edited.
  */
-async function getDocumentAt(context: EditorContext, pathname: string): Promise<Response> {
+async function getDocumentAt(context: EditorContext, requested: string): Promise<Response> {
   const types = typesOf(context)
+  // `/de/uber-uns` in `de` is the page `uber-uns`: the prefix says the language, the rest is the address.
+  const prefix = context.locale === undefined ? null : `/${context.locale}`
+  const pathname =
+    prefix === null ? requested : requested === prefix ? '/' : requested.startsWith(`${prefix}/`) ? requested.slice(prefix.length) : ''
   const match = pathname.startsWith('/') ? matchPath(types, pathname) : null
-  if (match === null) return problem(404, 'not_found', `No content at "${pathname}".`)
+  if (match === null) return problem(404, 'not_found', `No content at "${requested}".`)
   if (match.kind === 'listing') {
     const { type } = match
     const read = await readDocument(scoped(context, `${type.id}:${LISTING_SCOPE}`), listingDocument(context, type))
@@ -1123,7 +1240,7 @@ async function getDocumentAt(context: EditorContext, pathname: string): Promise<
   const type = match.kind === 'entry' ? match.type : types.pages
   const slug = match.kind === 'entry' ? match.slug : match.type.slug
   // `/index` is not an address: the home page is at `/`.
-  if (match.kind === 'entry' && isPages(type) && slug === HOME_SLUG) return problem(404, 'not_found', `No content at "${pathname}".`)
+  if (match.kind === 'entry' && isPages(type) && slug === HOME_SLUG) return problem(404, 'not_found', `No content at "${requested}".`)
   const loaded = await loadStoredPages(scoped(context, entryScope(type, slug)), {}, type)
   if (loaded.response) return loaded.response
   const found = loaded.pages.find((entry) => entry.page.slug === slug)
@@ -1188,6 +1305,251 @@ async function typeRoute(request: Request, context: EditorContext, parts: string
   return problem(404, 'not_found', 'Unknown editor API route.')
 }
 
+const translationBodySchema = z
+  .object({
+    /** The content type of the document, `pages` by default. Home and 404 are `pages` too, paired by file. */
+    type: z.string().optional(),
+    /** The document's slug in the locale the request edits. A single needs none. */
+    slug: z.string().optional(),
+    /** The other locale. Not needed to unlink, which changes only the document asked about. */
+    locale: z.string().optional(),
+    /** For a new translation: its slug there (default: the same) and title (default: the same). */
+    newSlug: z.string().optional(),
+    title: z.string().min(1).optional(),
+    /** For a link: the slug of the page in `locale` to link to. */
+    other: z.string().optional(),
+  })
+  .strict()
+
+/** The document a translation request is about: a single (home, 404 and declared singles pair by file) or an entry. */
+type TranslationTarget = { kind: 'single'; type: SingleType } | { kind: 'entry'; type: MultiType; slug: string }
+
+function translationTarget(context: EditorContext, typeId: string | undefined, slug: string | undefined): TranslationTarget | Response {
+  const types = typesOf(context)
+  const type = typeId === undefined ? types.pages : types.get(typeId)
+  if (!type) return problem(404, 'not_found', `Unknown content type "${typeId}".`)
+  if (type.kind === 'single') return { kind: 'single', type }
+  const read = slug === undefined ? null : readSlug(slug)
+  if (read === null) return badSlug()
+  if (isPages(type) && read === HOME_SLUG) return { kind: 'single', type: types.home }
+  if (isPages(type) && read === NOT_FOUND_SLUG) return { kind: 'single', type: types.notFound }
+  return { kind: 'entry', type, slug: read }
+}
+
+/** The entries of `type` in a locale (the home and 404 pages left out of `pages`), or why they cannot be read. */
+async function entriesIn(context: EditorContext, type: MultiType): Promise<StoredPage[] | Response> {
+  const loaded = await loadStoredPages(context, { allowMissing: true }, type)
+  if (loaded.response) return loaded.response
+  return loaded.pages.filter((entry) => documentType(context, type, entry.page.slug) === type)
+}
+
+/** A key no entry of these lists holds: the slug, or the slug with -2, -3… */
+function freeKey(slug: string, ...lists: readonly StoredPage[][]): string {
+  const taken = new Set(lists.flat().flatMap((entry) => (entry.page.translation === undefined ? [] : [entry.page.translation])))
+  if (!taken.has(slug)) return slug
+  let n = 2
+  while (taken.has(`${slug}-${n}`)) n++
+  return `${slug}-${n}`
+}
+
+/**
+ * Where a write across languages goes: the default locale's store, with full keys. In pull-request mode that is one
+ * pull request for translation links (`translations`), so a linked pair is reviewed and merged together.
+ */
+const translationScope = (context: EditorContext): EditorContext => scoped(rootOf(context), 'translations')
+
+/** The full store key of `key` (as the handlers write it) in `code`, for one write across languages. */
+function fullKey(context: EditorContext, code: string, key: string): string {
+  return localizedKey(rootOf(context).locales ?? null, code, key)
+}
+
+/**
+ * `/translations`: which documents translate the one at `?type=&slug=` (GET), a new translation of it in another
+ * language as a draft (POST), and linking it to a page that exists there or unlinking it (POST `link`, `unlink`).
+ * Writes that touch two languages are one store apply.
+ */
+async function translationRoute(request: Request, context: EditorContext, parts: string[], method: string, url: URL): Promise<Response> {
+  const locales = context.locales ?? null
+  if (!locales) return problem(404, 'not_found', 'This site has one language: there are no translations.')
+  const here = context.locale ?? locales.default
+  if (parts.length === 0 && method === 'GET') {
+    const target = translationTarget(context, url.searchParams.get('type') ?? undefined, url.searchParams.get('slug') ?? undefined)
+    if (target instanceof Response) return target
+    return getTranslations(context, target, here)
+  }
+  if (method !== 'POST') return methodNotAllowed(parts.length === 0 ? ['GET', 'POST'] : ['POST'])
+  const body = await readJsonBody(request)
+  if (body.response) return body.response
+  const parsed = translationBodySchema.safeParse(body.value)
+  if (!parsed.success) return validation(fieldIssues(parsed.error))
+  const input = parsed.data
+  const target = translationTarget(context, input.type, input.slug)
+  if (target instanceof Response) return target
+  if (parts.length === 1 && parts[0] === 'unlink') return unlinkTranslation(context, target, here)
+  if (!(parts.length === 0 || (parts.length === 1 && parts[0] === 'link'))) return problem(404, 'not_found', 'Unknown editor API route.')
+  const locale = input.locale
+  if (locale === undefined || !locales.has(locale))
+    return problem(400, 'unknown_locale', `"${locale ?? ''}" is not one of the site's locales.`)
+  if (locale === here) return problem(400, 'same_locale', 'A translation goes to another language.')
+  const there = contextIn(context, locale)
+  const withLocale = { ...input, locale }
+  return parts.length === 0
+    ? createTranslation(context, there, target, here, withLocale)
+    : linkTranslation(context, there, target, here, withLocale)
+}
+
+async function getTranslations(context: EditorContext, target: TranslationTarget, here: string): Promise<Response> {
+  const locales = rootOf(context).locales
+  if (!locales) return problem(404, 'not_found', 'This site has one language.')
+  const rows: unknown[] = []
+  const candidates: Record<string, { slug: string; title: string }[]> = {}
+  if (target.kind === 'single') {
+    for (const code of locales.list) {
+      const scope = contextIn(context, code)
+      const exists = await scope.store.exists(target.type.key)
+      const read = exists ? await readDocument(scope, singleDocument(scope, target.type)) : null
+      const document = read && !read.response ? (read.document as Entry) : null
+      rows.push({
+        locale: code,
+        current: code === here,
+        linked: exists,
+        slug: exists ? target.type.slug : null,
+        title: document?.title ?? null,
+        path: exists ? localePath(locales, code, target.type.path) : null,
+        draft: document ? isDraft(document) : false,
+      })
+    }
+    return json(200, { type: target.type.id, key: null, locales: rows, candidates })
+  }
+  const own = await entriesIn(context, target.type)
+  if (own instanceof Response) return own
+  const found = own.find((entry) => entry.page.slug === target.slug)
+  if (!found) return problem(404, 'not_found', `No ${noun(target.type)} with slug "${target.slug}".`)
+  const key = found.page.translation ?? null
+  for (const code of locales.list) {
+    const scope = contextIn(context, code)
+    const list = code === here ? own : await entriesIn(scope, target.type)
+    if (list instanceof Response) return list
+    const match = code === here ? found : key === null ? undefined : list.find((entry) => entry.page.translation === key)
+    rows.push({
+      locale: code,
+      current: code === here,
+      linked: match !== undefined,
+      slug: match?.page.slug ?? null,
+      title: match?.page.title ?? null,
+      path: match ? localePath(locales, code, entryPath(target.type, match.page.slug)) : null,
+      draft: match ? isDraft(match.page) : false,
+    })
+    if (code !== here) {
+      candidates[code] = list
+        .filter((entry) => entry.page.translation === undefined)
+        .map((entry) => ({ slug: entry.page.slug, title: entry.page.title }))
+    }
+  }
+  return json(200, { type: target.type.id, key, locales: rows, candidates })
+}
+
+async function createTranslation(
+  context: EditorContext,
+  there: EditorContext,
+  target: TranslationTarget,
+  here: string,
+  input: z.infer<typeof translationBodySchema> & { locale: string },
+): Promise<Response> {
+  const locales = rootOf(context).locales
+  if (!locales) return problem(404, 'not_found', 'This site has one language.')
+  // A translation starts as a draft, so nothing half-translated is published.
+  const retitled = (page: Entry, slug: string): Entry => {
+    const title = input.title ?? page.title
+    return { ...structuredClone(page), slug, title, seo: { ...page.seo, title: input.title ?? page.seo.title }, status: 'draft' }
+  }
+  if (target.kind === 'single') {
+    const { type } = target
+    if (await there.store.exists(type.key)) {
+      return problem(409, 'conflict', `${type.label} already has a ${input.locale} version.`)
+    }
+    const read = await readDocument(context, singleDocument(context, type))
+    if (read.response) return read.response
+    const copy = withoutKey(retitled(read.document as Entry, type.slug), 'translation')
+    await writeDocuments(translationScope(context), [[fullKey(context, input.locale, type.key), copy]])
+    return json(201, { locale: input.locale, slug: type.slug, path: localePath(locales, input.locale, type.path) })
+  }
+  const { type } = target
+  const own = await entriesIn(context, type)
+  if (own instanceof Response) return own
+  const found = own.find((entry) => entry.page.slug === target.slug)
+  if (!found) return problem(404, 'not_found', `No ${noun(type)} with slug "${target.slug}".`)
+  const slug = input.newSlug === undefined ? found.page.slug : readSlug(input.newSlug)
+  if (slug === null) return badSlug()
+  const reserved = reservedSlug(there, type, slug)
+  if (reserved) return reserved
+  if (isPages(type) && (slug === HOME_SLUG || isSystemPage(slug))) {
+    return problem(409, 'reserved_slug', `"${slug}" is the slug of a page every language has.`)
+  }
+  const theirs = await entriesIn(there, type)
+  if (theirs instanceof Response) return theirs
+  const key = found.page.translation ?? freeKey(found.page.slug, own, theirs)
+  const linked = theirs.find((entry) => entry.page.translation === key)
+  if (linked) {
+    return problem(409, 'conflict', `This ${noun(type)} already has a ${input.locale} translation: "${linked.page.slug}".`)
+  }
+  if (theirs.some((entry) => entry.page.slug === slug) || (await there.store.exists(entryKey(type, slug)))) {
+    return problem(409, 'conflict', `A ${noun(type)} with slug "${slug}" already exists in ${input.locale}.`)
+  }
+  const copy = { ...retitled(found.page, slug), translation: key }
+  const validated = validateEntry(there, type, slug, copy)
+  if (!validated.success) return validation(fieldIssues(validated.error))
+  const writes: [string, unknown][] = [[fullKey(context, input.locale, entryKey(type, slug)), validated.data]]
+  if (found.page.translation === undefined) writes.push([fullKey(context, here, found.key), { ...found.page, translation: key }])
+  await writeDocuments(translationScope(context), writes)
+  return json(201, { locale: input.locale, slug, key, path: localePath(locales, input.locale, entryPath(type, slug)) })
+}
+
+async function linkTranslation(
+  context: EditorContext,
+  there: EditorContext,
+  target: TranslationTarget,
+  here: string,
+  input: z.infer<typeof translationBodySchema> & { locale: string },
+): Promise<Response> {
+  if (target.kind === 'single') return problem(400, 'paired_by_file', 'The home page, the 404 page and singles are linked by their file.')
+  const { type } = target
+  const otherSlug = input.other === undefined ? null : readSlug(input.other)
+  if (otherSlug === null) return problem(400, 'invalid_slug', 'other is the slug of the page to link to.')
+  const own = await entriesIn(context, type)
+  if (own instanceof Response) return own
+  const theirs = await entriesIn(there, type)
+  if (theirs instanceof Response) return theirs
+  const mine = own.find((entry) => entry.page.slug === target.slug)
+  const other = theirs.find((entry) => entry.page.slug === otherSlug)
+  if (!mine) return problem(404, 'not_found', `No ${noun(type)} with slug "${target.slug}".`)
+  if (!other) return problem(404, 'not_found', `No ${noun(type)} with slug "${otherSlug}" in ${input.locale}.`)
+  const key = mine.page.translation ?? other.page.translation ?? freeKey(mine.page.slug, own, theirs)
+  const clashHere = own.find((entry) => entry !== mine && entry.page.translation === key)
+  const clashThere = theirs.find((entry) => entry !== other && entry.page.translation === key)
+  if (clashHere || clashThere) {
+    const where = clashThere ? `"${clashThere.page.slug}" in ${input.locale}` : `"${clashHere?.page.slug}"`
+    return problem(409, 'conflict', `${where} is already linked to this ${noun(type)}. Unlink it first.`)
+  }
+  const writes: [string, unknown][] = []
+  if (mine.page.translation !== key) writes.push([fullKey(context, here, mine.key), { ...mine.page, translation: key }])
+  if (other.page.translation !== key) writes.push([fullKey(context, input.locale, other.key), { ...other.page, translation: key }])
+  if (writes.length > 0) await writeDocuments(translationScope(context), writes)
+  return json(200, { key, linked: [target.slug, otherSlug] })
+}
+
+async function unlinkTranslation(context: EditorContext, target: TranslationTarget, here: string): Promise<Response> {
+  if (target.kind === 'single') return problem(400, 'paired_by_file', 'The home page, the 404 page and singles are linked by their file.')
+  const own = await entriesIn(context, target.type)
+  if (own instanceof Response) return own
+  const mine = own.find((entry) => entry.page.slug === target.slug)
+  if (!mine) return problem(404, 'not_found', `No ${noun(target.type)} with slug "${target.slug}".`)
+  if (mine.page.translation !== undefined) {
+    await writeDocuments(translationScope(context), [[fullKey(context, here, mine.key), withoutKey(mine.page, 'translation')]])
+  }
+  return json(200, { unlinked: target.slug })
+}
+
 const previewBodySchema = z
   .object({
     page: z.unknown(),
@@ -1237,7 +1599,9 @@ async function postSitePreview(request: Request, context: EditorContext, meta: H
   const parsed = validateSite(payload.data.site, context.site)
   if (!parsed.success) return validation(fieldIssues(parsed.error))
   try {
-    return json(200, await meta.renderSitePreview(parsed.data, payload.data.pathname))
+    // The header's language switcher needs the page in every language: the same links the page itself was drawn with.
+    const alternates = (await context.alternatesAt?.(payload.data.pathname)) ?? []
+    return json(200, await meta.renderSitePreview(parsed.data, payload.data.pathname, alternates))
   } catch (error) {
     if (error instanceof PreviewUnavailableError) return problem(501, 'preview_unavailable', error.message)
     const message = error instanceof Error ? error.message : 'Preview failed.'
@@ -1302,15 +1666,33 @@ async function imageUsages(context: EditorContext, src: string): Promise<string[
 
 /** Every image the saved content uses, with where: one pass over the files instead of one per image. */
 async function allImageUsages(context: EditorContext): Promise<Map<string, string[]>> {
-  const labels = Object.fromEntries(Object.values(context.sections).map((definition) => [definition.type, definition.label]))
+  const root = rootOf(context)
+  const labels = Object.fromEntries(Object.values(root.sections).map((definition) => [definition.type, definition.label]))
   const usages = new Map<string, string[]>()
   const add = (src: string, where: string) => usages.set(src, [...(usages.get(src) ?? []), where])
-  const site = await readStoredJson(context, SITE_KEY, 'site')
+  const site = await readStoredJson(root, SITE_KEY, 'site')
   for (const ref of assetRefs(site)) add(ref.src, describeSiteRef(ref))
-  for (const { name, document: page } of await storedDocuments(context)) {
-    const title = 'title' in page && typeof page.title === 'string' ? page.title : name
-    const sections = 'sections' in page && Array.isArray(page.sections) ? (page.sections as { type: string }[]) : []
-    for (const ref of assetRefs(page)) add(ref.src, describePageRef(ref, { title, sections }, labels))
+  // Every language uses the one image library, so an image a German page shows is in use too.
+  const locales = root.locales ?? null
+  for (const code of locales?.list ?? [undefined]) {
+    const scope = code === undefined ? root : contextIn(root, code)
+    const tag = code === undefined || code === locales?.default ? '' : ` (${code})`
+    if (code !== undefined && code !== locales?.default) {
+      // Overrides carry no schema version, so they are read as they are.
+      const text = await root.store.read(`site.${code}.json`).catch(() => undefined)
+      let overlay: unknown
+      try {
+        overlay = text === undefined ? undefined : JSON.parse(text)
+      } catch {
+        overlay = undefined
+      }
+      for (const ref of assetRefs(overlay)) add(ref.src, `${describeSiteRef(ref)}${tag}`)
+    }
+    for (const { name, document: page } of await storedDocuments(scope)) {
+      const title = 'title' in page && typeof page.title === 'string' ? page.title : name
+      const sections = 'sections' in page && Array.isArray(page.sections) ? (page.sections as { type: string }[]) : []
+      for (const ref of assetRefs(page)) add(ref.src, `${describePageRef(ref, { title, sections }, labels)}${tag}`)
+    }
   }
   return usages
 }
@@ -1675,6 +2057,7 @@ async function loadStoredPages(
 }
 
 async function readSite(context: EditorContext): Promise<Site> {
+  if (context.locale !== undefined && context.defaultContext) return readLocaleSite(context, context.locale)
   const raw = await context.store.read(SITE_KEY)
   if (raw === undefined) {
     throw new ContentReadError(SITE_KEY, `Content file not found: ${SITE_KEY}`)
@@ -1699,6 +2082,33 @@ async function readSite(context: EditorContext): Promise<Site> {
     throw new ContentValidationError(SITE_KEY, issues)
   }
   return result.data
+}
+
+/** Another locale's site: the default's settings with `site.<code>.json` laid over them. */
+async function readLocaleSite(context: EditorContext, code: string): Promise<Site> {
+  const base = await readSite(rootOf(context))
+  const key = `site.${code}.json`
+  const raw = await context.store.read(key)
+  let overlay: unknown = {}
+  if (raw !== undefined) {
+    try {
+      overlay = JSON.parse(raw) as unknown
+    } catch (error) {
+      throw new ContentReadError(key, `Invalid JSON in ${key}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  try {
+    return localizeSite(context.site, base, overlay, code)
+  } catch (error) {
+    if (error instanceof LocalesError) throw new ContentValidationError(key, [{ path: [], message: error.message }])
+    if (error instanceof z.ZodError) {
+      throw new ContentValidationError(
+        key,
+        error.issues.map((issue) => ({ path: [...issue.path], message: issue.message })),
+      )
+    }
+    throw error
+  }
 }
 
 async function readJsonBody(

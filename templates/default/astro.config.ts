@@ -9,13 +9,13 @@ import { defineConfig } from 'astro/config'
 import { contentDirectory } from './src/lib/content-dir'
 import { contentModel } from './src/lib/content-model'
 import { formsRequired, hasFormHandler, requiredFormsError, unhandledFormMessage, unhandledForms } from './src/lib/form-check'
-import { createSitemapFilter } from './src/lib/sitemap'
+import { createSitemapAlternates, createSitemapFilter } from './src/lib/sitemap'
 
 const contentDir = contentDirectory()
 // Tolerant, so `astro dev` still starts when a page holds a section type the site dropped: the editor can then remove it.
 const content = loadContent(contentDir, contentModel, { tolerateOrphans: true })
 // Every published address with its document: pages, and the entries, singles and listing pages of declared content
-// types. Two documents on one address stop here, before anything is built.
+// types, in every language the model declares. Two documents on one address stop here, before anything is built.
 const routes = siteRoutes(contentModel, content, { locale: content.site.lang ?? 'en' })
 const documents = routes.map((route) => route.page)
 
@@ -80,7 +80,9 @@ export default defineConfig({
       ...(process.env.BEARMINION_FORMS_DIR ? { forms: { dir: path.resolve(process.env.BEARMINION_FORMS_DIR) } } : {}),
     }),
     // SEO › Indexing in the editor: "Generate sitemap.xml" off (site.seo.sitemap false) leaves it out of the build.
-    ...(content.site.seo.sitemap === false ? [] : [sitemap({ filter: createSitemapFilter(routes) })]),
+    ...(content.site.seo.sitemap === false
+      ? []
+      : [sitemap({ filter: createSitemapFilter(routes), ...createSitemapAlternates(contentModel, routes, content.site.url) })]),
     devPages,
     formCheck,
   ],
