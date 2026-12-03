@@ -140,6 +140,25 @@ describe('the editor on a page, as before content types', () => {
   })
 })
 
+describe('the editor on a section with only item-level optional keys', () => {
+  it('saves the page and prunes the emptied item key', async () => {
+    // As a /schema from before `defineSection` filled in `props` sends it: every save threw on this.
+    catalog.optionalContent = { article: { items: { blocks: ['caption'] } } }
+    try {
+      const page = draft('notes', { sections: [{ id: 'article', type: 'article', props: { blocks: [{ body: 'B', caption: 'C' }] } }] })
+      const { editor, sent } = await open('/notes', { type: 'pages', kind: 'entry', slug: 'notes', document: page })
+      editor.edits.updatePage({ ...page, sections: [{ id: 'article', type: 'article', props: { blocks: [{ body: 'B', caption: '' }] } }] })
+      expect(await editor.session.save()).toBe('saved')
+      expect(sent.at(-1)).toMatchObject({
+        url: '/save',
+        body: { page: { document: { sections: [{ props: { blocks: [{ body: 'B' }] } }] } } },
+      })
+    } finally {
+      delete catalog.optionalContent
+    }
+  })
+})
+
 describe('the editor on a document of a declared type', () => {
   it('opens an entry by its address and saves it with its type', async () => {
     const entry = draft('first', { fields: { date: '2026-01-05' } })
