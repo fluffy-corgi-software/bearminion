@@ -18,10 +18,13 @@ export function NewDocumentForm({
   taken,
   labels,
   canDraft = true,
+  draftField = false,
   onNavigate,
 }: {
-  /** False for a type with its own `draft` field: that field says whether an entry is published. */
+  /** False when the document cannot be a draft. */
   canDraft?: boolean
+  /** True for a type with its own `draft` field: "Start as a draft" sets that field instead of `status`. */
+  draftField?: boolean
   type?: string
   path?: string
   noun?: 'page' | 'entry'
@@ -88,7 +91,7 @@ export function NewDocumentForm({
             slug,
             title,
             ...(template === '' ? {} : { template }),
-            ...(canDraft && draft ? { status: 'draft' as const } : {}),
+            ...(canDraft && draft ? (draftField ? { fields: { draft: true } } : { status: 'draft' as const }) : {}),
           }).then((result) => {
             if (result.ok) onNavigate(path === undefined ? localeHref(pageHref(slug)) : path.replace('{slug}', slug))
             else setError(result.status === 0 ? `Could not create the ${noun}.` : result.message)

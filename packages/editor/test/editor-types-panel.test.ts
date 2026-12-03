@@ -189,7 +189,8 @@ describe('the Pages tab on a site with content types', () => {
     expect(date.type).toBe('date')
     expect(date.value).toBe('2026-01-05')
     expect((input('Excerpt') as HTMLTextAreaElement).tagName).toBe('TEXTAREA')
-    expect((input('Draft') as HTMLInputElement).getAttribute('role')).toBe('switch')
+    // The type's own `draft` field is the Status control, as on a page, not a switch among the fields.
+    expect(input('Draft')).toBeUndefined()
     expect([...(input('Level') as HTMLSelectElement).options].map((option) => option.value)).toEqual(['basic', 'deep'])
     // A field the editor has no control for is shown, not dropped.
     expect(container.textContent).toContain('{"a":1}')
@@ -204,10 +205,18 @@ describe('the Pages tab on a site with content types', () => {
     excerpt.dispatchEvent(new Event('input', { bubbles: true }))
     expect(editor.doc.page.value?.fields).not.toHaveProperty('excerpt')
 
-    const draft = input('Draft') as HTMLInputElement
-    draft.checked = true
-    draft.dispatchEvent(new Event('change', { bubbles: true }))
+    const status = () => container.querySelector('[role="radiogroup"][aria-label="Status"]') as HTMLElement
+    const choice = (label: string) =>
+      [...status().querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((button) => button.textContent?.trim() === label)
+    expect(choice('Published')?.getAttribute('aria-checked')).toBe('true')
+    choice('Draft')?.click()
+    await Promise.resolve()
     expect(editor.doc.page.value?.fields?.draft).toBe(true)
+    expect(editor.doc.page.value).not.toHaveProperty('status')
+    expect(choice('Draft')?.getAttribute('aria-checked')).toBe('true')
+    choice('Published')?.click()
+    await Promise.resolve()
+    expect(editor.doc.page.value?.fields?.draft).toBe(false)
   })
 
   it('keeps the slug of an entry editable and fixes the address of a listing page and a single', async () => {
@@ -258,7 +267,8 @@ describe('the Pages tab on a site with content types', () => {
     expect(sent.find((call) => call.url === '/types/blog/entries')).toEqual({
       url: '/types/blog/entries',
       method: 'POST',
-      body: { slug: 'third-post', title: 'Third post', template: 'hero' },
+      // Blog keeps its status in its own `draft` field, so "Start as a draft" (on by default) sets that field.
+      body: { slug: 'third-post', title: 'Third post', template: 'hero', fields: { draft: true } },
     })
   })
 })

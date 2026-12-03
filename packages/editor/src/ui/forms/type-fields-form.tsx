@@ -42,6 +42,16 @@ export function widgetFor(field: FieldInfo): FieldWidget {
   return 'none'
 }
 
+/** A type's own `draft` switch: a boolean field named `draft`, which the build reads as "not published". */
+export function isDraftField(field: FieldInfo): boolean {
+  return field.name === 'draft' && widgetFor(field) === 'boolean'
+}
+
+/** Whether the type keeps its entries' status in its own `draft` field rather than in `status`. */
+export function hasDraftField(fields: readonly FieldInfo[] | null | undefined): boolean {
+  return (fields ?? []).some(isDraftField)
+}
+
 /** `fields` with `name` set, or without it when an optional field was emptied: an optional date cannot be "". */
 export function setTypeField(fields: Record<string, unknown>, field: FieldInfo, value: unknown): Record<string, unknown> {
   const empty = value === undefined || value === '' || (Array.isArray(value) && value.length === 0 && !field.required)

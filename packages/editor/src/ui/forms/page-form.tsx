@@ -7,7 +7,7 @@ import { Icon } from '../icons.js'
 import { Field } from './fields.js'
 import { Segmented } from './segmented.js'
 import { SeoCard } from './seo-card.js'
-import { TypeFieldsForm } from './type-fields-form.js'
+import { hasDraftField, isDraftField, TypeFieldsForm } from './type-fields-form.js'
 
 export function PageForm({
   page,
@@ -66,9 +66,13 @@ export function PageForm({
   const isHome = kind === 'page' && page.slug === 'index'
   const isSystem = kind === 'page' && isSystemPage(page.slug)
   const heading = { page: 'Page', entry: 'Entry', single: 'Page', listing: 'Listing page' }[kind]
-  // Only a page or an entry at its own address can be a draft. A type with its own `draft` field keeps that switch.
-  const hasStatus =
-    (kind === 'page' && !isHome && !isSystem) || (kind === 'entry' && !(fields ?? []).some((field) => field.name === 'draft'))
+  // Only a page or an entry at its own address can be a draft. A type with its own `draft` field gets the same control,
+  // stored in that field, so the build and the lists read it as they always did.
+  const draftField = kind === 'entry' && hasDraftField(fields)
+  const hasStatus = (kind === 'page' && !isHome && !isSystem) || kind === 'entry'
+  // The Status control above edits the `draft` field, so the Fields group leaves it out.
+  const typeFields = (fields ?? []).filter((field) => !(draftField && isDraftField(field)))
+  const isDraft = draftField ? page.fields?.draft === true : page.status === 'draft'
   return (
     <>
       <div class="bm-stack">
@@ -97,19 +101,23 @@ export function PageForm({
           <div class="bm-stack bm-stack-tight">
             <Segmented
               label="Status"
-              value={page.status === 'draft' ? 'draft' : 'published'}
+              value={isDraft ? 'draft' : 'published'}
               options={[
                 { value: 'published', label: 'Published', dot: 'published' },
                 { value: 'draft', label: 'Draft', dot: 'draft' },
               ]}
               onChange={(value) => {
+                if (draftField) {
+                  onChange({ ...page, fields: { ...page.fields, draft: value === 'draft' } })
+                  return
+                }
                 // Published is the default, so it is stored as no status at all: older files stay as they are.
                 const { status: _status, ...rest } = page
                 onChange(value === 'draft' ? { ...rest, status: 'draft' } : rest)
               }}
             />
             <p class="bm-hint">
-              {page.status === 'draft' ? 'Left out of the build and the sitemap. Visible here in the editor.' : 'Included in the build.'}
+              {isDraft ? 'Left out of the build and the sitemap. Visible here in the editor.' : 'Included in the build.'}
             </p>
           </div>
         )}
@@ -134,9 +142,9 @@ export function PageForm({
           />
         </label>
       </div>
-      {fields && fields.length > 0 && (
+      {typeFields.length > 0 && (
         <TypeFieldsForm
-          fields={fields}
+          fields={typeFields}
           values={page.fields ?? {}}
           images={images}
           onChange={(next) => onChange({ ...page, fields: next })}

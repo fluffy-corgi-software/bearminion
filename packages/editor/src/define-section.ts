@@ -109,7 +109,8 @@ export function defineSection<
     variants: config.variants,
     defaultVariant: config.defaultVariant,
     options: Object.freeze(options),
-    optional: config.optional,
+    // `props` may be left out when only items hold optional keys; the editor reads it as a list either way.
+    optional: { ...config.optional, props: config.optional.props ?? [] },
     counts: config.counts ?? {},
     wireframe: config.wireframe,
     choices,
