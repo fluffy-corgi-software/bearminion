@@ -6,8 +6,8 @@
  * listed there fails.
  */
 export interface OptionalContent {
-  /** Top-level props. */
-  props: readonly string[]
+  /** Top-level props. Absent: none, for a section whose only optional content sits inside its items. */
+  props?: readonly string[]
   /** Optional keys inside each item of an array prop. */
   items?: Readonly<Record<string, readonly string[]>>
 }
@@ -26,7 +26,7 @@ function isRecord(value: unknown): value is Json {
 export function pruneSectionProps(optional: OptionalContent | undefined, props: Json): Json {
   if (!optional) return props
   const next: Json = { ...props }
-  for (const key of optional.props) {
+  for (const key of optional.props ?? []) {
     if (next[key] === '' || next[key] === undefined) delete next[key]
   }
   if (next.heading === undefined) {
@@ -52,7 +52,7 @@ export function pruneSectionProps(optional: OptionalContent | undefined, props: 
 export function isOptionalPath(content: OptionalContent | undefined, path: string): boolean {
   if (!content) return false
   const parts = path.replace(/^sections\.\d+\.props\./, '').split('.')
-  if (parts.length === 1) return content.props.includes(parts[0] ?? '')
+  if (parts.length === 1) return content.props?.includes(parts[0] ?? '') ?? false
   const [arrayKey, index, key] = parts
   if (parts.length === 3 && arrayKey !== undefined && key !== undefined && /^\d+$/.test(index ?? '')) {
     return content.items?.[arrayKey]?.includes(key) ?? false

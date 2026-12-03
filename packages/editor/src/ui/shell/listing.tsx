@@ -17,6 +17,7 @@ import {
 import { createEntry, deleteEntry } from '../api-client.js'
 import { ConfirmDialog, DialogClose } from '../dialogs/dialog.js'
 import { documentHref, NewDocumentForm } from '../forms/pages-form.js'
+import { hasDraftField } from '../forms/type-fields-form.js'
 import { Icon } from '../icons.js'
 import { ScrollLock } from '../scroll-lock.js'
 import { useEditor } from '../state/editor.js'
@@ -67,8 +68,8 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
   const label = pagesType ? 'Pages' : (info?.label ?? type)
   const noun = pagesType ? 'page' : 'entry'
   const storage = pagesType ? 'content/pages/{slug}.json' : `content/${info?.id ?? type}/{slug}.json`
-  /** A type with its own `draft` field keeps using it; the others get a page status. */
-  const draftField = !pagesType && (info?.fields ?? []).some((field) => field.name === 'draft')
+  /** A type with its own `draft` field keeps the status there; the others store it as a page status. */
+  const draftField = !pagesType && hasDraftField(info?.fields)
   const canDelete = pagesType ? catalog.pageRules?.delete !== false : info?.delete !== false
   const ref = doc.ref.value
   const savedSlug = doc.savedSlug.value
@@ -185,7 +186,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
             noun={noun}
             taken={taken}
             labels={templates}
-            canDraft={!draftField}
+            draftField={draftField}
             onNavigate={open}
           />
         </NewDocumentDialog>

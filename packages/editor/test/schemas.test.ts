@@ -841,6 +841,28 @@ describe('optional section content', () => {
     expect(isOptionalPath(optionalContent.features, 'sections.1.props.items.2.description')).toBe(true)
     expect(isOptionalPath(optionalContent.features, 'sections.1.props.items.2.title')).toBe(false)
   })
+
+  it('reads a section whose only optional keys sit inside its items, with no top-level props', () => {
+    const itemsOnly = { items: { blocks: ['body', 'caption'] } }
+    expect(isOptionalPath(itemsOnly, 'sections.0.props.blocks')).toBe(false)
+    expect(isOptionalPath(itemsOnly, 'sections.0.props.blocks.1.caption')).toBe(true)
+    expect(pruneSectionProps(itemsOnly, { blocks: [{ body: 'B', caption: '' }] })).toEqual({ blocks: [{ body: 'B' }] })
+  })
+
+  it('gives a definition without top-level optional props an empty list', () => {
+    const article = defineSection({
+      type: 'article',
+      label: 'Article',
+      description: 'Blocks of text.',
+      schema: z.object({ blocks: z.array(z.object({ body: z.string().optional() })) }).strict(),
+      defaults: { blocks: [{ body: 'Hello' }] },
+      variants: ['default'],
+      defaultVariant: 'default',
+      optional: { items: { blocks: ['body'] } },
+      wireframe: defineWireframe([[0, 0, 100, 100, 'card']]),
+    })
+    expect(article.optional).toEqual({ props: [], items: { blocks: ['body'] } })
+  })
 })
 
 describe('image layout', () => {

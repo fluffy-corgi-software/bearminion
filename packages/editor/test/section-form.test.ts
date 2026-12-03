@@ -65,6 +65,40 @@ describe('Section tab controls', () => {
       (node) => /^[A-Z][a-z]*(?: [a-z]+)*/.exec(node.textContent?.trim() ?? '')?.[0] ?? '',
     )
 
+  it('opens a section whose optional keys sit only inside its items, with no top-level props', () => {
+    // As a /schema from before `defineSection` filled in `props` sends it: the Section tab threw on this and froze.
+    const itemsOnly: Catalog = {
+      ...catalog,
+      sectionOptions: { ...catalog.sectionOptions, article: [] },
+      sectionDefaults: { ...catalog.sectionDefaults, article: { blocks: [{ body: 'Text' }] } },
+      sectionLabels: { ...catalog.sectionLabels, article: 'Article' },
+      optionalContent: { ...catalog.optionalContent, article: { items: { blocks: ['body', 'caption'] } } },
+    }
+    const section = { id: 'article', type: 'article', props: { blocks: [{ body: 'Text', caption: 'Shot' }] } } as SectionDraft
+    expect(() =>
+      render(
+        h(SectionForm, {
+          section,
+          index: 0,
+          sections: [section],
+          catalog: itemsOnly,
+          siteMotion: true,
+          taken: new Set<string>(),
+          images: [],
+          onField,
+          onUploaded: () => {},
+          onDeleted: () => {},
+          onPreview: () => {},
+          onSelect: () => {},
+          onDuplicate: () => {},
+          onDelete: () => {},
+        }),
+        container,
+      ),
+    ).not.toThrow()
+    expect(labels()).toEqual(expect.arrayContaining(['Body', 'Caption']))
+  })
+
   it('picks a step icon from a grid instead of typing its name', () => {
     mount({
       id: 'steps',
