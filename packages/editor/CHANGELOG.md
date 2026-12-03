@@ -1,5 +1,12 @@
 # bearminion
 
+## 1.27.1
+
+### Patch Changes
+
+- 2b2b546: Entries of a type with its own `draft` field (the starter's Blog) get the same Status control as pages, Published or Draft, instead of a Draft switch among the Fields. It still writes `fields.draft`, so files and builds read as before, and New entry offers "Start as a draft" for these types too.
+- 2b2b546: A section whose `optional` lists only item keys (`optional: { items: { blocks: [...] } }`, no `props`) no longer breaks the editor: opening its Section tab threw and froze the inspector, and saving a page with it failed. `props` may now be left out and reads as none.
+
 ## 1.27.0
 
 ### Minor Changes

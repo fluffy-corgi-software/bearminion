@@ -1,6 +1,6 @@
 {
   "name": "bearminion",
-  "version": "1.27.0",
+  "version": "1.27.1",
   "description": "Git-based CMS for Astro. Click to edit on the page, save JSON to your repo. Start with npm create bearminion.",
   "license": "MIT",
   "author": "Jakub Lange",
