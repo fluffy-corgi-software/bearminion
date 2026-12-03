@@ -47,10 +47,10 @@
     "provenance": true
   },
   "devDependencies": {
-    "@clack/prompts": "^1.8.1",
-    "@types/node": "^22.19.0",
-    "tsdown": "0.23.1",
+    "@clack/prompts": "^1.9.0",
+    "@types/node": "^22.20.7",
+    "tsdown": "0.23.7",
     "typescript": "~5.9.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }

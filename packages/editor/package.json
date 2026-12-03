@@ -94,7 +94,7 @@
     "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-gfm": "^3.1.0",
     "micromark-extension-gfm": "^3.0.0",
-    "preact": "^11.0.1",
+    "preact": "^11.2.0",
     "yaml": "^2.9.1"
   },
   "peerDependencies": {
@@ -102,22 +102,22 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
-    "@preact/signals": "2.11.3",
+    "@preact/signals": "2.11.4",
     "@types/mdast": "^4.0.4",
-    "@types/node": "^22.19.0",
-    "astro": "^7.4.1",
-    "happy-dom": "^21.0.3",
+    "@types/node": "^22.20.7",
+    "astro": "^7.4.13",
+    "happy-dom": "^21.0.4",
     "prosemirror-commands": "^1.7.2",
-    "prosemirror-history": "^1.5.1",
+    "prosemirror-history": "^1.5.2",
     "prosemirror-keymap": "^1.2.3",
-    "prosemirror-model": "^1.25.12",
-    "prosemirror-schema-list": "^1.5.1",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-list": "^1.6.1",
     "prosemirror-state": "^1.4.4",
-    "prosemirror-view": "^1.42.6",
-    "tsdown": "0.23.1",
+    "prosemirror-view": "^1.44.0",
+    "tsdown": "0.23.7",
     "typescript": "~5.9.3",
-    "vite": "^8.3.1",
-    "vitest": "^5.0.5",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
     "zod": "^4.6.7"
   }
 }
