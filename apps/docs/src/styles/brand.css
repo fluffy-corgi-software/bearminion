@@ -84,31 +84,35 @@ h1#_top,
   color: var(--sl-color-white);
 }
 
-/* A label in a table, such as the sections that a new site starts with (docs/sections/README.md). */
-.bm-badge {
-  display: inline-block;
-  padding: 0.1rem 0.5rem;
-  border: 1px solid var(--sl-color-accent);
+/*
+ * The sections that a new site starts with (docs/sections/README.md): a box icon beside the name. Its text, "Starter",
+ * is for screen readers here and shows as plain text on GitHub.
+ */
+.bm-starter {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  margin-inline-start: 0.3rem;
+  vertical-align: -0.2rem;
   border-radius: 999px;
   background: var(--sl-color-accent-low);
-  color: var(--sl-color-accent-high);
-  font-family: var(--sl-font-mono);
-  font-size: var(--sl-text-xs);
-  line-height: 1.4;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-/* A badge with a tooltip, shown on hover and on keyboard focus. */
-.bm-badge[data-tooltip] {
-  position: relative;
-  margin-inline-start: 0.35rem;
-  vertical-align: 0.1em;
   cursor: help;
 }
 
-.bm-badge[data-tooltip]::after {
+.bm-starter::before {
+  content: "";
+  width: 0.85rem;
+  height: 0.85rem;
+  background-color: var(--sl-color-accent-high);
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 2.5 21 7v10l-9 4.5L3 17V7z'/%3E%3Cpath d='M3 7l9 4.5L21 7M12 11.5v10M7.5 4.75l9 4.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* A tooltip from data-tooltip, shown on hover and on keyboard focus. */
+.sl-markdown-content [data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;
   bottom: calc(100% + 0.4rem);
@@ -121,8 +125,8 @@ h1#_top,
   background: var(--sl-color-gray-1);
   color: var(--sl-color-black);
   font-family: var(--sl-font, var(--sl-font-system));
-  letter-spacing: 0;
-  text-transform: none;
+  font-size: var(--sl-text-xs);
+  line-height: 1.4;
   white-space: normal;
   opacity: 0;
   pointer-events: none;
@@ -132,13 +136,13 @@ h1#_top,
     transform 0.15s;
 }
 
-.bm-badge[data-tooltip]:is(:hover, :focus-visible)::after {
+.sl-markdown-content [data-tooltip]:is(:hover, :focus-visible)::after {
   opacity: 1;
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bm-badge[data-tooltip]::after {
+  .sl-markdown-content [data-tooltip]::after {
     transition: none;
   }
 }
