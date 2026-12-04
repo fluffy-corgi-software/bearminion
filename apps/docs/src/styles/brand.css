@@ -84,6 +84,27 @@ h1#_top,
   color: var(--sl-color-white);
 }
 
+/* A label in a table, such as the sections that a new site starts with (docs/sections/README.md). */
+.bm-badge {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--sl-color-accent);
+  border-radius: 999px;
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-accent-high);
+  font-family: var(--sl-font-mono);
+  font-size: var(--sl-text-xs);
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* In that table, the `add` command beside a badge stays on one line. */
+.sl-markdown-content table:has(.bm-badge) td:last-child code {
+  white-space: nowrap;
+}
+
 /* Screenshots in the docs: a hairline frame, and the narrow sidebar captures at about their real size. */
 .sl-markdown-content img {
   border: 1px solid var(--sl-color-hairline);
