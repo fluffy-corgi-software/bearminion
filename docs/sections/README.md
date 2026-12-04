@@ -18,24 +18,24 @@ Every section shares six controls, in the editor's **Section** tab and in the pa
 
 Optional text, links and images can be left out. The editor shows an empty field or an **Add** slot, and a built page leaves out whatever is empty. A section with a list shows its recommended length next to the list, and refuses to go outside the minimum and maximum. Sections are defined in `templates/default/src/components/sections/<name>/`. See [Building a theme](../themes.md#section-registry) to change one or add your own, and [Content files](../content.md) for the JSON.
 
-| Section | Use it for | Layouts | In a new site |
-| --- | --- | --- | --- |
-| [Hero](hero.md) | The opening of a page | `split`, `centered`, `editorial` | <span class="bm-badge">Starter</span> |
-| [Logo strip](logo-strip.md) | Customer or partner logos | `row`, `grid`, `marquee` | `add logo-strip` |
-| [Steps](steps.md) | A few short points with an icon each | `columns`, `rail`, `list`, `keys`, `panel` | <span class="bm-badge">Starter</span> |
-| [Gallery](gallery.md) | Many pictures, with a lightbox | `grid`, `masonry`, `featured` | <span class="bm-badge">Starter</span> |
-| [Features](features.md) | Cards of benefits | `cards`, `list`, `bento`, `screens` | <span class="bm-badge">Starter</span> |
-| [Text](text.md) | Plain long-form text | `left`, `center` | <span class="bm-badge">Starter</span> |
-| [Text + Image](text-image.md) | Text beside a picture | `right`, `left`, `wide` | <span class="bm-badge">Starter</span> |
-| [Stats](stats.md) | Big numbers with short labels | `row`, `cards`, `split` | `add stats` |
-| [Testimonials](testimonials.md) | Quotes with a name | `grid`, `featured`, `carousel` | `add testimonials` |
-| [Pricing](pricing.md) | Plans side by side | `tiers`, `table`, `single` | `add pricing` |
-| [Media](media.md) | One video or image | `centered`, `wide`, `split` | <span class="bm-badge">Starter</span> |
-| [Code tabs](code-tabs.md) | Code samples in tabs, with numbered points | `side`, `top` | `add code-tabs` |
-| [Compare](compare.md) | Options side by side, yours highlighted | `centered`, `left` | `add compare` |
-| [Changelog](changelog.md) | The latest releases and what changed | `cards`, `timeline` | `add changelog` |
-| [FAQ](faq.md) | Questions that open to show answers | `accordion`, `split`, `grid` | <span class="bm-badge">Starter</span> |
-| [Call to action](cta.md) | A closing heading and button | `band`, `centered`, `terminal` | <span class="bm-badge">Starter</span> |
-| [Contact](contact.md) | Contact details beside a form | `split`, `card`, `minimal` | `add form` |
+| Section | Use it for | Layouts |
+| --- | --- | --- |
+| [Hero](hero.md) <span class="bm-badge" tabindex="0" data-tooltip="Comes with every new site">Starter</span> | The opening of a page | `split`, `centered`, `editorial` |
+| [Logo strip](logo-strip.md) | Customer or partner logos | `row`, `grid`, `marquee` |
+| [Steps](steps.md) <span class="bm-badge" tabindex="0" data-tooltip="Comes with every new site">Starter</span> | A few short points with an icon each | `columns`, `rail`, `list`, `keys`, `panel` |
+| [Gallery](gallery.md) <span class="bm-badge" tabindex="0" data-tooltip="Comes with every new site">Starter</span> | Many pictures, with a lightbox | `grid`, `masonry`, `featured` |
+| [Features](features.md) <span class="bm-badge" tabindex="0" data-tooltip="Comes with every new site">Starter</span> | Cards of benefits | `cards`, `list`, `bento`, `screens` |
+| [Text](text.md) <span class="bm-badge" tabindex="0" data-tooltip="Comes with every new site">Starter</span> | Plain long-form text | `left`, `center` |
+| [Text + Image](text-image.md) <span class="bm-badge" tabindex="0" data-tooltip="Comes with every new site">Starter</span> | Text beside a picture | `right`, `left`, `wide` |
+| [Stats](stats.md) | Big numbers with short labels | `row`, `cards`, `split` |
+| [Testimonials](testimonials.md) | Quotes with a name | `grid`, `featured`, `carousel` |
+| [Pricing](pricing.md) | Plans side by side | `tiers`, `table`, `single` |
+| [Media](media.md) <span class="bm-badge" tabindex="0" data-tooltip="Comes with every new site">Starter</span> | One video or image | `centered`, `wide`, `split` |
+| [Code tabs](code-tabs.md) | Code samples in tabs, with numbered points | `side`, `top` |
+| [Compare](compare.md) | Options side by side, yours highlighted | `centered`, `left` |
+| [Changelog](changelog.md) | The latest releases and what changed | `cards`, `timeline` |
+| [FAQ](faq.md) <span class="bm-badge" tabindex="0" data-tooltip="Comes with every new site">Starter</span> | Questions that open to show answers | `accordion`, `split`, `grid` |
+| [Call to action](cta.md) <span class="bm-badge" tabindex="0" data-tooltip="Comes with every new site">Starter</span> | A closing heading and button | `band`, `centered`, `terminal` |
+| [Contact](contact.md) | Contact details beside a form | `split`, `card`, `minimal` |
 
 Any section a site does not have yet, it gets with `npx bearminion add <name>`; see [The command line](../cli.md).

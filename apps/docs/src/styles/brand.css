@@ -100,9 +100,47 @@ h1#_top,
   white-space: nowrap;
 }
 
-/* In that table, the `add` command beside a badge stays on one line. */
-.sl-markdown-content table:has(.bm-badge) td:last-child code {
-  white-space: nowrap;
+/* A badge with a tooltip, shown on hover and on keyboard focus. */
+.bm-badge[data-tooltip] {
+  position: relative;
+  margin-inline-start: 0.35rem;
+  vertical-align: 0.1em;
+  cursor: help;
+}
+
+.bm-badge[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 0.4rem);
+  left: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: 16rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.375rem;
+  background: var(--sl-color-gray-1);
+  color: var(--sl-color-black);
+  font-family: var(--sl-font, var(--sl-font-system));
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(0.25rem);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.bm-badge[data-tooltip]:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-badge[data-tooltip]::after {
+    transition: none;
+  }
 }
 
 /* Screenshots in the docs: a hairline frame, and the narrow sidebar captures at about their real size. */
