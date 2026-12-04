@@ -239,7 +239,7 @@ h1#_top,
 }
 
 /*
- * The docs home (docs/README.md, laid out by src/route-data.ts): a wider page, the pixel bear in the hero, and every
+ * The docs home (docs/README.md, laid out by src/route-data.ts): a wider page, the night scene in the hero, and every
  * list whose items start with a bold link becomes a grid of cards. On GitHub the same lists stay plain lists.
  */
 :root[data-has-hero] {
@@ -277,6 +277,11 @@ h1#_top,
 }
 
 @media (min-width: 50rem) {
+  /* Starlight pads the hero for a page of its own (up to 10rem); next to the sidebar, the quick start should show too. */
+  [data-has-hero] .hero {
+    padding-block: 1.5rem 2.5rem;
+  }
+
   [data-has-hero] .hero > .hero-html {
     width: 100%;
   }
