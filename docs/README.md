@@ -5,34 +5,58 @@ description: "Where to start, and where each part of BearMinion is documented: c
 
 BearMinion is an Astro website you edit by clicking on it. Your content is plain files in your repository, the editor runs on your computer (or online, for people without a terminal), and what you publish is a static site.
 
+```bash
+npm create bearminion@latest my-site
+cd my-site
+npm run dev
+```
+
+Open the address it prints and click any text to edit it. [Getting started](getting-started.md) takes you from there to a live site. You need [Node.js](https://nodejs.org) 22.12 or newer.
+
 ## Start here
 
-- **[Getting started](getting-started.md)**: create a site with `npm create bearminion`, edit it, and put it online on Vercel, Netlify or Cloudflare, in a few minutes.
-- **[Update your site](updating.md)**: move to a new release. `npm update` changes the library; `status` and `add` bring your site's own files up to date without touching the ones you changed.
+- **[Getting started](getting-started.md)**\
+  Create a site, edit it and put it online on Vercel, Netlify or Cloudflare, in a few minutes.
+- **[Update your site](updating.md)**\
+  Move to a new release: `npm update` for the library, `status` and `add` for your site's own files.
+- **[Edit online](hosted-editor.md)**\
+  Give editors a web address. They sign in with GitHub, and every save is a commit under their name.
 
 ## Edit content
 
-- [The editor](editor.md): every editing feature, from inline text and sections to images, drafts, saving, history and git.
-- [Edit online](hosted-editor.md): give editors a web address. They sign in with GitHub and edit in the browser, access follows the repository, and every save is a commit under their name.
-- [Content files](content.md): the JSON the editor writes, for editing by hand or by script, and how content is migrated after a schema change.
+- **[The editor](editor.md)**\
+  Every editing feature: inline text, sections, images, drafts, saving, history and git.
+- **[Content files](content.md)**\
+  The JSON the editor writes, for editing by hand or by script, and how it is migrated.
+- **[Locales](locales.md)**\
+  More than one language, with a language switcher and pages that can exist in one language only.
 
 ## Add to your site
 
-- [Sections](sections/README.md): every section and layout, which ones a new site starts with, and the options and content each one takes.
-- [Content types](content-types.md): a blog, a news list or a fixed page, with their own fields, a sort order and a paginated listing page.
-- [Forms](forms/README.md): make the Contact form send messages, with one page for each host, email, spam checks and troubleshooting.
-- [The command line](cli.md): `npx bearminion add` for sections, forms, content types and the online editor, `status` for what is out of date, and the lock file.
+- **[Sections](sections/README.md)**\
+  Every section and layout, live, with the options and content each one takes.
+- **[Content types](content-types.md)**\
+  A blog, a news list or a fixed page, with their own fields, sort order and listing page.
+- **[Forms](forms/README.md)**\
+  Make the Contact form send messages: hosts, email, spam checks and troubleshooting.
+- **[The command line](cli.md)**\
+  `npx bearminion add` for sections, forms, content types and the online editor, and `status`.
 
 ## Change the look
 
-- [Build your own section](custom-section.md): a section type step by step, from an empty folder to the Add section picker.
-- [Building a theme](themes.md): section types, the header and footer, fonts, the live preview and content collections.
+- **[Build your own section](custom-section.md)**\
+  A section type step by step, from an empty folder to the Add section picker.
+- **[Building a theme](themes.md)**\
+  Section types, the header and footer, fonts, the live preview and content collections.
 
 ## Reference
 
-- [Astro integration and package](integration.md): the `bearminion()` options in `astro.config.ts`, the entry points, content stores and the hosted entry.
-- [Dev API](dev-api.md): the localhost API the editor uses, with curl examples.
-- [Markdown collections](collections.md): edit an Astro content collection through the editor API, checked against your Zod schema, with no reformatting of what you did not touch. Experimental: there is no browser editor for it yet.
+- **[Astro integration and package](integration.md)**\
+  The `bearminion()` options in `astro.config.ts`, the entry points, content stores and the hosted entry.
+- **[Dev API](dev-api.md)**\
+  The localhost API the editor uses, with curl examples.
+- **[Markdown collections](collections.md)**\
+  Experimental: edit an Astro content collection through the editor API, checked against your Zod schema.
 
 ## Already have an Astro site?
 

@@ -49,6 +49,8 @@ export default defineConfig({
       // Page paths are relative to this folder (`../../docs/editor.md`), so the base is this folder in the repository.
       editLink: { baseUrl: `${github}/edit/main/apps/docs/` },
       lastUpdated: true,
+      // The docs home's landing layout (src/route-data.ts).
+      routeMiddleware: './src/route-data.ts',
       customCss: [
         // With the .css on: a bare package name looks like JavaScript to Vite, which then leaves it to Node in dev and fails.
         '@fontsource-variable/bricolage-grotesque/index.css',

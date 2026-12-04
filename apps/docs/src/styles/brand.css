@@ -237,3 +237,98 @@ h1#_top,
   top: 0.5rem;
   right: 0.5rem;
 }
+
+/*
+ * The docs home (docs/README.md, laid out by src/route-data.ts): a wider page, the pixel bear in the hero, and every
+ * list whose items start with a bold link becomes a grid of cards. On GitHub the same lists stay plain lists.
+ */
+:root[data-has-hero] {
+  --sl-content-width: 64rem;
+}
+
+[data-has-hero] .hero > img {
+  width: min(50%, 12rem);
+  border: 0;
+  image-rendering: pixelated;
+}
+
+@media (min-width: 50rem) {
+  [data-has-hero] .hero > img {
+    width: min(100%, 15rem);
+  }
+}
+
+/* Prose, the quick start and plain lists keep a reading width; only the card grids use the full page. */
+[data-has-hero] .sl-markdown-content > :is(p, .expressive-code, ul:not(:has(> li > strong:first-child > a))) {
+  max-width: 42rem;
+}
+
+[data-has-hero] .sl-markdown-content > p {
+  color: var(--sl-color-gray-2);
+}
+
+[data-has-hero] .sl-markdown-content > :is(h2, .sl-heading-wrapper) {
+  margin-top: 3rem;
+}
+
+[data-has-hero] .sl-markdown-content ul:has(> li > strong:first-child > a) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+[data-has-hero] .sl-markdown-content ul:has(> li > strong:first-child > a) > li {
+  position: relative;
+  margin: 0;
+  padding: 1rem 1.125rem 1.125rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.75rem;
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-sm);
+  line-height: 1.5;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+[data-has-hero] .sl-markdown-content ul:has(> li > strong:first-child > a) > li:is(:hover, :focus-within) {
+  border-color: var(--sl-color-accent);
+  background: var(--sl-color-gray-7, var(--sl-color-gray-6));
+}
+
+[data-has-hero] .sl-markdown-content ul:has(> li > strong:first-child > a) > li > br {
+  display: none;
+}
+
+/* The title: its link covers the whole card, so the card is one target. */
+[data-has-hero] .sl-markdown-content li > strong:first-child:has(> a) {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-family: var(--bm-font-display);
+  font-size: var(--sl-text-lg);
+  letter-spacing: -0.01em;
+}
+
+[data-has-hero] .sl-markdown-content li > strong:first-child > a {
+  color: var(--sl-color-white);
+  text-decoration: none;
+  outline: none;
+}
+
+[data-has-hero] .sl-markdown-content li > strong:first-child > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+[data-has-hero] .sl-markdown-content li:has(> strong:first-child > a:focus-visible) {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-has-hero] .sl-markdown-content li {
+    transition: none;
+  }
+}
