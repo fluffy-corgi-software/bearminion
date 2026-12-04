@@ -357,3 +357,13 @@ h1#_top,
     transition: none;
   }
 }
+
+/*
+ * Terminal blocks are commands to copy, so their copy button always shows. Expressive Code hides it until hover on
+ * devices with a mouse (touch devices always show it); code samples keep that.
+ */
+@media (hover: hover) {
+  .expressive-code .frame.is-terminal .copy button:not(:hover, :focus-visible, :active) {
+    opacity: 0.75;
+  }
+}
