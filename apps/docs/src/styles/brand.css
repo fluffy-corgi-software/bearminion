@@ -246,19 +246,42 @@ h1#_top,
   --sl-content-width: 64rem;
 }
 
-[data-has-hero] .hero > img {
-  width: min(50%, 12rem);
-  border: 0;
-  image-rendering: pixelated;
+/* The hero's night sky (src/assets/hero-scene.svg): two tones close to the page and the header behind the bear. */
+:root {
+  --bm-sky-far: hsl(224, 14%, 16%);
+  --bm-sky-near: hsl(224, 12%, 21%);
+}
+
+:root[data-theme="light"] {
+  --bm-sky-far: hsl(224, 20%, 95%);
+  --bm-sky-near: hsl(224, 18%, 90%);
+}
+
+.bm-sky-far {
+  fill: var(--bm-sky-far);
+}
+
+.bm-sky-near {
+  fill: var(--bm-sky-near);
+}
+
+[data-has-hero] .hero > .hero-html {
+  width: min(90%, 24rem);
+}
+
+.bm-hero-scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
 }
 
 @media (min-width: 50rem) {
-  [data-has-hero] .hero > img {
-    width: min(100%, 15rem);
+  [data-has-hero] .hero > .hero-html {
+    width: 100%;
   }
 }
 
-/* Prose, the quick start and plain lists keep a reading width; only the card grids use the full page. */
 [data-has-hero] .sl-markdown-content > :is(p, .expressive-code, ul:not(:has(> li > strong:first-child > a))) {
   max-width: 42rem;
 }
@@ -288,7 +311,9 @@ h1#_top,
   color: var(--sl-color-gray-2);
   font-size: var(--sl-text-sm);
   line-height: 1.5;
-  transition: border-color 0.15s, background-color 0.15s;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
 }
 
 [data-has-hero] .sl-markdown-content ul:has(> li > strong:first-child > a) > li:is(:hover, :focus-within) {

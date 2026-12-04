@@ -1,5 +1,5 @@
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data'
-import bear from './assets/bear.svg'
+import scene from './assets/hero-scene.svg?raw'
 
 /**
  * The docs home is `docs/README.md`, which is also the docs folder's index on GitHub. Its landing layout (no sidebar, no
@@ -16,7 +16,8 @@ export const onRequest = defineRouteMiddleware(({ locals }) => {
   route.pagination = { prev: undefined, next: undefined }
   route.entry.data.hero = {
     tagline: 'Click to edit. Commit to publish.',
-    image: { file: bear, alt: '' },
+    // Inline, not an <img>, so its sky can take the theme's colours.
+    image: { html: scene.replace(/<!--[\s\S]*?-->\s*/, ''), alt: '' },
     actions: [
       { text: 'Get started', link: '/getting-started/', variant: 'primary', icon: { type: 'icon', name: 'right-arrow' } },
       { text: 'Browse sections', link: '/sections/', variant: 'minimal' },

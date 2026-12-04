@@ -5,8 +5,15 @@ description: "Where to start, and where each part of BearMinion is documented: c
 
 BearMinion is an Astro website you edit by clicking on it. Your content is plain files in your repository, the editor runs on your computer (or online, for people without a terminal), and what you publish is a static site.
 
+Create a site:
+
 ```bash
 npm create bearminion@latest my-site
+```
+
+Then start it:
+
+```bash
 cd my-site
 npm run dev
 ```
