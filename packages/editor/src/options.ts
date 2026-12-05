@@ -1,5 +1,6 @@
 import { alternatesAt } from './store-content.js'
 import { type CollectionOptions, resolveCollections } from './collections.js'
+import { resolveTaxonomies } from './taxonomies.js'
 import { resolveTypes } from './content-types.js'
 import { resolveLocales } from './locales.js'
 import { createMigrator } from './migrate.js'
@@ -105,6 +106,7 @@ export function resolveEditorContext(options: BearminionOptions | undefined, roo
     imageConvert: resolveConvert(options?.imageConvert),
     sections: options.sections,
     types: resolveTypes(options, pageRules),
+    taxonomies: resolveTaxonomies(options),
     locales: resolveLocales(options),
     site: options.site,
     theme: options.theme ?? defaultTheme,

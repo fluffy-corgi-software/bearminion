@@ -6,6 +6,7 @@ import { API_PREFIX } from '../src/model.js'
 import type { ThemePreviewSource } from '../src/preview.js'
 import { stableStringify } from '../src/stable-json.js'
 import { defineLocales } from '../src/locales.js'
+import { defineTaxonomies, taxonomy } from '../src/taxonomies.js'
 import { FakeGithub } from './fake-github.js'
 import { sectionRegistry, siteDefinition } from './starter.js'
 
@@ -28,6 +29,8 @@ function world(
     preview?: ThemePreviewSource
     /** More of the content model than sections and site: types, locales, collections. */
     model?: Partial<Omit<HostedEditorConfig, 'repo' | 'auth' | 'store' | 'overlay' | 'githubUrl' | 'apiUrl' | 'fetch' | 'now'>>
+    /** Branch, mode (`direct` or `pr`) and the rest of the GitHub store's options. */
+    store?: HostedEditorConfig['store']
   } = {},
 ) {
   const github = new FakeGithub({ files: { 'content/site.json': stableStringify(site) } })
@@ -92,6 +95,7 @@ function world(
     sections: sectionRegistry,
     site: siteDefinition,
     ...options.model,
+    ...(options.store ? { store: options.store } : {}),
     repo: 'acme/site',
     auth: {
       clientId: 'client-1',
@@ -428,6 +432,109 @@ describe('the content model', () => {
     const schema = await call('GET', `${API_PREFIX}/schema`, { cookie, headers: same })
     expect(schema.status).toBe(200)
     expect(((await schema.json()) as { locales?: unknown }).locales).toEqual({ default: 'en', list: ['en', 'de'], current: 'en' })
+  })
+})
+
+describe('taxonomies', () => {
+  const seo = (title: string) => ({ title, description: '', noindex: false, nofollow: false })
+  const model = {
+    types: {
+      blog: multi({
+        path: '/blog/{slug}',
+        listing: {},
+        taxonomies: { categories: { required: true, archive: 'category' }, tags: { multiple: true } },
+      }),
+    },
+    taxonomies: defineTaxonomies({ categories: taxonomy({ hierarchical: true }), tags: taxonomy() }),
+    locales: defineLocales({ default: 'en', list: ['en', 'de'] }),
+  }
+  const files = {
+    'content/taxonomies/categories/culture.json': stableStringify({ slug: 'culture', title: 'Culture', schemaVersion: 1 }),
+    'content/taxonomies/tags/premiere.json': stableStringify({ slug: 'premiere', title: 'Premiere', schemaVersion: 1 }),
+    'content/blog/opening.json': stableStringify({
+      slug: 'opening',
+      title: 'Opening',
+      seo: seo('Opening'),
+      sections: [],
+      terms: { categories: ['culture'], tags: ['premiere'] },
+      schemaVersion: 1,
+    }),
+  }
+
+  async function signedIn(store?: HostedEditorConfig['store']) {
+    const setup = world({ model, ...(store ? { store } : {}) })
+    setup.github.push(files)
+    const { session } = await setup.signIn('tok-ann')
+    const cookie = session ?? ''
+    const api = async (method: string, route: string, body?: unknown) => {
+      const response = await setup.call(method, `${API_PREFIX}${route}`, {
+        cookie,
+        headers: setup.same,
+        ...(body === undefined ? {} : { body }),
+      })
+      return { status: response.status, body: (await response.json()) as Record<string, unknown> }
+    }
+    return { ...setup, api }
+  }
+
+  it('lists, creates, edits, re-keys and deletes terms on the person’s token, in direct mode', async () => {
+    const { api, github, contentTokens } = await signedIn()
+    expect((await api('GET', '/taxonomies')).body.taxonomies).toHaveLength(2)
+    expect((await api('GET', '/taxonomies/tags/terms')).body).toEqual({ terms: [{ slug: 'premiere', title: 'Premiere', used: 1 }] })
+
+    expect((await api('POST', '/taxonomies/categories/terms', { slug: 'theatre', title: 'Theatre', parent: 'culture' })).status).toBe(201)
+    expect(JSON.parse(github.text('content/taxonomies/categories/theatre.json') ?? '{}')).toMatchObject({
+      title: 'Theatre',
+      parent: 'culture',
+    })
+    expect((await api('PUT', '/taxonomies/categories/terms/theatre', { slug: 'theatre', title: 'Stage', parent: 'culture' })).status).toBe(
+      200,
+    )
+    expect((await api('POST', '/taxonomies/categories/terms/theatre/rename', { slug: 'stage' })).status).toBe(200)
+    expect(github.text('content/taxonomies/categories/theatre.json')).toBeUndefined()
+    expect((await api('DELETE', '/taxonomies/categories/terms/stage')).status).toBe(200)
+    expect(github.text('content/taxonomies/categories/stage.json')).toBeUndefined()
+    expect(new Set(contentTokens)).toEqual(new Set(['tok-ann']))
+  })
+
+  it('refuses to delete a term in use, and to give an entry a term that does not exist', async () => {
+    const { api } = await signedIn()
+    const deleted = await api('DELETE', '/taxonomies/tags/terms/premiere')
+    expect(deleted.status).toBe(409)
+    expect(deleted.body).toMatchObject({ error: 'term_in_use', count: 1, usedBy: [{ type: 'blog', slug: 'opening', title: 'Opening' }] })
+    expect(deleted.body.pendingNotCounted).toBeUndefined()
+    const saved = await api('PUT', '/types/blog/entries/opening', {
+      slug: 'opening',
+      title: 'Opening',
+      seo: seo('Opening'),
+      sections: [],
+      terms: { categories: ['culture'], tags: ['gone'] },
+    })
+    expect(saved.status).toBe(400)
+  })
+
+  it('keeps each language’s terms in its own folder', async () => {
+    const { api, github } = await signedIn()
+    expect(
+      (await api('POST', '/taxonomies/tags/terms?locale=de', { slug: 'premiere', title: 'Premiere', translation: 'premiere' })).status,
+    ).toBe(201)
+    expect(github.text('content/de/taxonomies/tags/premiere.json')).toBeDefined()
+  })
+
+  it('opens one pull request per term in PR mode, and says the count leaves open pull requests out', async () => {
+    const { api, github } = await signedIn({ mode: 'pr' })
+    expect((await api('POST', '/taxonomies/tags/terms', { slug: 'family', title: 'Family' })).status).toBe(201)
+    expect(github.text('content/taxonomies/tags/family.json')).toBeUndefined()
+    expect(github.text('content/taxonomies/tags/family.json', 'bearminion/term/tags/family')).toBeDefined()
+    expect((await api('POST', '/taxonomies/tags/terms?locale=de', { slug: 'familie', title: 'Familie' })).status).toBe(201)
+    expect(github.text('content/de/taxonomies/tags/familie.json', 'bearminion/term/de/tags/familie')).toBeDefined()
+    expect(github.pulls.map((pull) => [pull.head, pull.title])).toEqual([
+      ['bearminion/term/tags/family', 'Edit term: tags/family'],
+      ['bearminion/term/de/tags/familie', 'Edit term: tags/familie (de)'],
+    ])
+    expect((await api('GET', '/taxonomies/tags/terms')).body.pendingNotCounted).toBe(true)
+    const deleted = await api('DELETE', '/taxonomies/tags/terms/premiere')
+    expect(deleted.body).toMatchObject({ error: 'term_in_use', count: 1, pendingNotCounted: true })
   })
 })
 

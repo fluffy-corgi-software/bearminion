@@ -123,9 +123,19 @@ An entry (or a page, when `pages` binds a taxonomy) keeps the slugs of its terms
 
 Unbinding a taxonomy from a type therefore never breaks a build: the entries keep their `terms` until someone removes them.
 
+## Editing terms and an entry's terms
+
+Through the editor API (see [the dev API](dev-api.md)), locally and in the [hosted editor](hosted-editor.md) alike:
+
+- **Terms** are created, edited, re-keyed and deleted per taxonomy. Changing a term's title or description never touches an entry.
+- **A term in use is never deleted or re-keyed.** The editor answers with how many pages and entries use it and names them, so you can move them to another term first. A term with terms under it is not deleted or re-keyed either.
+- **An entry's terms are checked when it is saved:** the taxonomy must be bound to its type, each slug must be a term, and a binding without `multiple` takes one. `required` is checked when the entry is published, so a new entry can start as a draft without a term. Terms an entry already had are kept as they are, so an entry written before a config change still saves.
+- Home, 404, singles and listing pages are documents of their own and are not filed under taxonomies.
+- **Pull-request mode** (hosted editor, `mode: 'pr'`): each term gets its own pull request, `bearminion/term/<taxonomy>/<slug>` (another language: `bearminion/term/<code>/<taxonomy>/<slug>`). The count of entries using a term covers what is merged; edits still waiting in open pull requests are not counted, and the editor says so.
+
 ## Languages
 
-On a site with [locales](locales.md), every other language has its own terms in `content/<code>/taxonomies/<id>/`, with its own slugs: the German Theatre can be `theater`. Link a term to its translations with a shared `translation` key, as pages are linked. A language's entries name that language's term slugs.
+On a site with [locales](locales.md), every other language has its own terms in `content/<code>/taxonomies/<id>/`, with its own slugs: the German Theatre can be `theater`. Link a term to its translations with a shared `translation` key, as pages are linked; one term per key in each language. A language's entries name that language's term slugs, so an entry's translation starts without terms: whoever translates it files it under that language's terms.
 
 ## In themes
 

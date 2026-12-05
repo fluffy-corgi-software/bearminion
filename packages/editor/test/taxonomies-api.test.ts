@@ -1,0 +1,354 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { handleEditorRequest } from '../src/api.js'
+import { multi, resolveTypes } from '../src/content-types.js'
+import { defineLocales, resolveLocales } from '../src/locales.js'
+import { createMigrator } from '../src/migrate.js'
+import { API_PREFIX, type EditorContext } from '../src/options.js'
+import { stableStringify } from '../src/stable-json.js'
+import { createFileStore } from '../src/store.js'
+import { defineTaxonomies, resolveTaxonomies, taxonomy } from '../src/taxonomies.js'
+import { defaultTheme } from '../src/theme.js'
+import { sectionRegistry, siteDefinition } from './starter.js'
+
+const directories: string[] = []
+afterEach(() => {
+  for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true })
+})
+
+const seo = (title: string) => ({ title, description: '', noindex: false, nofollow: false })
+const page = (slug: string, title: string, extra: Record<string, unknown> = {}) => ({
+  slug,
+  title,
+  seo: seo(title),
+  sections: [],
+  ...extra,
+})
+const post = (slug: string, extra: Record<string, unknown> = {}) => page(slug, slug, { fields: { date: '2026-12-01' }, ...extra })
+
+const taxonomies = defineTaxonomies({
+  categories: taxonomy({ label: 'Categories', hierarchical: true }),
+  tags: taxonomy({ label: 'Tags' }),
+})
+const types = {
+  pages: multi({ taxonomies: { tags: { multiple: true } } }),
+  blog: multi({
+    label: 'Blog',
+    fields: z.object({ date: z.iso.date() }),
+    listing: {},
+    taxonomies: { categories: { required: true, archive: 'category' }, tags: { multiple: true } },
+  }),
+}
+const locales = defineLocales({ default: 'en', list: ['en', 'de'] })
+
+function write(context: EditorContext, key: string, value: unknown) {
+  const file = path.join(context.contentDir, key)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, stableStringify(value))
+}
+const read = (context: EditorContext, key: string): unknown => {
+  const file = path.join(context.contentDir, key)
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined
+}
+
+function seed(): EditorContext {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bearminion-taxonomies-api-'))
+  directories.push(root)
+  const contentDir = path.join(root, 'content')
+  const uploadsDir = path.join(root, 'src', 'assets', 'uploads')
+  const videosDir = path.join(root, 'public', 'videos')
+  const pageRules = { rename: true, delete: true }
+  const model = { types, taxonomies, locales, sections: sectionRegistry }
+  const context: EditorContext = {
+    root,
+    contentDir,
+    uploadsDir,
+    videosDir,
+    maxVideoBytes: 50 * 1_048_576,
+    maxImageBytes: 5 * 1_048_576,
+    imageConvert: null,
+    pageRules,
+    sections: sectionRegistry,
+    site: siteDefinition,
+    types: resolveTypes(model, pageRules),
+    taxonomies: resolveTaxonomies(model),
+    locales: resolveLocales(model),
+    store: createFileStore({ root, contentDir, uploadsDir, videosDir }),
+    migrator: createMigrator(),
+    theme: defaultTheme,
+    git: false,
+  }
+  write(context, 'site.json', {
+    footer: { columns: [], text: 'Footer' },
+    header: { links: [] },
+    lang: 'en',
+    name: 'Demo',
+    seo: {},
+    url: 'https://bearminion.example',
+  })
+  write(context, 'pages/index.json', page('index', 'Home'))
+  write(context, 'pages/404.json', page('404', 'Not found'))
+  write(context, 'pages/about.json', page('about', 'About', { terms: { tags: ['premiere'] } }))
+  write(context, 'taxonomies/categories/culture.json', { slug: 'culture', title: 'Culture' })
+  write(context, 'taxonomies/categories/theatre.json', { slug: 'theatre', title: 'Theatre', parent: 'culture' })
+  write(context, 'taxonomies/categories/music.json', { slug: 'music', title: 'Music' })
+  write(context, 'taxonomies/tags/premiere.json', { slug: 'premiere', title: 'Premiere' })
+  write(context, 'taxonomies/tags/family.json', { slug: 'family', title: 'Family' })
+  write(context, 'blog/opening.json', post('opening', { terms: { categories: ['theatre'], tags: ['premiere', 'family'] } }))
+  write(context, 'de/pages/index.json', page('index', 'Start'))
+  write(context, 'de/taxonomies/categories/theater.json', { slug: 'theater', title: 'Theater', translation: 'theatre' })
+  return context
+}
+
+async function call(context: EditorContext, method: string, route: string, body?: unknown) {
+  const response = await handleEditorRequest(
+    new Request(`http://localhost:4321${API_PREFIX}${route}`, {
+      method,
+      headers: { host: 'localhost:4321', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    context,
+    { remoteAddress: '127.0.0.1' },
+  )
+  if (!response) throw new Error(`no response for ${route}`)
+  return { status: response.status, body: (await response.json()) as Record<string, unknown> }
+}
+
+const messages = (body: Record<string, unknown>): string[] =>
+  ((body.issues ?? []) as { path: string; message: string }[]).map((issue) => `${issue.path}: ${issue.message}`)
+
+describe('GET /taxonomies', () => {
+  it('lists each taxonomy with the types that bind it', async () => {
+    const { status, body } = await call(seed(), 'GET', '/taxonomies')
+    expect(status).toBe(200)
+    expect(body.taxonomies).toEqual([
+      {
+        id: 'categories',
+        label: 'Categories',
+        hierarchical: true,
+        types: [{ type: 'blog', label: 'Blog', required: true, multiple: false, archive: 'category', noindex: false }],
+      },
+      {
+        id: 'tags',
+        label: 'Tags',
+        hierarchical: false,
+        types: [
+          { type: 'pages', label: 'Pages', required: false, multiple: true, archive: null, noindex: false },
+          { type: 'blog', label: 'Blog', required: false, multiple: true, archive: null, noindex: false },
+        ],
+      },
+    ])
+  })
+
+  it('tells the editor which taxonomies each type binds', async () => {
+    const { body } = await call(seed(), 'GET', '/types')
+    const blog = (body.types as { id: string; taxonomies?: unknown }[]).find((type) => type.id === 'blog')
+    expect(blog?.taxonomies).toEqual([
+      { taxonomy: 'categories', required: true, multiple: false, archive: 'category', noindex: false },
+      { taxonomy: 'tags', required: false, multiple: true, archive: null, noindex: false },
+    ])
+  })
+
+  it('answers 404 for an unknown taxonomy', async () => {
+    expect((await call(seed(), 'GET', '/taxonomies/topics/terms')).status).toBe(404)
+  })
+})
+
+describe('terms', () => {
+  it('lists the terms with how many entries use each', async () => {
+    const { body } = await call(seed(), 'GET', '/taxonomies/tags/terms')
+    expect(body.terms).toEqual([
+      { slug: 'family', title: 'Family', used: 1 },
+      { slug: 'premiere', title: 'Premiere', used: 2 },
+    ])
+    expect(body.pendingNotCounted).toBeUndefined()
+  })
+
+  it('reads one term with the entries that use it', async () => {
+    const { body } = await call(seed(), 'GET', '/taxonomies/tags/terms/premiere')
+    expect(body).toEqual({
+      term: { slug: 'premiere', title: 'Premiere' },
+      used: 2,
+      usedBy: [
+        { type: 'pages', slug: 'about', title: 'About' },
+        { type: 'blog', slug: 'opening', title: 'opening' },
+      ],
+    })
+  })
+
+  it('creates a term, with a parent in a hierarchical taxonomy', async () => {
+    const context = seed()
+    const created = await call(context, 'POST', '/taxonomies/categories/terms', { slug: 'opera', title: 'Opera', parent: 'music' })
+    expect(created.status).toBe(201)
+    expect(read(context, 'taxonomies/categories/opera.json')).toEqual({ slug: 'opera', title: 'Opera', parent: 'music', schemaVersion: 1 })
+  })
+
+  it('refuses a term that exists, a bad slug, a parent on tags, a missing parent and a parent loop', async () => {
+    const context = seed()
+    expect((await call(context, 'POST', '/taxonomies/tags/terms', { slug: 'family', title: 'Again' })).status).toBe(409)
+    expect((await call(context, 'POST', '/taxonomies/tags/terms', { slug: 'Not ok', title: 'X' })).status).toBe(400)
+    expect((await call(context, 'POST', '/taxonomies/tags/terms', { slug: 'x', title: 'X', parent: 'family' })).status).toBe(400)
+    const missing = await call(context, 'POST', '/taxonomies/categories/terms', { slug: 'x', title: 'X', parent: 'gone' })
+    expect(missing.status).toBe(400)
+    expect(messages(missing.body)).toEqual(['parent: "x" has the parent "gone", which is not a term of categories.'])
+    const loop = await call(context, 'PUT', '/taxonomies/categories/terms/culture', {
+      slug: 'culture',
+      title: 'Culture',
+      parent: 'theatre',
+    })
+    expect(loop.status).toBe(400)
+    expect(messages(loop.body)[0]).toMatch(/^parent: the parents of "culture" loop/)
+  })
+
+  it('renames a title without touching any entry, and refuses a slug change in PUT', async () => {
+    const context = seed()
+    const before = read(context, 'blog/opening.json')
+    const saved = await call(context, 'PUT', '/taxonomies/categories/terms/theatre', {
+      slug: 'theatre',
+      title: 'Theatre and stage',
+      parent: 'culture',
+    })
+    expect(saved.status).toBe(200)
+    expect(read(context, 'taxonomies/categories/theatre.json')).toMatchObject({ title: 'Theatre and stage' })
+    expect(read(context, 'blog/opening.json')).toEqual(before)
+    expect((await call(context, 'PUT', '/taxonomies/categories/terms/theatre', { slug: 'stage', title: 'Stage' })).body.error).toBe(
+      'slug_mismatch',
+    )
+  })
+
+  it('keeps one term per translation key', async () => {
+    const context = seed()
+    await call(context, 'PUT', '/taxonomies/tags/terms/family', { slug: 'family', title: 'Family', translation: 'family' })
+    const clash = await call(context, 'PUT', '/taxonomies/tags/terms/premiere', {
+      slug: 'premiere',
+      title: 'Premiere',
+      translation: 'family',
+    })
+    expect(clash.status).toBe(400)
+    expect(messages(clash.body)).toEqual(['translation: "family" already uses the translation key "family".'])
+  })
+
+  it('refuses to delete or re-key a term that entries use, naming them', async () => {
+    const context = seed()
+    const deleted = await call(context, 'DELETE', '/taxonomies/tags/terms/premiere')
+    expect(deleted.status).toBe(409)
+    expect(deleted.body).toMatchObject({
+      error: 'term_in_use',
+      count: 2,
+      usedBy: [
+        { type: 'pages', slug: 'about', title: 'About' },
+        { type: 'blog', slug: 'opening', title: 'opening' },
+      ],
+    })
+    expect(deleted.body.message).toBe('"premiere" cannot be deleted: 2 entries use it. Remove the term from them first.')
+    const renamed = await call(context, 'POST', '/taxonomies/tags/terms/premiere/rename', { slug: 'opening-night' })
+    expect(renamed.status).toBe(409)
+    expect(renamed.body.error).toBe('term_in_use')
+    expect(read(context, 'taxonomies/tags/premiere.json')).toBeDefined()
+  })
+
+  it('refuses to delete or re-key a parent while terms sit under it', async () => {
+    const context = seed()
+    const deleted = await call(context, 'DELETE', '/taxonomies/categories/terms/culture')
+    expect(deleted.body).toMatchObject({ error: 'term_has_children', children: ['theatre'] })
+    expect((await call(context, 'POST', '/taxonomies/categories/terms/culture/rename', { slug: 'arts' })).body.error).toBe(
+      'term_has_children',
+    )
+  })
+
+  it('deletes and re-keys a term nobody uses', async () => {
+    const context = seed()
+    const renamed = await call(context, 'POST', '/taxonomies/categories/terms/music/rename', { slug: 'sound' })
+    expect(renamed.status).toBe(200)
+    expect(read(context, 'taxonomies/categories/music.json')).toBeUndefined()
+    expect(read(context, 'taxonomies/categories/sound.json')).toEqual({ slug: 'sound', title: 'Music', schemaVersion: 1 })
+    expect((await call(context, 'DELETE', '/taxonomies/categories/terms/sound')).body).toEqual({ deleted: true, slug: 'sound' })
+    expect(read(context, 'taxonomies/categories/sound.json')).toBeUndefined()
+  })
+
+  it('counts an unbound taxonomy’s terms where entries still name them', async () => {
+    const context = seed()
+    write(context, 'blog/old.json', post('old', { status: 'draft', terms: { tags: ['family'] } }))
+    const contextWithout = {
+      ...context,
+      types: resolveTypes({ types: { blog: multi({ fields: z.object({ date: z.iso.date() }), listing: {} }) } }),
+    }
+    expect((await call(contextWithout, 'DELETE', '/taxonomies/tags/terms/family')).body.count).toBe(2)
+  })
+
+  it('keeps each language’s terms apart', async () => {
+    const context = seed()
+    const de = await call(context, 'GET', '/taxonomies/categories/terms?locale=de')
+    expect(de.body.terms).toEqual([{ slug: 'theater', title: 'Theater', translation: 'theatre', used: 0 }])
+    const created = await call(context, 'POST', '/taxonomies/tags/terms?locale=de', { slug: 'premiere', title: 'Premiere' })
+    expect(created.status).toBe(201)
+    expect(read(context, 'de/taxonomies/tags/premiere.json')).toMatchObject({ title: 'Premiere' })
+    expect((await call(context, 'DELETE', '/taxonomies/categories/terms/theater?locale=de')).status).toBe(200)
+  })
+})
+
+describe('an entry’s terms', () => {
+  const save = (context: EditorContext, slug: string, document: unknown) =>
+    call(context, 'POST', '/save', { page: { type: 'blog', from: slug, document } })
+
+  it('saves terms of the taxonomies its type binds', async () => {
+    const context = seed()
+    const saved = await call(context, 'PUT', '/types/blog/entries/opening', post('opening', { terms: { categories: ['music'], tags: [] } }))
+    expect(saved.status).toBe(200)
+    expect(read(context, 'blog/opening.json')).toMatchObject({ terms: { categories: ['music'], tags: [] } })
+  })
+
+  it('refuses a term that does not exist, an unbound taxonomy and two terms where one is allowed', async () => {
+    const context = seed()
+    const issues = async (terms: Record<string, string[]>) => {
+      const { status, body } = await call(context, 'PUT', '/types/blog/entries/opening', post('opening', { terms }))
+      expect(status).toBe(400)
+      return (body.issues as { path: string; message: string }[]).map((issue) => `${issue.path}: ${issue.message}`)
+    }
+    expect(await issues({ categories: ['theatre'], tags: ['gone'] })).toEqual(['terms.tags: "gone" is not a term of Tags.'])
+    expect(await issues({ categories: ['theatre', 'music'] })).toEqual(['terms.categories: Blog takes one term of Categories.'])
+    expect(await issues({ categories: ['theatre'], topics: ['x'] })).toEqual(['terms.topics: "topics" is not a taxonomy of this site.'])
+  })
+
+  it('needs a required term to publish, not to keep a draft', async () => {
+    const context = seed()
+    const published = await save(context, 'opening', post('opening'))
+    expect(published.status).toBe(400)
+    expect(JSON.stringify(published.body)).toContain('Choose a term of Categories before publishing.')
+    expect((await save(context, 'opening', post('opening', { status: 'draft' }))).status).toBe(200)
+    const created = await call(context, 'POST', '/types/blog/entries', {
+      slug: 'new',
+      title: 'New',
+      status: 'draft',
+      fields: { date: '2026-12-05' },
+    })
+    expect(created.status).toBe(201)
+  })
+
+  it('keeps terms the stored entry already had, so an entry written before a config change still saves', async () => {
+    const context = seed()
+    write(context, 'blog/old.json', post('old', { terms: { categories: ['music', 'culture'], topics: ['x'] } }))
+    expect(
+      (await save(context, 'old', post('old', { title: 'Old, edited', terms: { categories: ['music', 'culture'], topics: ['x'] } })))
+        .status,
+    ).toBe(200)
+  })
+
+  it('refuses terms on the home page, a single', async () => {
+    const context = seed()
+    const saved = await call(context, 'POST', '/save', {
+      page: { type: 'home', document: page('index', 'Home', { terms: { tags: ['family'] } }) },
+    })
+    expect(saved.status).toBe(400)
+  })
+
+  it('leaves a translation without terms: term slugs belong to a language', async () => {
+    const context = seed()
+    const made = await call(context, 'POST', '/translations', { type: 'blog', slug: 'opening', locale: 'de', newSlug: 'eroeffnung' })
+    expect(made.status).toBe(201)
+    expect(read(context, 'de/blog/eroeffnung.json')).not.toHaveProperty('terms')
+  })
+})

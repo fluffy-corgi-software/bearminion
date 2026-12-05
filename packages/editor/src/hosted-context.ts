@@ -4,6 +4,7 @@ import { type CollectionOptions, resolveCollections } from './collections.js'
 import type { EditorContext } from './editor-context.js'
 import { githubStore } from './github-store.js'
 import { resolveTypes } from './content-types.js'
+import { resolveTaxonomies } from './taxonomies.js'
 import { resolveLocales } from './locales.js'
 import { createMigrator } from './migrate.js'
 import type { ContentModel } from './model.js'
@@ -53,6 +54,7 @@ export function createHostedContext(options: HostedEditorOptions): EditorContext
     imageConvert: resolveConvert(options.imageConvert),
     sections: options.sections,
     types: resolveTypes(options, pageRules),
+    taxonomies: resolveTaxonomies(options),
     locales,
     site: options.site,
     theme: options.theme ?? defaultTheme,

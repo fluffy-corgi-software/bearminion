@@ -117,6 +117,13 @@ interface Target {
   committed?(branch: string, change: { written: string[]; removed: string[] }): Promise<void>
 }
 
+/** `term:tags:premiere` reads "term: tags/premiere"; `term:de:tags:premiere` reads "term: tags/premiere (de)". */
+function termTitle(scope: string): string {
+  const parts = scope.split(':').slice(1)
+  const [locale, taxonomy, slug] = parts.length === 3 ? parts : [undefined, ...parts]
+  return `term: ${taxonomy}/${slug}${locale === undefined ? '' : ` (${locale})`}`
+}
+
 function branchStem(scope: string): string {
   // `collection:<id>:<slug>` keeps its parts apart: `blog-en` + `x` and `blog` + `en-x` must not share a branch. So does
   // an entry of another language, `page:de:about`, which must not meet the default's page `de-about`.
@@ -702,14 +709,16 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     if ((await pullState(name)) === 'open') return
     const [head, collectionId, entrySlug] = scope.split(':')
     const kind =
-      head === 'collection' && collectionId && entrySlug
-        ? `${collectionId}: ${entrySlug}`
-        : // `page:de:about` reads "page: about (de)"; `site:de` reads "site (de)".
-          entrySlug !== undefined
-          ? `${head}: ${entrySlug} (${collectionId})`
-          : collectionId !== undefined && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(collectionId) && LOCALIZED_SCOPES.has(head ?? '')
-            ? `${head} (${collectionId})`
-            : scope.replace(':', ': ')
+      head === 'term'
+        ? termTitle(scope)
+        : head === 'collection' && collectionId && entrySlug
+          ? `${collectionId}: ${entrySlug}`
+          : // `page:de:about` reads "page: about (de)"; `site:de` reads "site (de)".
+            entrySlug !== undefined
+            ? `${head}: ${entrySlug} (${collectionId})`
+            : collectionId !== undefined && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(collectionId) && LOCALIZED_SCOPES.has(head ?? '')
+              ? `${head} (${collectionId})`
+              : scope.replace(':', ': ')
     const files = [...change.written.map((path) => `- ${path}`), ...change.removed.map((path) => `- ${path} (removed)`)].join('\n')
     const text = options.pullRequest?.({ scope, ...change }) ?? {
       title: `Edit ${kind}`,
