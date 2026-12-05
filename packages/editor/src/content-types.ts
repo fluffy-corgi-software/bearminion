@@ -5,6 +5,7 @@ import {
   addSectionIdentityIssues,
   createPageSchema,
   createTolerantPageSchema,
+  entryTermsSchema,
   pageStatusSchema,
   seoSchema,
   slugSchema,
@@ -13,6 +14,7 @@ import {
   type Seo,
 } from './page.js'
 import { createSectionSchema, createTolerantSectionSchema, type BaseSection } from './section-schema.js'
+import { type ResolvedBinding, type TaxonomyBinding, resolveBindings } from './taxonomy-bindings.js'
 import { PAGES_DIR } from './store-core.js'
 
 /*
@@ -59,6 +61,11 @@ export interface TypeOptions {
   rename?: boolean
   /** Allow deleting entries. Default true. */
   delete?: boolean
+  /**
+   * The taxonomies the entries are filed under, by taxonomy id, each with how this type uses it:
+   * `{ categories: { required: true, archive: 'category' }, tags: { multiple: true } }`. Default: none.
+   */
+  taxonomies?: Record<string, TaxonomyBinding>
 }
 
 /** A type with exactly one document at a fixed address, such as an About page nobody may rename or delete. */
@@ -133,6 +140,8 @@ export interface MultiType {
   listing: Required<ListingOptions> | null
   rename: boolean
   delete: boolean
+  /** The taxonomies this type binds, in the order they were declared. Empty for none. */
+  taxonomies: readonly ResolvedBinding[]
 }
 
 export type ContentType = SingleType | MultiType
@@ -172,7 +181,7 @@ const RESERVED_IDS = new Set([
 /** Root addresses a type or a listing cannot take. */
 const RESERVED_SEGMENTS = new Set([HOME_SLUG, NOT_FOUND_SLUG])
 const SINGLE_KEYS = new Set(['kind', 'path', 'label', 'fields', 'sections'])
-const OPTION_KEYS = new Set(['kind', 'path', 'label', 'fields', 'sections', 'sort', 'listing', 'rename', 'delete'])
+const OPTION_KEYS = new Set(['kind', 'path', 'label', 'fields', 'sections', 'sort', 'listing', 'rename', 'delete', 'taxonomies'])
 const SORTABLE = new Set(['string', 'number', 'boolean', 'enum', 'date'])
 const WRAPPERS = new Set(['default', 'prefault', 'readonly', 'catch', 'nonoptional'])
 
@@ -221,6 +230,8 @@ function defaultLabel(id: string): string {
 /** Declares a type with many entries. Checks the options that need nothing else now, so a typo fails where it was written. */
 export function multi(options: Omit<TypeOptions, 'kind'> = {}): TypeOptions {
   checkOptions('multi()', options)
+  const hasListing = options.listing !== undefined && options.listing !== false
+  resolveBindings('multi()', options.taxonomies, { id: 'this type', hasListing, isPages: false })
   return { ...options, kind: 'multi' }
 }
 
@@ -252,6 +263,9 @@ function checkShared(where: string, options: { label?: unknown; fields?: unknown
 function checkSingle(where: string, options: SingleOptions): string {
   if (typeof options !== 'object' || options === null) throw new TypesError(`${where} needs an options object.`)
   for (const key of Object.keys(options)) {
+    if (key === 'taxonomies') {
+      throw new TypesError(`${where}: a single is one document, so it has nothing to file under taxonomies. Bind them to a multi type.`)
+    }
     if (!SINGLE_KEYS.has(key)) {
       throw new TypesError(`${where} has an unknown option "${key}". A single takes: path, label, fields, sections.`)
     }
@@ -408,6 +422,7 @@ function build(input: ContentTypes, pageRules: { rename: boolean; delete: boolea
     listing: null,
     rename: pagesOptions.rename ?? pageRules?.rename ?? true,
     delete: pagesOptions.delete ?? pageRules?.delete ?? true,
+    taxonomies: resolveBindings(`types.${PAGES_TYPE}`, pagesOptions.taxonomies, { id: PAGES_TYPE, hasListing: false, isPages: true }),
   }
 
   const all: MultiType[] = [pages]
@@ -460,6 +475,7 @@ function build(input: ContentTypes, pageRules: { rename: boolean; delete: boolea
       listing: listing ? { slug: listingSlug, perPage: listing.perPage ?? DEFAULT_PER_PAGE } : null,
       rename: options.rename ?? true,
       delete: options.delete ?? true,
+      taxonomies: resolveBindings(where, options.taxonomies, { id, hasListing: listing !== null, isPages: false }),
     })
   }
 
@@ -590,6 +606,7 @@ export function createEntrySchema(registry: SectionRegistry, type: ContentType, 
       title: textSchema,
       status: pageStatusSchema.optional(),
       translation: translationSchema.optional(),
+      terms: entryTermsSchema.optional(),
       seo: seoSchema,
       sections: sectionList(registry, type, tolerant),
       ...(type.fields ? { fields: type.fields } : {}),

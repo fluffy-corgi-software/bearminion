@@ -94,6 +94,7 @@ That is the whole setup. There is no route file to add: the starter's one route 
 | `listing` | `false`, or `{ slug, perPage }` for a page that lists the entries | `false` |
 | `rename` | Allow changing an entry's slug | `true` |
 | `delete` | Allow deleting entries | `true` |
+| `taxonomies` | The [taxonomies](taxonomies.md) the entries are filed under, each with how this type uses it | None |
 
 An entry is a page with `fields` added: the same title, SEO and sections, in `content/<id>/<slug>.json`.
 

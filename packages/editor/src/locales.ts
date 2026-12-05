@@ -256,8 +256,11 @@ export function localizeSite<TDefinition extends SiteDefinition>(
   return definition.schema.parse({ ...merged, lang: code }) as SiteOf<TDefinition>
 }
 
-/** The name of a locale's Astro collection: `bm-de-pages`, `bm-de-listings`, `bm-de-singles`, `bm-de-type-blog`. */
-export function localeCollection(code: string, name: 'pages' | 'listings' | 'singles' | `type-${string}`): string {
+/**
+ * The name of a locale's Astro collection: `bm-de-pages`, `bm-de-listings`, `bm-de-singles`, `bm-de-type-blog`,
+ * `bm-de-terms-tags`.
+ */
+export function localeCollection(code: string, name: 'pages' | 'listings' | 'singles' | `type-${string}` | `terms-${string}`): string {
   return `bm-${code}-${name}`
 }
 

@@ -5,6 +5,7 @@ import { loadContent } from './load.js'
 import { resolveLocales } from './locales.js'
 import type { ContentModel } from './model.js'
 import { normalizePath, siteRoutes } from './routing.js'
+import { resolveTaxonomies, termWarnings, termWarningsMessage } from './taxonomies.js'
 
 /*
  * A site's route file is copied from the starter and stays the site's: `npm update bearminion` does not touch it. A
@@ -102,4 +103,15 @@ export function staleRouteFile(model: ContentModel, root: string): string | unde
     `entries, singles and listing pages will answer 404. Update the site's files with ` +
     `\`npx bearminion add type --files-only\`. ${TYPES_UPGRADE_DOCS}`
   )
+}
+
+/**
+ * The build-log message for entries that name terms the site cannot use (see `termWarnings`), in every locale, or
+ * undefined when there are none or the model declares no taxonomy. Such entries still build.
+ */
+export function taxonomyWarnings(model: ContentModel, contentDir: string): string | undefined {
+  if (resolveTaxonomies(model).list.length === 0) return undefined
+  const content = loadContent(contentDir, model)
+  const warnings = [content, ...Object.values(content.localized ?? {})].flatMap((locale) => termWarnings(model, locale))
+  return warnings.length > 0 ? termWarningsMessage(warnings) : undefined
 }

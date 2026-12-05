@@ -15,6 +15,7 @@ import {
   type TypesInput,
 } from './content-types.js'
 import { localePath, resolveLocales, type LocalesOptions, type ResolvedLocales } from './locales.js'
+import type { Term } from './taxonomies.js'
 
 /*
  * Which address shows which document. One function answers it for the static build (every address, from the content
@@ -32,6 +33,8 @@ export interface SiteContent {
   listings?: Readonly<Record<string, ListingDocument>>
   /** The document of each declared single that has been saved, by type id. */
   singles?: Readonly<Record<string, Entry>>
+  /** The terms of each declared taxonomy, by taxonomy id. */
+  terms?: Readonly<Record<string, readonly Term[]>>
   /**
    * The documents of every locale other than the default, by code, as `loadContent()` returns them. Read only when the
    * model declares locales; the top level is then the default locale.

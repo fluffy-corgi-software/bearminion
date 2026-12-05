@@ -96,6 +96,26 @@ export const translationSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 
 
 export const slugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug must be lowercase kebab-case (the home page uses "index")')
 
+/** The slugs of an entry's terms, by taxonomy id: `{ categories: ['theatre'], tags: ['premiere'] }`. */
+export type EntryTerms = Record<string, string[]>
+
+/**
+ * The `terms` of a page or entry: term slugs by taxonomy id, each list without repeats. Which taxonomies a type may use,
+ * and how many terms, depends on the site's config, so those rules are checked by {@link termWarnings} and the editor,
+ * never by the schema: a site that unbinds a taxonomy keeps building.
+ */
+export const entryTermsSchema = z
+  .record(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'A taxonomy id is lowercase kebab-case'), z.array(slugSchema))
+  .superRefine((terms, ctx) => {
+    for (const [id, slugs] of Object.entries(terms)) {
+      const seen = new Set<string>()
+      slugs.forEach((slug, index) => {
+        if (seen.has(slug)) ctx.addIssue({ code: 'custom', message: `"${slug}" is listed twice.`, path: [id, index] })
+        seen.add(slug)
+      })
+    }
+  })
+
 const cache = new WeakMap<SectionRegistry, z.ZodType>()
 const tolerantCache = new WeakMap<SectionRegistry, z.ZodType>()
 
@@ -126,6 +146,8 @@ function buildPageSchema(section: z.ZodType) {
       status: pageStatusSchema.optional(),
       /** Pages of other locales with the same key are its translations. Absent: no linked translation. */
       translation: translationSchema.optional(),
+      /** The page's terms by taxonomy id. Absent: filed under none. */
+      terms: entryTermsSchema.optional(),
       seo: seoSchema,
       sections: z.array(section).superRefine((sections, ctx) => {
         addSectionIdentityIssues(sections, ctx)
@@ -144,6 +166,8 @@ export interface Page<TSection extends BaseSection = BaseSection> {
   status?: PageStatus
   /** Shared with the pages of other locales that translate this one. */
   translation?: string
+  /** Term slugs by taxonomy id. */
+  terms?: EntryTerms
   seo: Seo
   sections: TSection[]
 }

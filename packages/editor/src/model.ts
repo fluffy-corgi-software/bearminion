@@ -3,6 +3,7 @@ import type { ContentTypes } from './content-types.js'
 import type { LocalesOptions } from './locales.js'
 import type { ContentVersioning } from './migrate.js'
 import type { SiteDefinition } from './site.js'
+import type { Taxonomies } from './taxonomies.js'
 import type { ThemeDefinition } from './theme.js'
 
 /** Runtime-neutral pieces of the content model: no Node or Astro imports, so themes and the overlay can use them. */
@@ -37,4 +38,9 @@ export interface ContentModel extends ContentVersioning {
    * and addresses; the others live under `content/<locale>/` and `/<locale>/`. Default: one language, no locales.
    */
   locales?: LocalesOptions
+  /**
+   * The site's taxonomies, from `defineTaxonomies`: `{ categories: taxonomy({ hierarchical: true }), tags: taxonomy() }`.
+   * Types file their entries under them with their own `taxonomies` option. Default: none.
+   */
+  taxonomies?: Taxonomies
 }

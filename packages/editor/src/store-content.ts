@@ -19,6 +19,7 @@ import { localeStore } from './locale-context.js'
 import { localePath, localizeSite, resolveLocales } from './locales.js'
 import { type Alternate, type Route, emptySingle, listedEntries, listingRoute, matchPath, normalizePath } from './routing.js'
 import { type ContentStore, SITE_KEY, pageKey } from './store-core.js'
+import { type Term, TaxonomiesError, createTermSchema, resolveTaxonomies, termAncestors, termKey } from './taxonomies.js'
 
 /*
  * The site's own pages, read from a ContentStore at request time: what a hosted editor needs to draw a page from the
@@ -45,6 +46,11 @@ export interface StoreContent {
    * in each language, otherwise that language's home page. Empty for a site in one language.
    */
   getAlternates(route: Route): Promise<Alternate[]>
+  /**
+   * The terms of a declared taxonomy in a locale (default: the default locale), in file name order, checked the way the
+   * build checks them. Throws when `taxonomy` is not declared.
+   */
+  getTerms(taxonomy: string, locale?: string): Promise<Term[]>
 }
 
 export interface StoreContentOptions {
@@ -84,6 +90,7 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
       return localizeSite(model.site, site as never, await main.readRaw(`site.${locale}.json`), locale)
     },
     getPage: (slug) => main.getPage(slug),
+    getTerms: (taxonomy, locale) => readerOf(locale).getTerms(taxonomy),
     async getRoute(pathname) {
       const { code, rest } = split(pathname)
       const route = await readerOf(code).getRoute(rest)
@@ -188,9 +195,36 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
     return upgraded.value
   }
 
+  const taxonomies = resolveTaxonomies(model)
+
+  /** Every term of a taxonomy, checked like the build checks them: schema, then parents. */
+  async function getTerms(id: string): Promise<Term[]> {
+    const taxonomy = taxonomies.get(id)
+    if (!taxonomy) throw new TaxonomiesError(`"${id}" is not a declared taxonomy.`)
+    const names = ((await store.list(taxonomy.dir)) ?? []).filter((name) => name.endsWith('.json') && !name.startsWith('.')).sort()
+    const schema = createTermSchema(taxonomy)
+    const terms: Term[] = []
+    for (const name of names) {
+      const key = termKey(taxonomy, name.slice(0, -'.json'.length))
+      const raw = await read(key, 'term', taxonomy.id)
+      if (raw === undefined) continue
+      const parsed = schema.safeParse(raw)
+      if (!parsed.success) throw new ContentValidationError(key, parsed.error.issues)
+      terms.push(parsed.data)
+    }
+    try {
+      termAncestors(taxonomy, terms)
+    } catch (error) {
+      if (!(error instanceof TaxonomiesError)) throw error
+      throw new ContentValidationError(taxonomy.dir, [{ path: ['parent'], message: error.message }])
+    }
+    return terms
+  }
+
   return {
     exists: (key: string) => store.exists(key),
     entriesOf,
+    getTerms,
     /** A file as it is, parsed, or undefined: a locale's site overrides carry no schema version to migrate. */
     async readRaw(key: string): Promise<unknown> {
       const text = await store.read(key)

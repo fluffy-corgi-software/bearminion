@@ -19,6 +19,7 @@ import { DEFAULT_CONTENT_DIR, type ContentModel } from './model.js'
 import { CONTENT_COLLECTIONS_MARKER } from './reload.js'
 import { createMigrator, type ContentMigrator, type DocumentKind } from './migrate.js'
 import { createPageSchema, createTolerantPageSchema } from './page.js'
+import { createTermSchema, resolveTaxonomies, termsCollection } from './taxonomies.js'
 
 export interface ContentCollectionsOptions {
   /** Directory that contains `site.json` and `pages/`. Default `content`, resolved from the project root. */
@@ -56,8 +57,9 @@ export interface ContentCollectionsOptions {
  * ```
  *
  * `types` has one collection per declared multi type, named by its id (entry id = slug), plus `bm-listings` (entry id =
- * type id) when a type has a listing page and `bm-singles` (entry id = type id) when the model declares singles. It is
- * empty for a model with no types, so the two collections above are all a site without types has.
+ * type id) when a type has a listing page, `bm-singles` (entry id = type id) when the model declares singles, and
+ * `bm-terms-<taxonomy>` (entry id = slug) per declared taxonomy. It is empty for a model with no types and no
+ * taxonomies, so the two collections above are all such a site has.
  *
  * `astro.config.ts` runs before Astro loads collections, so it keeps using `loadContent()`.
  */
@@ -121,6 +123,15 @@ export function contentCollections<TModel extends ContentModel>(model: TModel, o
         )
   ) as ReturnType<typeof createPageSchema<TModel['sections']>>
 
+  const taxonomies = resolveTaxonomies(model).list
+  const termsOf = (base: string, name: string, taxonomy: (typeof taxonomies)[number]) => {
+    types[name] = {
+      loader: glob({ pattern: '*.json', base: directoryUrl(path.join(base, taxonomy.dir)), generateId: ({ data }) => String(data.slug) }),
+      schema: upgraded(migrator, 'term', createTermSchema(taxonomy), taxonomy.id),
+    }
+  }
+  for (const taxonomy of taxonomies) termsOf(contentDir, termsCollection(taxonomy.id), taxonomy)
+
   // Every other locale gets the same collections under its own names, from `content/<code>/`, plus its site overrides.
   const others = resolveLocales(model)?.others ?? []
   if (others.length > 0) {
@@ -160,6 +171,7 @@ export function contentCollections<TModel extends ContentModel>(model: TModel, o
         schema: upgraded(migrator, 'page', createListingSchema(model.sections, { tolerateOrphans }), LISTING_MIGRATION_TYPE),
       }
     }
+    for (const taxonomy of taxonomies) termsOf(localeDir, termsCollection(taxonomy.id, code), taxonomy)
     if (singles.length > 0) {
       types[localeCollection(code, 'singles')] = {
         loader: glob({
