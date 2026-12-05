@@ -1,6 +1,6 @@
 {
   "name": "create-bearminion",
-  "version": "1.27.1",
+  "version": "1.27.2",
   "description": "Create a BearMinion site: an Astro website you edit by clicking on it. No database, no server.",
   "license": "MIT",
   "author": "Jakub Lange",
