@@ -35,13 +35,18 @@ beforeAll(async () => {
       '    blog: multi({',
       '      fields: z.object({ date: z.iso.date() }),',
       '      listing: {},',
-      "      taxonomies: { categories: { required: true, archive: 'category' }, tags: { multiple: true } },",
+      "      taxonomies: { categories: { required: true, archive: 'category' }, tags: { multiple: true, archive: 'tag', noindex: true } },",
       '    }),',
       '  }),',
       '  taxonomies: defineTaxonomies({ categories: taxonomy({ hierarchical: true }), tags: taxonomy() }),',
     ].join('\n'),
   })
-  site.writeJson('content/taxonomies/categories/culture.json', { slug: 'culture', title: 'Culture', schemaVersion: 3 })
+  site.writeJson('content/taxonomies/categories/culture.json', {
+    slug: 'culture',
+    title: 'Culture',
+    description: 'Plays, concerts and exhibitions.',
+    schemaVersion: 3,
+  })
   site.writeJson('content/blog/opening.json', {
     slug: 'opening',
     title: 'Opening',
@@ -68,7 +73,9 @@ describe('taxonomies in the dev server and the build', () => {
   it('answers the taxonomies, their bindings and their terms', async () => {
     const { body } = await api('GET', '/taxonomies')
     expect((body.taxonomies as { id: string }[]).map((item) => item.id)).toEqual(['categories', 'tags'])
-    expect((await api('GET', '/taxonomies/categories/terms')).body.terms).toEqual([{ slug: 'culture', title: 'Culture', used: 1 }])
+    expect((await api('GET', '/taxonomies/categories/terms')).body.terms).toEqual([
+      { slug: 'culture', title: 'Culture', description: 'Plays, concerts and exhibitions.', used: 1 },
+    ])
   })
 
   it('adds terms and files an entry under them as the editor does', async () => {
@@ -82,6 +89,16 @@ describe('taxonomies in the dev server and the build', () => {
     expect(site.readJson('content/blog/opening.json').terms).toEqual({ categories: ['theatre'], tags: ['premiere'] })
     const refused = await api('DELETE', '/taxonomies/tags/terms/premiere')
     expect(refused.body).toMatchObject({ error: 'term_in_use', count: 1 })
+  })
+
+  it('draws an archive page on the dev server', async () => {
+    const response = await fetch(`${origin}/blog/category/culture`)
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).toContain('Culture')
+    expect(html).toContain('Plays, concerts and exhibitions.')
+    expect(html).toContain('href="/blog/opening"')
+    expect((await fetch(`${origin}/blog/category/nothing-here`)).status).toBe(404)
   })
 
   it('builds with the terms, and warns about a term it cannot honour', () => {
@@ -103,5 +120,16 @@ describe('taxonomies in the dev server and the build', () => {
     }).toString()
     expect(fs.existsSync(path.join(site.root, 'dist/blog/opening/index.html'))).toBe(true)
     expect(output).toContain('blog/odd: "gone" is not a term of "tags".')
+    // `opening` was filed under theatre (below culture) and premiere by the editor test above; `odd` under culture.
+    const read = (file: string) => fs.readFileSync(path.join(site.root, 'dist', file), 'utf8')
+    const culture = read('blog/category/culture/index.html')
+    expect(culture).toContain('href="/blog/opening"')
+    expect(culture).toContain('href="/blog/odd"')
+    expect(culture).not.toMatch(/<meta name="robots" content="[^"]*noindex/)
+    expect(read('blog/category/theatre/index.html')).toContain('href="/blog/opening"')
+    expect(read('blog/tag/premiere/index.html')).toMatch(/<meta name="robots" content="[^"]*noindex/)
+    const sitemap = read('sitemap-0.xml')
+    expect(sitemap).toContain('/blog/category/culture')
+    expect(sitemap).not.toContain('/blog/tag/premiere')
   }, 180_000)
 })

@@ -17,7 +17,17 @@ import type { ContentModel } from './model.js'
 import { type Page, createPageSchema, createTolerantPageSchema, slugSchema, withoutOrphanSections } from './page.js'
 import { localeStore } from './locale-context.js'
 import { localePath, localizeSite, resolveLocales } from './locales.js'
-import { type Alternate, type Route, emptySingle, listedEntries, listingRoute, matchPath, normalizePath } from './routing.js'
+import {
+  type Alternate,
+  type Route,
+  archivePath,
+  archiveRoute,
+  emptySingle,
+  listedEntries,
+  listingRoute,
+  matchPath,
+  normalizePath,
+} from './routing.js'
 import { type ContentStore, SITE_KEY, pageKey } from './store-core.js'
 import { type Term, TaxonomiesError, createTermSchema, resolveTaxonomies, termAncestors, termKey } from './taxonomies.js'
 
@@ -116,6 +126,14 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
         } else if (type?.kind === 'multi' && route.kind === 'listing') {
           const there = await reader.getRoute(route.path.slice(route.locale === locales.default ? 0 : route.locale.length + 1) || '/')
           if (there) path = at(code, there.path)
+        } else if (type?.kind === 'multi' && route.kind === 'archive') {
+          const key = route.term.translation
+          const twin = key === undefined ? undefined : (await reader.getTerms(route.taxonomy)).find((term) => term.translation === key)
+          const binding = type.taxonomies.find((item) => item.taxonomy === route.taxonomy)
+          if (twin && binding?.archive) {
+            const there = await reader.getRoute(archivePath(type, binding.archive, twin.slug, route.pagination.page))
+            if (there) path = at(code, there.path)
+          }
         } else if (type?.kind === 'multi' && route.page.translation !== undefined) {
           const match = (await reader.entriesOf(type)).find((entry) => entry.translation === route.page.translation)
           if (match) path = at(code, entryPath(type, match.slug))
@@ -130,8 +148,10 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
 /** `route`, read in another locale's store, with its addresses in that locale and its `locale` set. */
 function relocate(route: Route, code: string, at: (path: string) => string): Route {
   if (route.kind === 'page') return { ...route, path: at(route.path), locale: code }
+  const ancestors = route.kind === 'archive' ? { ancestors: route.ancestors.map((item) => ({ ...item, path: at(item.path) })) } : {}
   return {
     ...route,
+    ...ancestors,
     locale: code,
     path: at(route.path),
     entries: route.entries.map((entry) => ({ ...entry, path: at(entry.path) })),
@@ -266,6 +286,11 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
         if (type === types.pages && slug === types.home.slug) return undefined
         const page = await entryOf(type, entryKey(type, slug))
         return page && page.slug === slug ? { kind: 'page', type: type.id, path: normalizePath(pathname), page } : undefined
+      }
+      if (match.kind === 'archive') {
+        const { type, binding, term, page } = match
+        const [entries, terms, locale] = await Promise.all([entriesOf(type), getTerms(binding.taxonomy), siteLang()])
+        return archiveRoute(type, binding, terms, term, listedEntries(type, entries, { locale, drafts: true }), page)
       }
       const { type, page } = match
       const [entries, listing, locale] = await Promise.all([

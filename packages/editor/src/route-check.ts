@@ -4,7 +4,7 @@ import { resolveTypes } from './content-types.js'
 import { loadContent } from './load.js'
 import { resolveLocales } from './locales.js'
 import type { ContentModel } from './model.js'
-import { normalizePath, siteRoutes } from './routing.js'
+import { matchPath, normalizePath, siteRoutes } from './routing.js'
 import { resolveTaxonomies, termWarnings, termWarningsMessage } from './taxonomies.js'
 
 /*
@@ -29,7 +29,15 @@ function declaresLocales(model: Pick<ContentModel, 'locales' | 'types'>): boolea
   return (resolveLocales(model)?.others.length ?? 0) > 0
 }
 
-export const LOCALES_UPGRADE_DOCS = 'https://docs.bearminion.com/locales/#upgrading'
+const TAXONOMIES_DOCS = 'See https://docs.bearminion.com/taxonomies/.'
+const LOCALES_UPGRADE_DOCS = 'https://docs.bearminion.com/locales/#upgrading'
+
+/** `/de/blog/category/x` without its locale prefix, for {@link matchPath}. */
+function withoutLocale(model: ContentModel, routePath: string): string {
+  const locales = resolveLocales(model)
+  const code = routePath.split('/')[1]
+  return locales && code && locales.others.includes(code) ? routePath.slice(code.length + 1) || '/' : routePath
+}
 
 /** `blog/first/`, `/blog/first/index.html` and `blog/first.html` are all the address `/blog/first`. */
 function emittedPath(pathname: string): string {
@@ -60,6 +68,15 @@ export function missingRoutes(model: ContentModel, contentDir: string, emitted: 
 export function missingRoutesMessage(missing: readonly string[], model?: ContentModel): string {
   const shown = missing.slice(0, 10).join(', ')
   const more = missing.length > 10 ? ` and ${missing.length - 10} more` : ''
+  // Only archive pages missing: the route file is from before taxonomies, the rest of the site builds.
+  const types = model && resolveTypes(model)
+  if (types && missing.length > 0 && missing.every((routePath) => matchPath(types, withoutLocale(model, routePath))?.kind === 'archive')) {
+    return (
+      `The content model gives taxonomies archive pages, but the build wrote none of: ${shown}${more}. ` +
+      `${ROUTE_FILE} and src/lib/content.ts are the starter's files from before taxonomies. ` +
+      `Update the site's files with \`npx bearminion add taxonomy --files-only\`, then build again. ${TAXONOMIES_DOCS}`
+    )
+  }
   if (model && declaresLocales(model) && !declaresTypes(model)) {
     return (
       `The content model declares locales, but the build wrote no page for: ${shown}${more}. ` +
@@ -95,6 +112,13 @@ export function staleRouteFile(model: ContentModel, root: string): string | unde
     return (
       `The content model declares locales, but ${ROUTE_FILE} is the starter's file from before locales: ` +
       `pages of other languages will answer 404. Update the site's files with \`npx bearminion add locale --files-only\`. ${LOCALES_UPGRADE_DOCS}`
+    )
+  }
+  const archives = resolveTypes(model).multi.some((type) => type.taxonomies.some((binding) => binding.archive !== null))
+  if (archives && !source.includes("'archive'")) {
+    return (
+      `The content model gives taxonomies archive pages, but ${ROUTE_FILE} is the starter's file from before taxonomies: ` +
+      `archive pages will be drawn without their entries. Update the site's files with \`npx bearminion add taxonomy --files-only\`. ${TAXONOMIES_DOCS}`
     )
   }
   if (!types || source.includes('getRoute')) return undefined

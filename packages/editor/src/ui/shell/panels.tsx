@@ -4,6 +4,7 @@ import { BrandLogoForm } from '../forms/brand-logo-form.js'
 import { FooterForm } from '../forms/footer-form.js'
 import { PageForm } from '../forms/page-form.js'
 import { TermsForm } from '../forms/terms-form.js'
+import { archiveAt } from '../../terms-ui.js'
 import { taxonomyView } from '../../shell.js'
 import { SectionForm } from '../forms/section-form.js'
 import { Segmented } from '../forms/segmented.js'
@@ -55,7 +56,25 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
   const page = doc.page.value
   const site = doc.site.value
   const ref = doc.ref.value
-  if (!page) return <p class="bm-note">This address is not a content document. Site settings are still editable.</p>
+  if (!page) {
+    const archive = archiveAt(doc.types.value, location.pathname)
+    const taxonomy = archive && doc.taxonomies.value.find((item) => item.id === archive.taxonomy)
+    if (archive && taxonomy) {
+      const term = doc.terms.value[taxonomy.id]?.find((item) => item.slug === archive.term)
+      return (
+        <div class="bm-stack" data-archive-note>
+          <p class="bm-note">
+            This is the archive of <strong>{term?.title ?? archive.term}</strong> in {taxonomy.label}: it lists the entries filed under it,
+            and under the terms below it. Its title, description and SEO are the term's.
+          </p>
+          <button type="button" class="bm-tertiary" onClick={() => ui.openView(taxonomyView(taxonomy.id))}>
+            Edit {taxonomy.label.toLowerCase()}
+          </button>
+        </div>
+      )
+    }
+    return <p class="bm-note">This address is not a content document. Site settings are still editable.</p>
+  }
   return (
     <>
       <PageForm

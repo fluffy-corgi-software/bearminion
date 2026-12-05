@@ -2,7 +2,7 @@
  * The pure logic behind the editor's taxonomy screens and an entry's term pickers: tree order, parent choices, and
  * writing an entry's `terms` so a no-op stays a no-op. No DOM, so it is tested without a browser.
  */
-import type { TermInfo } from './api-types.js'
+import type { ContentTypeInfo, TermInfo } from './api-types.js'
 import type { EntryTerms } from './page.js'
 
 export interface TermOption {
@@ -80,4 +80,23 @@ export function unknownTerms(slugs: readonly string[], terms: readonly TermInfo[
 export function usageLabel(used: number): string {
   if (used === 0) return 'Not used'
   return used === 1 ? 'Used by 1 entry' : `Used by ${used} entries`
+}
+
+/**
+ * The term whose archive is at `pathname` (`/blog/category/theatre`, `/de/blog/category/theater/page/2`), from the
+ * types' listings and bindings alone, or null. For the inspector, which has no document to open on an archive.
+ */
+export function archiveAt(types: readonly ContentTypeInfo[], pathname: string): { type: string; taxonomy: string; term: string } | null {
+  const parts = pathname.split('/').filter((part) => part !== '')
+  // With locales, another language's addresses start with its code: try the address with and without it.
+  for (const rest of [parts, parts.slice(1)]) {
+    if (rest.length !== 3 && !(rest.length === 5 && rest[3] === 'page')) continue
+    const [listing, segment, term] = rest
+    for (const type of types) {
+      if (type.kind !== 'multi' || type.listing?.slug !== listing) continue
+      const binding = type.taxonomies?.find((item) => item.archive === segment)
+      if (binding && term) return { type: type.id, taxonomy: binding.taxonomy, term }
+    }
+  }
+  return null
 }

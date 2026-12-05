@@ -1258,6 +1258,11 @@ async function getDocumentAt(context: EditorContext, requested: string): Promise
     prefix === null ? requested : requested === prefix ? '/' : requested.startsWith(`${prefix}/`) ? requested.slice(prefix.length) : ''
   const match = pathname.startsWith('/') ? matchPath(types, pathname) : null
   if (match === null) return problem(404, 'not_found', `No content at "${requested}".`)
+  if (match.kind === 'archive') {
+    // An archive page is drawn from its term and the entries filed under it: there is no document to open.
+    const label = taxonomiesOf(context).get(match.binding.taxonomy)?.label ?? match.binding.taxonomy
+    return problem(404, 'not_found', `"${requested}" is the archive of a term. Edit the term under Taxonomies › ${label}.`)
+  }
   if (match.kind === 'listing') {
     const { type } = match
     const read = await readDocument(scoped(context, `${type.id}:${LISTING_SCOPE}`), listingDocument(context, type))

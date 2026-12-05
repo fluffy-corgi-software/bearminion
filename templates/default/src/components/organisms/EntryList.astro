@@ -13,11 +13,13 @@ interface Props {
   entries: ListedEntry[]
   /** Shown above the list when the listing page has no sections of its own to introduce it. */
   heading?: string
+  /** A line under the heading: a term's description on its archive page. */
+  intro?: string
   /** The site's language, for the date. */
   lang: string
 }
 
-const { entries, heading, lang } = Astro.props
+const { entries, heading, intro, lang } = Astro.props
 const t = translator(lang)
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
@@ -50,6 +52,13 @@ const cards = entries.map((entry) => ({
 <section data-entry-list class="relative overflow-clip">
   <div class="section-container">
     {heading && <Typography as="h1" size="h2">{heading}</Typography>}
+    {
+      intro && (
+        <Typography as="p" size="lead" color="muted" class="mt-4 max-w-2xl">
+          {intro}
+        </Typography>
+      )
+    }
     {
       cards.length === 0 ? (
         <Typography as="p" size="lead" color="muted" class={heading ? 'mt-6' : undefined}>

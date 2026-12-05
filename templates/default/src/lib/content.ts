@@ -8,8 +8,10 @@ import {
   localeCollection,
   localizeSite,
   resolveLocales,
+  resolveTaxonomies,
   resolveTypes,
   siteRoutes,
+  termsCollection,
   withoutOrphanSections,
   type ContentModel,
   type Entry,
@@ -17,6 +19,7 @@ import {
   type Route,
   type RouteOptions,
   type SiteContent,
+  type Term,
 } from 'bearminion'
 import type { Page } from '../components/sections/definitions'
 import { contentModel } from './content-model'
@@ -80,13 +83,20 @@ async function contentOf(locale?: string): Promise<SiteContent> {
     if (single) singles[type.id] = drawable(single.data as Entry)
   }
   const pages = own ? await getPages() : (await collectionOf(name('pages', 'pages'))).map((entry) => drawable(entry.data as Page))
-  return { pages, entries, listings, singles }
+  // The terms of each taxonomy in content-model.ts, for archive pages and for entries that show their categories or tags.
+  const taxonomies = resolveTaxonomies(contentModel).list
+  if (taxonomies.length === 0) return { pages, entries, listings, singles }
+  const terms: Record<string, Term[]> = {}
+  for (const taxonomy of taxonomies) {
+    terms[taxonomy.id] = (await collectionOf(termsCollection(taxonomy.id, own ? undefined : locale))).map((entry) => entry.data as Term)
+  }
+  return { pages, entries, listings, singles, terms }
 }
 
 /**
  * Everything the site publishes: the pages, plus the entries, listing pages and singles of the content types declared
- * in `content-model.ts`, and with locales the same for every other language under `localized`. A model with no `types`
- * and no `locales` has only pages.
+ * in `content-model.ts`, the terms of its taxonomies, and with locales the same for every other language under
+ * `localized`. A model with no `types`, `taxonomies` or `locales` has only pages.
  */
 export async function getContent(): Promise<SiteContent> {
   const content = await contentOf()

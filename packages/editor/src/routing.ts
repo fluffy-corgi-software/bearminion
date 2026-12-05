@@ -15,7 +15,8 @@ import {
   type TypesInput,
 } from './content-types.js'
 import { localePath, resolveLocales, type LocalesOptions, type ResolvedLocales } from './locales.js'
-import type { Term } from './taxonomies.js'
+import type { EntryTerms } from './page.js'
+import { resolveTaxonomies, type ResolvedBinding, type Taxonomies, type Term } from './taxonomies.js'
 
 /*
  * Which address shows which document. One function answers it for the static build (every address, from the content
@@ -43,7 +44,7 @@ export interface SiteContent {
 }
 
 /** What {@link siteRoutes} needs of the content model. */
-export type RoutesModel = TypesInput & { locales?: LocalesOptions }
+export type RoutesModel = TypesInput & { locales?: LocalesOptions; taxonomies?: Taxonomies }
 
 /** One entry as a listing shows it. */
 export interface ListedEntry {
@@ -54,6 +55,8 @@ export interface ListedEntry {
   /** The entry's SEO description, for a card that has no excerpt field. */
   description: string
   fields: Record<string, unknown>
+  /** The entry's term slugs by taxonomy, when it is filed under any. */
+  terms?: EntryTerms
 }
 
 export interface Pagination {
@@ -91,7 +94,29 @@ export interface ListingRoute {
   pagination: Pagination
 }
 
-export type Route = PageRoute | ListingRoute
+/**
+ * One page of a term's archive: the entries of a type filed under the term, or under a term below it, at
+ * `/<listing>/<segment>/<term>` (`/blog/category/theatre`) and `/<listing>/<segment>/<term>/page/<n>`.
+ */
+export interface ArchiveRoute {
+  kind: 'archive'
+  /** The locale of the archive. Set only when the model declares locales. */
+  locale?: string
+  /** Id of the content type whose entries are listed. */
+  type: string
+  /** Id of the taxonomy. */
+  taxonomy: string
+  term: Term
+  /** The term's parents, the top one first, each with its archive address under the same type. Empty for a top term. */
+  ancestors: { slug: string; title: string; path: string }[]
+  path: string
+  /** The term as a page: its title, and its SEO (`noindex` when the binding or the term asks for it). No sections. */
+  page: Entry
+  entries: ListedEntry[]
+  pagination: Pagination
+}
+
+export type Route = PageRoute | ListingRoute | ArchiveRoute
 
 export interface RouteOptions {
   /** The language strings are sorted in. Pass the site's `lang`. Default `en`. Other locales sort in their own. */
@@ -131,6 +156,31 @@ function laterPageSeo(seo: ListingDocument['seo'], page: number): ListingDocumen
   return { ...rest, title: `${seo.title} - Page ${page}` }
 }
 
+/** Page `page` of `pages`, each page's address from `pathOf`. */
+function paginate(pathOf: (page: number) => string, page: number, pages: number, total: number, perPage: number): Pagination {
+  return {
+    page,
+    pages,
+    total,
+    perPage,
+    previous: page === 1 ? null : pathOf(page - 1),
+    next: page === pages ? null : pathOf(page + 1),
+    links: Array.from({ length: pages }, (_, index) => ({ page: index + 1, path: pathOf(index + 1), current: index + 1 === page })),
+  }
+}
+
+/** One entry as a list shows it. */
+function listItem(type: MultiType, entry: Entry, at: (path: string) => string): ListedEntry {
+  return {
+    slug: entry.slug,
+    title: entry.title,
+    path: at(entryPath(type, entry.slug)),
+    description: entry.seo.description,
+    fields: entry.fields ?? {},
+    ...(entry.terms ? { terms: entry.terms } : {}),
+  }
+}
+
 /** One page of a type's listing. `entries` is what {@link listedEntries} returned. Undefined when there is no such page. */
 export function listingRoute(
   type: MultiType,
@@ -157,26 +207,85 @@ export function listingRoute(
       seo: first ? document.seo : laterPageSeo(document.seo, page),
       sections: first ? document.sections : [],
     },
-    entries: entries.slice((page - 1) * perPage, page * perPage).map((entry) => ({
-      slug: entry.slug,
-      title: entry.title,
-      path: at(entryPath(type, entry.slug)),
-      description: entry.seo.description,
-      fields: entry.fields ?? {},
-    })),
-    pagination: {
-      page,
-      pages,
-      total: entries.length,
-      perPage,
-      previous: first ? null : at(listingPath(type, page - 1)),
-      next: page === pages ? null : at(listingPath(type, page + 1)),
-      links: Array.from({ length: pages }, (_, index) => ({
-        page: index + 1,
-        path: at(listingPath(type, index + 1)),
-        current: index + 1 === page,
-      })),
-    },
+    entries: entries.slice((page - 1) * perPage, page * perPage).map((entry) => listItem(type, entry, at)),
+    pagination: paginate((number) => at(listingPath(type, number)), page, pages, entries.length, perPage),
+  }
+}
+
+/** The address of a page of a term's archive: `/blog/category/theatre`, `/blog/category/theatre/page/2`. */
+export function archivePath(type: MultiType, segment: string, term: string, page = 1): string {
+  if (!type.listing) throw new Error(`types.${type.id} has no listing, so its terms have no archive.`)
+  const base = `/${type.listing.slug}/${segment}/${term}`
+  return page <= 1 ? base : `${base}/${PAGINATION_SEGMENT}/${page}`
+}
+
+/**
+ * The entries filed under `term` of `taxonomy`, or under a term below it: `listed` is what {@link listedEntries}
+ * returned, so the order and the drafts rule are the listing's. `terms` are the taxonomy's terms, for the tree.
+ */
+export function archiveEntries(taxonomy: string, term: string, terms: readonly Term[], listed: readonly Entry[]): Entry[] {
+  const below = new Set([term])
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const candidate of terms) {
+      if (candidate.parent !== undefined && below.has(candidate.parent) && !below.has(candidate.slug)) {
+        below.add(candidate.slug)
+        grew = true
+      }
+    }
+  }
+  return listed.filter((entry) => (entry.terms?.[taxonomy] ?? []).some((slug) => below.has(slug)))
+}
+
+/**
+ * One page of the archive of `term` under `type`, or undefined when the binding has no archive, the term does not
+ * exist, no entry is filed under it, or there is no such page. `listed` is what {@link listedEntries} returned.
+ */
+export function archiveRoute(
+  type: MultiType,
+  binding: ResolvedBinding,
+  terms: readonly Term[],
+  term: string,
+  listed: readonly Entry[],
+  page: number,
+  /** Turns an address of the default locale into the address in the archive's locale. Default: as it is. */
+  at: (path: string) => string = (path) => path,
+): ArchiveRoute | undefined {
+  const segment = binding.archive
+  if (!type.listing || segment === null) return undefined
+  const found = terms.find((candidate) => candidate.slug === term)
+  if (!found) return undefined
+  const entries = archiveEntries(binding.taxonomy, term, terms, listed)
+  // An archive with nothing in it is an empty page for search engines to find: a term without entries has none.
+  if (entries.length === 0) return undefined
+  const { perPage } = type.listing
+  const pages = Math.max(1, Math.ceil(entries.length / perPage))
+  if (!Number.isInteger(page) || page < 1 || page > pages) return undefined
+  const bySlug = new Map(terms.map((candidate) => [candidate.slug, candidate] as const))
+  const ancestors: ArchiveRoute['ancestors'] = []
+  for (let parent = found.parent; parent !== undefined; ) {
+    const above = bySlug.get(parent)
+    if (!above || ancestors.some((item) => item.slug === above.slug)) break
+    ancestors.unshift({ slug: above.slug, title: above.title, path: at(archivePath(type, segment, above.slug)) })
+    parent = above.parent
+  }
+  const seo = {
+    ...emptySeo(found.title),
+    ...(found.description === undefined ? {} : { description: found.description }),
+    ...found.seo,
+  }
+  if (binding.noindex) seo.noindex = true
+  return {
+    kind: 'archive',
+    type: type.id,
+    taxonomy: binding.taxonomy,
+    term: found,
+    ancestors,
+    path: at(archivePath(type, segment, term, page)),
+    page: { slug: found.slug, title: found.title, seo: page === 1 ? seo : laterPageSeo(seo, page), sections: [] },
+    entries: entries.slice((page - 1) * perPage, page * perPage).map((entry) => listItem(type, entry, at)),
+    pagination: paginate((number) => at(archivePath(type, segment, term, number)), page, pages, entries.length, perPage),
   }
 }
 
@@ -189,6 +298,8 @@ export function listingRoute(
 export function siteRoutes(model: RoutesModel, content: SiteContent, options: RouteOptions = {}): Route[] {
   const types = resolveTypes(model)
   const locales = resolveLocales(model)
+  // Checks every binding against the declared taxonomies, so a typo fails here and not as a missing archive.
+  resolveTaxonomies(model)
   const routes = localeRoutes(types, content, options, null)
   if (locales) {
     for (const route of routes) route.locale = locales.default
@@ -253,6 +364,17 @@ function localeRoutes(
       if (route) routes.push({ ...route, ...locale })
     }
     for (const entry of listed) routes.push({ kind: 'page', type: type.id, path: at(entryPath(type, entry.slug)), page: entry, ...locale })
+    for (const binding of type.taxonomies) {
+      if (binding.archive === null) continue
+      const terms = content.terms?.[binding.taxonomy] ?? []
+      for (const term of terms) {
+        for (let page = 1; ; page++) {
+          const route = archiveRoute(type, binding, terms, term.slug, listed, page, at)
+          if (!route) break
+          routes.push({ ...route, ...locale })
+        }
+      }
+    }
   }
   return routes
 }
@@ -274,6 +396,16 @@ export interface Alternate {
 function linkedTo(route: Route, candidate: Route, single: boolean): boolean {
   if (candidate.type !== route.type || candidate.kind !== route.kind) return false
   if (route.kind === 'listing') return candidate.kind === 'listing' && candidate.pagination.page === route.pagination.page
+  // A term's archive pairs with the archive of the term that shares its translation key, page for page.
+  if (route.kind === 'archive') {
+    return (
+      candidate.kind === 'archive' &&
+      candidate.taxonomy === route.taxonomy &&
+      candidate.pagination.page === route.pagination.page &&
+      route.term.translation !== undefined &&
+      candidate.term.translation === route.term.translation
+    )
+  }
   if (single) return true
   return route.page.translation !== undefined && candidate.page.translation === route.page.translation
 }
@@ -309,6 +441,7 @@ export function routeAlternates(model: RoutesModel, routes: readonly Route[], ro
 }
 
 function describe(route: Route): string {
+  if (route.kind === 'archive') return `the archive of "${route.term.slug}" (${route.taxonomy}, ${route.type})`
   return route.kind === 'listing' ? `the listing of "${route.type}"` : `"${route.page.slug}" (${route.type})`
 }
 
@@ -328,6 +461,7 @@ export type PathMatch =
   | { kind: 'single'; type: SingleType }
   | { kind: 'entry'; type: MultiType; slug: string }
   | { kind: 'listing'; type: MultiType; page: number }
+  | { kind: 'archive'; type: MultiType; binding: ResolvedBinding; term: string; page: number }
 
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -356,6 +490,16 @@ export function matchPath(types: ResolvedTypes, pathname: string): PathMatch | n
     // `/blog/page` is the stem of the listing's page numbers, never an entry.
     if (type.listing?.slug === type.prefix && second === PAGINATION_SEGMENT) return null
     return { kind: 'entry', type, slug: second }
+  }
+  // A term's archive: `/blog/category/theatre`, and its later pages `/blog/category/theatre/page/2`.
+  if (parts.length === 3 || (parts.length === 5 && parts[3] === PAGINATION_SEGMENT && /^[1-9][0-9]*$/.test(parts[4] ?? ''))) {
+    for (const type of declared) {
+      if (type.listing?.slug !== first) continue
+      const binding = type.taxonomies.find((item) => item.archive === second)
+      if (!binding) continue
+      const page = parts.length === 5 ? Number(parts[4]) : 1
+      return parts.length === 5 && page < 2 ? null : { kind: 'archive', type, binding, term: third, page }
+    }
   }
   if (parts.length === 3 && second === PAGINATION_SEGMENT && /^[1-9][0-9]*$/.test(third)) {
     const type = declared.find((candidate) => candidate.listing?.slug === first)

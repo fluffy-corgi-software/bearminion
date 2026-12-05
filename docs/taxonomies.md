@@ -54,7 +54,7 @@ export const blog = multi({
 | --- | --- | --- |
 | `required` | Every entry must have a term of this taxonomy. The editor checks it when saving; a build never fails on it | `false` |
 | `multiple` | An entry may have several terms | `false`: one at most |
-| `archive` | The address segment of the taxonomy's archive pages under the type's listing. Needs `listing` | None: the terms have no pages |
+| `archive` | The address segment of the taxonomy's [archive pages](#archive-pages) under the type's listing. Needs `listing` | None: the terms have no pages |
 | `noindex` | Keep the archive pages out of search engines and the sitemap. Needs `archive` | `false` |
 
 - One taxonomy can serve several types. Its terms are shared: the Theatre category of the blog is the Theatre category of the news.
@@ -123,6 +123,52 @@ An entry (or a page, when `pages` binds a taxonomy) keeps the slugs of its terms
 
 Unbinding a taxonomy from a type therefore never breaks a build: the entries keep their `terms` until someone removes them.
 
+## Archive pages
+
+Give a binding an `archive` and each term gets pages of its own under the type's listing:
+
+```ts
+taxonomies: {
+  categories: { archive: 'category' }, // /blog/category/theatre
+  tags: { multiple: true, archive: 'tag', noindex: true }, // /blog/tag/premiere, kept out of search engines
+}
+```
+
+| Address | What it shows |
+| --- | --- |
+| `/blog/category/theatre` | The entries filed under Theatre, and under the terms below it, in the listing's order |
+| `/blog/category/theatre/page/2` | Later pages, as many entries a page as the listing |
+
+- **Flat, whatever the hierarchy.** Theatre's archive is `/blog/category/theatre` even when it sits under Culture, so moving a term to another parent never changes an address. Culture's archive lists Theatre's entries too.
+- **Only terms with entries.** A term no published entry uses has no archive page, so search engines never find an empty one. In `astro dev` drafts count, as they do in listings.
+- **Indexed by default**, like a listing. `noindex: true` on the binding keeps every archive of that taxonomy out of search engines and the sitemap; the term's own SEO switch does it for one term. A later page's title gets " - Page 2", as listing pages do.
+- **The segment is the type's.** `category` cannot be the slug of an entry of that type: `/blog/category` would read as the start of an archive address.
+- **Languages.** Another language's archives are under its prefix, with its own term slugs: `/de/blog/category/theater`. The segment is shared by every language. Terms linked with a translation key link their archives in the language switcher and `hreflang`.
+- **In the editor**, an archive address has no document to edit: the inspector names the term and opens its taxonomy, where its title, description and SEO are edited.
+
+The starter draws an archive like a listing page: the term's title as the heading, its description under it, the entries as cards and the page numbers. A theme reads it from the route:
+
+```astro
+---
+// src/pages/[...slug].astro
+const { route } = Astro.props
+---
+{route.kind === 'archive' && (
+  <>
+    <nav aria-label="Breadcrumb">{route.ancestors.map((parent) => <a href={parent.path}>{parent.title}</a>)}</nav>
+    <h1>{route.term.title}</h1>
+    <EntryList entries={route.entries} />
+    <Pagination pagination={route.pagination} />
+  </>
+)}
+```
+
+An archive route has `kind: 'archive'`, `type`, `taxonomy`, `term`, `ancestors` (the parents, top first, each with its archive address), `path`, `page` (the term as a page, for the layout's title and SEO), `entries` and `pagination`, the same as a listing's. Every listed entry carries its `terms`, so a card can show its categories. `archivePath(type, segment, term, page)` builds an address.
+
+### Updating a site made before 1.28
+
+Archives need the 1.28 versions of three of the site's files: `src/pages/[...slug].astro`, `src/lib/content.ts` and `src/components/organisms/EntryList.astro`. A site with an older route file and a binding with `archive` gets a warning from `astro dev`, and `astro build` stops with the addresses it could not write, the way it does for content types. Taxonomies without archives need no file changes.
+
 ## Editing terms and an entry's terms
 
 Through the editor API (see [the dev API](dev-api.md)), locally and in the [hosted editor](hosted-editor.md) alike:
@@ -139,7 +185,7 @@ On a site with [locales](locales.md), every other language has its own terms in 
 
 ## In themes
 
-`loadContent()` returns the terms of each taxonomy under `terms`, by taxonomy id; with locales each language has its own under `localized`. In Astro's content collections (`contentCollections()`), the terms of a taxonomy are the collection `termsCollection('<id>')`, entry id = slug: `bm-terms-<id>`, and `bm-<code>-terms-<id>` for another language.
+`getContent()` in the starter and `loadContent()` return the terms of each taxonomy under `terms`, by taxonomy id; with locales each language has its own under `localized`. In Astro's content collections (`contentCollections()`), the terms of a taxonomy are the collection `termsCollection('<id>')`, entry id = slug: `bm-terms-<id>`, and `bm-<code>-terms-<id>` for another language.
 
 ```ts
 import { resolveTaxonomies, termsCollection } from 'bearminion'
@@ -147,3 +193,5 @@ import { resolveTaxonomies, termsCollection } from 'bearminion'
 const categories = resolveTaxonomies(contentModel).get('categories')
 const terms = await getCollection(termsCollection('categories'))
 ```
+
+To show an entry's categories on its page, look its slugs up in those terms. With archives, `archivePath()` gives each a link.

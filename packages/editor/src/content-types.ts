@@ -530,6 +530,8 @@ export function reservedSlugs(types: ResolvedTypes, type: MultiType): ReadonlySe
     for (const other of types.singles) reserved.add(other.slug)
   } else if (type.listing && type.listing.slug === type.prefix) {
     reserved.add(PAGINATION_SEGMENT)
+    // `/blog/category` would read as the start of `/blog/category/theatre`, a term's archive.
+    for (const binding of type.taxonomies) if (binding.archive !== null) reserved.add(binding.archive)
   }
   return reserved
 }

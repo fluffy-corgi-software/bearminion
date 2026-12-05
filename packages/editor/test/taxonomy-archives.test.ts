@@ -1,0 +1,250 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { multi, reservedSlugs, resolveTypes, type Entry } from '../src/content-types.js'
+import { githubStore } from '../src/github-store.js'
+import { defineLocales } from '../src/locales.js'
+import { missingRoutesMessage, staleRouteFile } from '../src/route-check.js'
+import {
+  archiveEntries,
+  archivePath,
+  matchPath,
+  routeAlternates,
+  siteRoutes,
+  type ArchiveRoute,
+  type Route,
+  type SiteContent,
+} from '../src/routing.js'
+import { stableStringify } from '../src/stable-json.js'
+import { createStoreContent } from '../src/store-content.js'
+import { defineTaxonomies, taxonomy, type Term } from '../src/taxonomies.js'
+import { FakeGithub } from './fake-github.js'
+import { sectionRegistry, siteDefinition } from './starter.js'
+
+const seo = (title: string) => ({ title, description: '', noindex: false, nofollow: false })
+const post = (slug: string, date: string, terms?: Record<string, string[]>, extra: Partial<Entry> = {}): Entry => ({
+  slug,
+  title: slug,
+  seo: seo(slug),
+  sections: [],
+  fields: { date },
+  ...(terms ? { terms } : {}),
+  ...extra,
+})
+const page = (slug: string, title = slug): Entry => ({ slug, title, seo: seo(title), sections: [] })
+
+const taxonomies = defineTaxonomies({ categories: taxonomy({ hierarchical: true }), tags: taxonomy() })
+const types = {
+  blog: multi({
+    fields: z.object({ date: z.iso.date() }),
+    sort: { by: 'date', order: 'desc' },
+    listing: { perPage: 2 },
+    taxonomies: { categories: { archive: 'category' }, tags: { multiple: true, archive: 'tag', noindex: true } },
+  }),
+  news: multi({ taxonomies: { categories: {} } }),
+}
+const model = { sections: sectionRegistry, types, taxonomies }
+
+const categories: Term[] = [
+  { slug: 'culture', title: 'Culture', description: 'All of it.' },
+  { slug: 'theatre', title: 'Theatre', parent: 'culture' },
+  { slug: 'opera', title: 'Opera', parent: 'theatre' },
+  { slug: 'sport', title: 'Sport' },
+  { slug: 'empty', title: 'Empty' },
+]
+const content: SiteContent = {
+  pages: [page('index', 'Home'), page('404', 'Not found')],
+  entries: {
+    blog: [
+      post('a', '2026-01-01', { categories: ['culture'] }),
+      post('b', '2026-01-02', { categories: ['theatre'], tags: ['premiere'] }),
+      post('c', '2026-01-03', { categories: ['opera'] }),
+      post('d', '2026-01-04', { categories: ['sport'] }),
+      post('draft', '2026-01-05', { categories: ['sport'] }, { status: 'draft' }),
+    ],
+    news: [post('n', '2026-01-01', { categories: ['sport'] })],
+  },
+  terms: { categories, tags: [{ slug: 'premiere', title: 'Premiere' }] },
+}
+
+const archives = (routes: Route[]) => routes.filter((route): route is ArchiveRoute => route.kind === 'archive')
+
+describe('archive routes', () => {
+  it('list the entries of a term and the terms below it, in the listing’s order and pages', () => {
+    const routes = archives(siteRoutes(model, content))
+    expect(routes.map((route) => route.path)).toEqual([
+      '/blog/category/culture',
+      '/blog/category/culture/page/2',
+      '/blog/category/theatre',
+      '/blog/category/opera',
+      '/blog/category/sport',
+      '/blog/tag/premiere',
+    ])
+    const culture = routes[0]
+    expect(culture?.entries.map((entry) => entry.slug)).toEqual(['c', 'b'])
+    expect(culture?.pagination).toMatchObject({ page: 1, pages: 2, total: 3, next: '/blog/category/culture/page/2', previous: null })
+    expect(routes[1]?.entries.map((entry) => entry.slug)).toEqual(['a'])
+    expect(routes[2]?.entries.map((entry) => entry.slug)).toEqual(['c', 'b'])
+  })
+
+  it('leave out terms without published entries, and drafts unless asked for', () => {
+    const paths = archives(siteRoutes(model, content)).map((route) => route.path)
+    expect(paths).not.toContain('/blog/category/empty')
+    const sport = archives(siteRoutes(model, content, { drafts: true })).find((route) => route.term.slug === 'sport')
+    expect(sport?.entries.map((entry) => entry.slug)).toEqual(['draft', 'd'])
+  })
+
+  it('give the term as the page, with its parents for breadcrumbs', () => {
+    const opera = archives(siteRoutes(model, content)).find((route) => route.term.slug === 'opera')
+    expect(opera?.ancestors).toEqual([
+      { slug: 'culture', title: 'Culture', path: '/blog/category/culture' },
+      { slug: 'theatre', title: 'Theatre', path: '/blog/category/theatre' },
+    ])
+    expect(opera?.page).toEqual({ slug: 'opera', title: 'Opera', seo: seo('Opera'), sections: [] })
+    const culture = archives(siteRoutes(model, content))[0]
+    expect(culture?.page.seo.description).toBe('All of it.')
+    expect(archives(siteRoutes(model, content))[1]?.page.seo.title).toBe('Culture - Page 2')
+  })
+
+  it('are noindex when the binding or the term says so', () => {
+    const routes = archives(siteRoutes(model, content))
+    expect(routes.find((route) => route.taxonomy === 'tags')?.page.seo.noindex).toBe(true)
+    expect(routes.find((route) => route.term.slug === 'sport')?.page.seo.noindex).toBe(false)
+    const hidden = {
+      ...content,
+      terms: {
+        ...content.terms,
+        categories: categories.map((term) => (term.slug === 'sport' ? { ...term, seo: { ...seo('Sport'), noindex: true } } : term)),
+      },
+    }
+    expect(archives(siteRoutes(model, hidden)).find((route) => route.term.slug === 'sport')?.page.seo.noindex).toBe(true)
+  })
+
+  it('carry each listed entry’s terms, so a card can show them', () => {
+    const route = archives(siteRoutes(model, content)).find((item) => item.term.slug === 'theatre')
+    expect(route?.entries.find((entry) => entry.slug === 'b')?.terms).toEqual({ categories: ['theatre'], tags: ['premiere'] })
+  })
+
+  it('leave a site without taxonomies exactly as it was', () => {
+    const plain = { sections: sectionRegistry, types: { blog: multi({ listing: {} }) } }
+    const routes = siteRoutes(plain, { pages: [page('index')], entries: { blog: [page('x')] } })
+    expect(routes.some((route) => route.kind === 'archive')).toBe(false)
+    expect(routes.find((route) => route.kind === 'listing')?.entries[0]).not.toHaveProperty('terms')
+  })
+
+  it('live under each locale’s prefix and pair through the terms’ translation keys', () => {
+    const withLocales = { ...model, locales: defineLocales({ default: 'en', list: ['en', 'de'] }) }
+    const translated = {
+      ...content,
+      terms: { ...content.terms, categories: categories.map((term) => (term.slug === 'sport' ? { ...term, translation: 'sport' } : term)) },
+      localized: {
+        de: {
+          pages: [page('index', 'Start')],
+          entries: { blog: [post('x', '2026-01-01', { categories: ['sportarten'] })] },
+          terms: { categories: [{ slug: 'sportarten', title: 'Sportarten', translation: 'sport' }] },
+        },
+      },
+    }
+    const routes = siteRoutes(withLocales, translated)
+    const german = archives(routes).find((route) => route.locale === 'de')
+    expect(german?.path).toBe('/de/blog/category/sportarten')
+    expect(german?.entries[0]?.path).toBe('/de/blog/x')
+    const sport = archives(routes).find((route) => route.term.slug === 'sport')
+    if (!sport) throw new Error('no archive')
+    expect(routeAlternates(withLocales, routes, sport).map((item) => [item.locale, item.path, item.linked])).toEqual([
+      ['en', '/blog/category/sport', true],
+      ['de', '/de/blog/category/sportarten', true],
+    ])
+  })
+})
+
+describe('archive addresses', () => {
+  const resolved = resolveTypes(model)
+  const blog = resolved.get('blog')
+  if (blog?.kind !== 'multi') throw new Error('fixture')
+
+  it('are built under the listing', () => {
+    expect(archivePath(blog, 'category', 'theatre')).toBe('/blog/category/theatre')
+    expect(archivePath(blog, 'category', 'theatre', 3)).toBe('/blog/category/theatre/page/3')
+  })
+
+  it('are matched from the address alone, for a reader that fetches one route', () => {
+    expect(matchPath(resolved, '/blog/category/theatre')).toMatchObject({ kind: 'archive', term: 'theatre', page: 1 })
+    expect(matchPath(resolved, '/blog/tag/premiere/page/2')).toMatchObject({ kind: 'archive', term: 'premiere', page: 2 })
+    expect(matchPath(resolved, '/blog/category/theatre/page/1')).toBeNull()
+    expect(matchPath(resolved, '/blog/page/2')).toMatchObject({ kind: 'listing', page: 2 })
+    expect(matchPath(resolved, '/blog/topic/x')).toBeNull()
+  })
+
+  it('reserve the segment as an entry slug', () => {
+    expect([...reservedSlugs(resolved, blog)]).toEqual(['page', 'category', 'tag'])
+  })
+
+  it('include the entries of terms below, and never loop', () => {
+    const loop: Term[] = [
+      { slug: 'a', title: 'A', parent: 'b' },
+      { slug: 'b', title: 'B', parent: 'a' },
+    ]
+    expect(archiveEntries('categories', 'a', loop, [post('x', '2026-01-01', { categories: ['b'] })]).map((entry) => entry.slug)).toEqual([
+      'x',
+    ])
+  })
+})
+
+describe('archives in the hosted editor', () => {
+  it('are read from the repository, one route at a time', async () => {
+    const files: Record<string, string> = {
+      'content/site.json': stableStringify({
+        name: 'Demo',
+        url: 'https://demo.example',
+        lang: 'en',
+        seo: {},
+        header: { links: [] },
+        footer: { columns: [] },
+      }),
+    }
+    for (const term of categories) files[`content/taxonomies/categories/${term.slug}.json`] = stableStringify(term)
+    for (const entry of content.entries?.blog ?? []) files[`content/blog/${entry.slug}.json`] = stableStringify(entry)
+    const github = new FakeGithub({ files })
+    const reader = createStoreContent(
+      { ...model, site: siteDefinition },
+      githubStore({ repo: 'acme/site', token: 't', fetch: github.fetch }),
+    )
+    const route = await reader.getRoute('/blog/category/theatre')
+    expect(route?.kind).toBe('archive')
+    expect(route?.kind === 'archive' && route.entries.map((entry) => entry.slug)).toEqual(['c', 'b'])
+    expect(await reader.getRoute('/blog/category/empty')).toBeUndefined()
+    expect(await reader.getRoute('/blog/category/nope')).toBeUndefined()
+  })
+})
+
+describe('the route file check', () => {
+  const dirs: string[] = []
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true })
+  })
+  const root = (source: string) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bearminion-route-file-'))
+    dirs.push(dir)
+    fs.mkdirSync(path.join(dir, 'src/pages'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'src/pages/[...slug].astro'), source)
+    return dir
+  }
+
+  it('names the taxonomy files when only archive pages are missing from a build', () => {
+    const full = { ...model, site: siteDefinition }
+    expect(missingRoutesMessage(['/blog/category/theatre', '/blog/tag/premiere/page/2'], full)).toMatch(/add taxonomy --files-only/)
+    expect(missingRoutesMessage(['/blog/category/theatre', '/blog/first'], full)).toMatch(/add type --files-only/)
+  })
+
+  it('names a route file from before archives when the model has them', () => {
+    expect(staleRouteFile({ ...model, site: siteDefinition }, root("getRoute route.kind === 'listing'"))).toMatch(
+      /add taxonomy --files-only/,
+    )
+    expect(staleRouteFile({ ...model, site: siteDefinition }, root("getRoute route.kind === 'archive'"))).toBeUndefined()
+    const noArchives = { ...model, site: siteDefinition, types: { blog: multi({ listing: {}, taxonomies: { tags: {} } }) } }
+    expect(staleRouteFile(noArchives, root("getRoute route.kind === 'listing'"))).toBeUndefined()
+  })
+})

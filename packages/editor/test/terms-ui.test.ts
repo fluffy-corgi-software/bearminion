@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TaxonomyInfo, TermInfo } from '../src/api-types.js'
 import { listingView, parseView, taxonomyOf, taxonomyView } from '../src/shell.js'
-import { parentChoices, termTree, unknownTerms, usageLabel, withTerms } from '../src/terms-ui.js'
+import { archiveAt, parentChoices, termTree, unknownTerms, usageLabel, withTerms } from '../src/terms-ui.js'
 import { navGroups } from '../src/ui/shell/nav-items.js'
 
 const terms: TermInfo[] = [
@@ -79,5 +79,24 @@ describe('taxonomy views', () => {
     expect(groups.map((group) => group.label)).toEqual(['Content', 'Taxonomies', 'Layout', 'Settings', 'Developer'])
     expect(groups[1]?.items).toEqual([{ view: 'taxonomy:tags', label: 'Tags', icon: 'tag', count: 2 }])
     expect(navGroups([], [], true).map((group) => group.label)).not.toContain('Taxonomies')
+  })
+})
+
+describe('archiveAt', () => {
+  const types = [
+    {
+      id: 'blog',
+      kind: 'multi',
+      label: 'Blog',
+      listing: { slug: 'blog', perPage: 10, path: '/blog' },
+      taxonomies: [{ taxonomy: 'categories', required: false, multiple: false, archive: 'category', noindex: false }],
+    },
+  ] as unknown as Parameters<typeof archiveAt>[0]
+
+  it('finds the term of an archive address, in any language and page', () => {
+    expect(archiveAt(types, '/blog/category/theatre')).toEqual({ type: 'blog', taxonomy: 'categories', term: 'theatre' })
+    expect(archiveAt(types, '/de/blog/category/theater/page/2')).toEqual({ type: 'blog', taxonomy: 'categories', term: 'theater' })
+    expect(archiveAt(types, '/blog/tag/x')).toBeNull()
+    expect(archiveAt(types, '/blog/first-post')).toBeNull()
   })
 })

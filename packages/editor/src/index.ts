@@ -120,9 +120,20 @@ export type {
   Term,
   TermWarning,
 } from './taxonomies.js'
-export { findRoute, hreflangLinks, isDraft, matchPath, routeAlternates, siteRoutes } from './routing.js'
+export {
+  archiveEntries,
+  archivePath,
+  archiveRoute,
+  findRoute,
+  hreflangLinks,
+  isDraft,
+  matchPath,
+  routeAlternates,
+  siteRoutes,
+} from './routing.js'
 export type {
   Alternate,
+  ArchiveRoute,
   ListedEntry,
   ListingRoute,
   PageRoute,

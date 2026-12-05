@@ -64,4 +64,13 @@ const page = route.page
       </>
     )
   }
+  {
+    // A term's archive: the entries filed under a category or tag. Its parents (route.ancestors) are there for breadcrumbs.
+    route.kind === 'archive' && (
+      <>
+        <EntryList entries={route.entries} heading={page.title} intro={route.term.description} lang={site.lang ?? 'en'} />
+        <Pagination pagination={route.pagination} lang={site.lang ?? 'en'} />
+      </>
+    )
+  }
 </Base>
