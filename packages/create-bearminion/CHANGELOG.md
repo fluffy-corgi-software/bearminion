@@ -1,5 +1,9 @@
 # create-bearminion
 
+## 1.27.2
+
+No changes in this release.
+
 ## 1.27.1
 
 ### Patch Changes
