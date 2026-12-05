@@ -26,6 +26,8 @@ Run these in your site's folder.
 
    A site made before 1.27 that wants a second language runs `npx bearminion add locale --files-only` once ([Locales](locales.md#upgrading)).
 
+   A site made before 1.28 that wants archive pages for its categories or tags runs `npx bearminion add taxonomy --files-only` once, or simply `npx bearminion add taxonomy <id> ...`, which does it first ([Taxonomies](taxonomies.md#updating-a-site-made-before-128)).
+
 3. **See which of your files are behind**:
 
    ```sh

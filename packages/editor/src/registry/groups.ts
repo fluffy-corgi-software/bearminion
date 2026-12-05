@@ -72,4 +72,20 @@ export const LOCALES_GROUP: RegistryGroup = {
   ],
 }
 
-export const GROUPS: Record<string, RegistryGroup> = { hosted: HOSTED_GROUP, types: TYPES_GROUP, locales: LOCALES_GROUP }
+/**
+ * What a site made before taxonomies needs in its own files to draw their archive pages: the route that draws an
+ * archive, the content reader that reads the terms, and the list with a line for the term's description. Taxonomies
+ * without archives need none of it.
+ */
+export const TAXONOMIES_GROUP: RegistryGroup = {
+  label: 'Taxonomies',
+  description: "The starter's files that draw the archive pages of categories, tags and other taxonomies.",
+  files: ['src/components/organisms/EntryList.astro', 'src/lib/content.ts', 'src/pages/[...slug].astro'],
+}
+
+export const GROUPS: Record<string, RegistryGroup> = {
+  hosted: HOSTED_GROUP,
+  types: TYPES_GROUP,
+  locales: LOCALES_GROUP,
+  taxonomies: TAXONOMIES_GROUP,
+}

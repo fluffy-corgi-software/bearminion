@@ -156,6 +156,36 @@ First it brings the starter's files that publish more than one language up to th
 
 `--dry-run`, `-y`, `--overwrite`, `--diff`, `--json` and `--cwd` work as for sections.
 
+## Add a taxonomy
+
+```sh
+npx bearminion add taxonomy categories --hierarchical --to blog --archive category   # categories for the blog, with archive pages
+npx bearminion add taxonomy tags --to blog --multiple                                 # tags, several per post, no pages
+npx bearminion add taxonomy tags --to news                                            # a second run only binds it to news
+npx bearminion add taxonomy tags --to pages                                           # file the built-in pages too
+npx bearminion add taxonomy --files-only                                              # only bring the site's files up to date
+```
+
+`add taxonomy` declares a [taxonomy](taxonomies.md): its own file in `src/lib/taxonomies/`, a line in `src/lib/taxonomies/index.ts` (`siteTaxonomies`), and `taxonomies: siteTaxonomies` in the content model. `--to` binds it to a content type by adding `taxonomies: { ... }` to the type's file in `src/lib/types/`, or for `pages`, a `pages` entry in `src/lib/types/index.ts`. Repeat `--to` for several types; the binding options apply to each:
+
+| Option | What it does |
+| --- | --- |
+| `--label <text>` | The name the editor shows. Default: from the id |
+| `--hierarchical` | Terms may have a parent term |
+| `--to <type>` | Bind it to this content type, `pages` for the built-in pages |
+| `--required` | A published entry must have a term |
+| `--multiple` | An entry may have several terms |
+| `--archive <segment>` | Archive pages at `/<listing>/<segment>/<term>`. Needs the type's listing |
+| `--noindex` | Keep the archive pages out of search engines and the sitemap |
+
+Without options, a terminal asks instead. A second run for a taxonomy that exists only adds bindings, and a binding that is already there is left as it is. Before writing anything it checks that each type exists and is a multi type, that `--archive` goes with a listing and not with `pages`, and that no entry of the type has the archive's segment as its slug. A file not shaped like the one the command writes is left alone, and you get the lines to add.
+
+`add type <id> --taxonomy <taxonomy>` binds taxonomies the site already has to a new type, with the default options.
+
+First it brings the starter's files that draw archive pages up to this release: the page route, `src/lib/content.ts` and `EntryList.astro`. `--files-only` does that alone, and a site without taxonomies builds the same pages before and after. Taxonomies without archives need none of these files, but the command brings them anyway, so adding an archive later needs no second step. `status` lists the declared taxonomies and the types that use each.
+
+`--dry-run`, `-y`, `--overwrite`, `--diff`, `--json` and `--cwd` work as for sections.
+
 ## Check the form
 
 When the Contact form does not deliver, start here:

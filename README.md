@@ -54,6 +54,7 @@ From then on: edit, save, commit, push. The site rebuilds by itself.
 - **Images**: upload, choose how they fill their frame and which part stays in view
 - **Colors**: pick three, and the editor builds a full light and dark palette that stays readable
 - **Languages**: `npx bearminion add locale de` adds one; translate a page or write it in one language only, with a language switcher when you want it
+- **Categories and tags**: `npx bearminion add taxonomy categories --to blog --archive category`; editors manage the terms, posts are filed from their Page tab, and each term can have archive pages
 
 <p align="center">
   <img src=".github/assets/design.png" alt="The Design screen: color mode, brand, neutral and link colors, and a preview of every section tone in light and dark mode" width="100%" />

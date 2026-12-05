@@ -12,6 +12,15 @@ Two kinds:
 
 If your site has no categories or tags, skip this page. Nothing here is on until you declare a taxonomy, and a site without one builds exactly as before.
 
+## Quick start
+
+```sh
+npx bearminion add taxonomy categories --hierarchical --to blog --archive category
+npx bearminion add taxonomy tags --to blog --multiple
+```
+
+That writes `src/lib/taxonomies/categories.ts` and `tags.ts`, binds both to the blog, and passes them to the content model. Start the site, add terms under **Taxonomies** in the editor, and file posts from their Page tab. The rest of this page is what those commands write, and what you can change by hand. More in [the CLI](cli.md#add-a-taxonomy).
+
 ## Declare a taxonomy
 
 In `src/lib/content-model.ts`:
@@ -167,7 +176,7 @@ An archive route has `kind: 'archive'`, `type`, `taxonomy`, `term`, `ancestors` 
 
 ### Updating a site made before 1.28
 
-Archives need the 1.28 versions of three of the site's files: `src/pages/[...slug].astro`, `src/lib/content.ts` and `src/components/organisms/EntryList.astro`. A site with an older route file and a binding with `archive` gets a warning from `astro dev`, and `astro build` stops with the addresses it could not write, the way it does for content types. Taxonomies without archives need no file changes.
+Archives need the 1.28 versions of three of the site's files: `src/pages/[...slug].astro`, `src/lib/content.ts` and `src/components/organisms/EntryList.astro`. `npx bearminion add taxonomy` brings them up to date before it declares anything, and `npx bearminion add taxonomy --files-only` does that alone; a file you changed stops it, and `--diff` shows how. A site with an older route file and a binding with `archive` gets a warning from `astro dev`, and `astro build` stops with the addresses it could not write, the way it does for content types. Taxonomies without archives need no file changes.
 
 ## Editing terms and an entry's terms
 

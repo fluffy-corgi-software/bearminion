@@ -25,6 +25,16 @@ import {
 } from './add/type.js'
 import { addressProblem, askSpec, hasShapeFlags, idProblem, specFromFlags, declaredLocales } from './add/type-input.js'
 import { languageNames, localeFilesNextSteps, planLocale } from './add/locale.js'
+import {
+  bindInTypeFile,
+  declaredTaxonomies,
+  planTaxonomy,
+  TAXONOMIES_DIR,
+  taxonomyFilesNextSteps,
+  taxonomyIdProblem,
+  type BindingSpec,
+  type TaxonomySpec,
+} from './add/taxonomy.js'
 import { applyTypes, nextSteps, planTypes, writesTypes } from './add/types.js'
 import { dirtyFiles, isPresent, planAdd, writesFile, type FileAction, type Plan } from './add/plan.js'
 import { statusOf, type FileState } from './add/status.js'
@@ -45,6 +55,8 @@ Usage
   npx bearminion add blog
   npx bearminion add locale <code>
   npx bearminion add locale --files-only
+  npx bearminion add taxonomy <id> [--hierarchical] [--to <type> ...] [--archive <segment>]
+  npx bearminion add taxonomy --files-only
   npx bearminion status [--json]
   npx bearminion check form [--host <host>] [--json]
   npx bearminion sync [options]
@@ -57,6 +69,8 @@ Commands
   add blog          add type with a ready blog: posts at /blog/<slug> with a date, excerpt, cover and draft switch, newest first
   add locale        Add a language: de, fr, pt-br. Its pages live in content/<code>/ and at /<code>/; the home page starts as a draft.
                     First brings the site's own files up to the ones that publish more than one language (a site made before 1.27 needs that)
+  add taxonomy      Add a taxonomy, like categories or tags, and bind it to content types. Editors manage its terms.
+                    First brings the site's own files up to the ones that draw archive pages (a site made before 1.28 needs that)
   status            Show which sections are in this site and whether their files match this release
   check form        Look for what keeps the Contact form from working: missing files, wrong names, unset variables
   sync              Rewrite sections/definitions.gen.ts and components.gen.ts from the section directories
@@ -89,8 +103,21 @@ Options for add type
   --files-only      Only bring the site's files up to date, and declare nothing: for types you declare by hand
   Without --kind, --path, --label, --field, --sort or --listing, a terminal asks instead
 
-Options for add type, add blog and add locale
-  --files-only      add type and add locale: only bring the site's files up to date, and declare nothing
+Options for add taxonomy
+  --label <text>    The name the editor shows. Default: from the id
+  --hierarchical    Terms may have a parent term, like categories. Default: a flat list, like tags
+  --to <type>       Bind it to this content type (pages for the built-in pages). Repeat for several types
+  --required        Every published entry must have a term
+  --multiple        An entry may have several terms
+  --archive <seg>   Give each term archive pages: /blog/<seg>/<term>. Needs the type's listing
+  --noindex         Keep the archive pages out of search engines and the sitemap
+  A second run for the same id only adds the bindings. Without options, a terminal asks instead
+
+Options for add type
+  --taxonomy <id>   Bind an existing taxonomy to the new type, once per taxonomy
+
+Options for add type, add blog, add locale and add taxonomy
+  --files-only      add type, add locale and add taxonomy: only bring the site's files up to date, and declare nothing
   --force           add locale: take a language code that Node's language data does not know
   --dry-run, -y, --overwrite, --json, --diff work as for sections
 
@@ -171,6 +198,13 @@ function parse(argv: readonly string[]) {
       sort: { type: 'string' },
       listing: { type: 'string' },
       'files-only': { type: 'boolean', default: false },
+      hierarchical: { type: 'boolean', default: false },
+      to: { type: 'string', multiple: true },
+      required: { type: 'boolean', default: false },
+      multiple: { type: 'boolean', default: false },
+      archive: { type: 'string' },
+      noindex: { type: 'boolean', default: false },
+      taxonomy: { type: 'string', multiple: true },
       force: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -247,6 +281,7 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
   if (names[0] === 'type') return runAddTypes(root, names.slice(1), values, io, values['files-only'] ? 'files' : 'type')
   if (names[0] === 'blog') return runAddTypes(root, names.slice(1), values, io, 'blog')
   if (names[0] === 'locale') return runAddTypes(root, names.slice(1), values, io, values['files-only'] ? 'locale-files' : 'locale')
+  if (names[0] === 'taxonomy') return runAddTypes(root, names.slice(1), values, io, values['files-only'] ? 'taxonomy-files' : 'taxonomy')
   const { log } = io
   const json = values.json === true
   const fail = (message: string, code = 1, extra: Record<string, unknown> = {}) => {
@@ -558,7 +593,7 @@ async function runAddHosted(root: string, names: string[], values: Values, io: I
   return installed === 'failed' ? 1 : 0
 }
 
-type TypesMode = 'files' | 'type' | 'blog' | 'locale' | 'locale-files'
+type TypesMode = 'files' | 'type' | 'blog' | 'locale' | 'locale-files' | 'taxonomy' | 'taxonomy-files'
 
 /** The files `add type` (or `add locale`) writes, in the order they are written, what is left to do by hand, and next. */
 interface Declaration {
@@ -646,17 +681,26 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
   }
   let declaration: Declaration | undefined
   const locales = mode === 'locale' || mode === 'locale-files'
+  const taxonomies = mode === 'taxonomy' || mode === 'taxonomy-files'
   if (mode === 'blog' && values['files-only'])
     return fail('`add blog` declares the blog. For the files alone: npx bearminion add type --files-only', 2)
-  if (mode === 'files' || mode === 'locale-files') {
-    if (names.length > 0 || hasShapeFlags(values)) {
+  if (mode === 'files' || mode === 'locale-files' || mode === 'taxonomy-files') {
+    if (names.length > 0 || hasShapeFlags(values) || hasTaxonomyFlags(values)) {
       return fail(
         mode === 'files'
           ? '--files-only updates the files and declares nothing: leave out the id and the type options.'
-          : '--files-only updates the files and declares nothing: leave out the language code.',
+          : mode === 'taxonomy-files'
+            ? '--files-only updates the files and declares nothing: leave out the id and the taxonomy options.'
+            : '--files-only updates the files and declares nothing: leave out the language code.',
         2,
       )
     }
+  } else if (mode === 'taxonomy') {
+    const spec = await resolveTaxonomySpec(root, names, values, io)
+    if ('error' in spec) return fail(spec.error, spec.code)
+    const planned = planTaxonomy(root, spec)
+    if (typeof planned === 'string') return fail(planned, 2)
+    declaration = { id: planned.id, writes: planned.writes, manual: planned.manual, next: planned.next }
   } else if (mode === 'locale') {
     if (names.length !== 1 || hasShapeFlags(values)) {
       return fail('Give one language code and nothing else: npx bearminion add locale de', 2)
@@ -675,6 +719,17 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
     if ('error' in spec) return fail(spec.error, spec.code)
     const planned = planDeclaration(root, spec)
     if (typeof planned === 'string') return fail(planned)
+    // `--taxonomy categories`: the new type's file binds taxonomies the site already declares, with their defaults.
+    for (const taxonomy of values.taxonomy ?? []) {
+      if (!fs.existsSync(path.join(root, TAXONOMIES_DIR, `${taxonomy}.ts`))) {
+        return fail(`There is no taxonomy "${taxonomy}" in ${TAXONOMIES_DIR}. Add it first: npx bearminion add taxonomy ${taxonomy}`, 2)
+      }
+      if (spec.kind === 'single')
+        return fail('A single is one document, so it has nothing to file under a taxonomy. Leave out --taxonomy.', 2)
+      const file = planned.writes[0]
+      const bound = file && bindInTypeFile(file.source, taxonomy, { type: spec.id, required: false, multiple: false, noindex: false })
+      if (file && bound?.action === 'update') file.source = bound.source
+    }
     declaration = planned
   }
 
@@ -684,7 +739,7 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
   try {
     loaded = loadRegistry(io.registryDir)
     lock = readLock(root, loaded.registry.template)
-    plan = planTypes(root, loaded.registry, lock, values.overwrite === true, locales ? 'locales' : 'types')
+    plan = planTypes(root, loaded.registry, lock, values.overwrite === true, locales ? 'locales' : taxonomies ? 'taxonomies' : 'types')
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
@@ -721,7 +776,7 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
     for (const note of plan.notes) log(note)
     log('')
     if (!declaration) {
-      for (const line of locales ? localeFilesNextSteps() : nextSteps()) log(line)
+      for (const line of locales ? localeFilesNextSteps() : taxonomies ? taxonomyFilesNextSteps() : nextSteps()) log(line)
       return
     }
     for (const line of declaration.manual) log(line)
@@ -732,10 +787,14 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
     const what = declaration
       ? locales
         ? languageLabel(declaration.id)
-        : `the ${declaration.id} type`
+        : taxonomies
+          ? `the ${declaration.id} taxonomy`
+          : `the ${declaration.id} type`
       : locales
         ? 'locales'
-        : 'content types'
+        : taxonomies
+          ? 'taxonomies'
+          : 'content types'
     log(`${values['dry-run'] ? 'Would add' : 'Adding'} ${what} (bearminion ${registry.version})`)
     log('')
     for (const file of changes) {
@@ -885,12 +944,29 @@ function runStatus(root: string, values: Values, io: Io): number {
     return fail(error instanceof Error ? error.message : String(error))
   }
   const languages = declaredLocales(root)
+  const declared = declaredTaxonomies(root)
   if (json) {
-    log(JSON.stringify({ ok: true, ...status, ...(languages.length > 0 ? { locales: languages } : {}) }, null, 2))
+    log(
+      JSON.stringify(
+        {
+          ok: true,
+          ...status,
+          ...(languages.length > 0 ? { locales: languages } : {}),
+          ...(declared.length > 0 ? { taxonomies: declared } : {}),
+        },
+        null,
+        2,
+      ),
+    )
     return 0
   }
   if (languages.length > 0) {
     log(`Languages: ${languages.join(', ')} (from src/lib/content-model.ts). Add one: npx bearminion add locale <code>`)
+    log('')
+  }
+  if (declared.length > 0) {
+    const list = declared.map((item) => `${item.id} (${item.types.length > 0 ? item.types.join(', ') : 'not bound'})`).join(', ')
+    log(`Taxonomies: ${list} (from ${TAXONOMIES_DIR}). Add one: npx bearminion add taxonomy <id> --to <type>`)
     log('')
   }
   log(`This release has ${status.sections.length} sections.`)
@@ -1110,4 +1186,73 @@ function languageLabel(code: string): string {
   const names = languageNames(code)
   if (!names) return `the ${code} language`
   return names.native === names.english ? `${names.native} (${code})` : `${names.native} (${code}, ${names.english})`
+}
+
+/** True when any of `add taxonomy`'s own options is given. */
+function hasTaxonomyFlags(values: Values): boolean {
+  return (
+    values.hierarchical === true ||
+    (values.to?.length ?? 0) > 0 ||
+    values.required === true ||
+    values.multiple === true ||
+    values.archive !== undefined ||
+    values.noindex === true
+  )
+}
+
+/** The taxonomy `add taxonomy` declares: from its flags, from answers in a terminal, or a reason why not. */
+async function resolveTaxonomySpec(
+  root: string,
+  names: string[],
+  values: Values,
+  io: Io,
+): Promise<TaxonomySpec | { error: string; code: number }> {
+  if (names.length !== 1) return { error: 'Give one taxonomy id: npx bearminion add taxonomy categories --hierarchical --to blog', code: 2 }
+  const id = names[0] as string
+  const problem = taxonomyIdProblem(id)
+  if (problem) return { error: problem, code: 2 }
+  if (hasShapeFlags({ ...values, label: undefined }))
+    return { error: '`add taxonomy` takes --label and its own options only. See --help.', code: 2 }
+  const binding = (type: string): BindingSpec => ({
+    type,
+    required: values.required === true,
+    multiple: values.multiple === true,
+    ...(values.archive !== undefined ? { archive: values.archive } : {}),
+    noindex: values.noindex === true,
+  })
+  const interactive = io.ask !== undefined && io.confirm !== undefined && io.choose !== undefined && values.json !== true
+  if (!hasTaxonomyFlags(values) && values.label === undefined && interactive) {
+    const ask = io.ask as NonNullable<Io['ask']>
+    const confirm = io.confirm as NonNullable<Io['confirm']>
+    const choose = io.choose as NonNullable<Io['choose']>
+    const existing = fs.existsSync(path.join(root, TAXONOMIES_DIR, `${id}.ts`))
+    const label = existing ? '' : await ask('Name in the editor:', id.charAt(0).toUpperCase() + id.slice(1).replaceAll('-', ' '))
+    const hierarchical = existing ? false : await confirm('Can terms have a parent term, like categories?')
+    const typesDir = path.join(root, 'src/lib/types')
+    const types = fs.existsSync(typesDir)
+      ? fs
+          .readdirSync(typesDir)
+          .filter((name) => name.endsWith('.ts') && name !== 'index.ts')
+          .map((name) => name.slice(0, -3))
+      : []
+    const type = await choose('Bind it to which content type?', [
+      ...types.map((value) => ({ value, label: value })),
+      { value: 'pages', label: 'pages (the built-in pages, no archive)' },
+      { value: '', label: 'none for now' },
+    ])
+    const bindings: BindingSpec[] = []
+    if (type) {
+      const multiple = await confirm('Can an entry have several terms?')
+      const required = await confirm('Must every published entry have one?')
+      const segment = type === 'pages' ? '' : await ask('Archive pages at /<listing>/<segment>/<term>: the segment, or empty for none:', '')
+      bindings.push({ type, required, multiple, ...(segment !== '' ? { archive: segment } : {}), noindex: false })
+    }
+    return { id, ...(label && label !== id ? { label } : {}), hierarchical, bindings }
+  }
+  return {
+    id,
+    ...(values.label !== undefined ? { label: values.label } : {}),
+    hierarchical: values.hierarchical === true,
+    bindings: (values.to ?? []).map(binding),
+  }
 }
