@@ -1,15 +1,11 @@
-import type { CollectionOptions } from './collections.js'
 import { type GithubStoreOptions, githubStore } from './github-store.js'
 import { ASSETS_ROUTE, serveStoreAsset } from './asset-route.js'
 import { AUTH_PREFIX, type HostedAuth, type HostedAuthOptions, createHostedAuth } from './hosted-auth.js'
-import { createHostedContext, handleHostedRequest } from './hosted-context.js'
-import type { ContentModel } from './model.js'
+import { type HostedEditorOptions, createHostedContext, handleHostedRequest } from './hosted-context.js'
 import { API_PREFIX } from './model.js'
-import type { PageRules } from './page.js'
 import { type ThemePreviewSource, previewRenderers } from './preview.js'
 import { type StoreContent, createStoreContent } from './store-content.js'
 import type { ContentStore } from './store-core.js'
-import type { ImageConvertOptions } from './upload-rules.js'
 
 /** Where the signed-in editor loads the overlay from. */
 export const EDITOR_SCRIPT_PATH = '/__bearminion/editor.js'
@@ -19,17 +15,17 @@ export const EDITOR_SCRIPT_PATH = '/__bearminion/editor.js'
  * person's own GitHub token. Web-standard APIs only.
  */
 
-export interface HostedEditorConfig extends ContentModel {
+/**
+ * The content model and editor rules (`sections`, `site`, `types`, `locales`, `collections`, `pages`, ...) are
+ * `createHostedContext`'s own options, so every option it learns reaches the hosted editor without a change here.
+ */
+export interface HostedEditorConfig extends Omit<HostedEditorOptions, 'store'> {
   /** `owner/name`. People with push access to it may sign in. */
   repo: string
   /** The GitHub App the sign-in uses. `repo` is filled in from the top level. */
   auth: Omit<HostedAuthOptions, 'repo' | 'fetch' | 'now' | 'githubUrl' | 'apiUrl'>
   /** Branch, folders, mode (`direct` or `pr`), commit messages. The token and repo come from sign-in and `repo`. */
   store?: Omit<GithubStoreOptions, 'repo' | 'token' | 'fetch' | 'apiUrl'>
-  collections?: Record<string, CollectionOptions>
-  pages?: Partial<PageRules>
-  maxImageBytes?: number
-  imageConvert?: false | ImageConvertOptions
   /**
    * The editor overlay as a browser script: `overlaySource` from `bearminion/hosted-overlay`. Served at
    * `/__bearminion/editor.js` to signed-in people only, and added to the site's pages by `inject`.
@@ -90,6 +86,19 @@ function unauthenticated(): Response {
 }
 
 export function createHostedEditor(config: HostedEditorConfig): HostedEditor {
+  // Everything but the hosting options goes to the editor API as it is: listing fields one by one dropped `types` and
+  // `locales` (#103).
+  const {
+    repo: _repo,
+    auth: _auth,
+    store: _store,
+    overlay: _overlay,
+    githubUrl: _githubUrl,
+    apiUrl: _apiUrl,
+    fetch: _fetch,
+    now: _now,
+    ...model
+  } = config
   const auth = createHostedAuth({
     ...config.auth,
     repo: config.repo,
@@ -171,18 +180,7 @@ export function createHostedEditor(config: HostedEditorConfig): HostedEditor {
     const found = await authenticate(request)
     if (!found) return unauthenticated()
 
-    const context = createHostedContext({
-      sections: config.sections,
-      site: config.site,
-      ...(config.theme ? { theme: config.theme } : {}),
-      ...(config.collections ? { collections: config.collections } : {}),
-      ...(config.pages ? { pages: config.pages } : {}),
-      ...(config.maxImageBytes === undefined ? {} : { maxImageBytes: config.maxImageBytes }),
-      ...(config.imageConvert === undefined ? {} : { imageConvert: config.imageConvert }),
-      ...(config.migrations ? { migrations: config.migrations } : {}),
-      ...(config.schemaVersion === undefined ? {} : { schemaVersion: config.schemaVersion }),
-      store: storeFor(found.session.token),
-    })
+    const context = createHostedContext({ ...model, store: storeFor(found.session.token) })
     const response = await handleHostedRequest(request, context, options.preview ? renderersFor(options.preview) : {})
     if (response && found.cookie) response.headers.append('set-cookie', found.cookie)
     return response
