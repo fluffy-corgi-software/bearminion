@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { AUTH_PREFIX, EDITOR_SCRIPT_PATH, createHostedAuth, createHostedEditor } from '../src/hosted.js'
+import { z } from 'zod'
+import { multi } from '../src/content-types.js'
+import { type HostedEditorConfig, AUTH_PREFIX, EDITOR_SCRIPT_PATH, createHostedAuth, createHostedEditor } from '../src/hosted.js'
 import { API_PREFIX } from '../src/model.js'
 import type { ThemePreviewSource } from '../src/preview.js'
 import { stableStringify } from '../src/stable-json.js'
+import { defineLocales } from '../src/locales.js'
 import { FakeGithub } from './fake-github.js'
 import { sectionRegistry, siteDefinition } from './starter.js'
 
@@ -18,7 +21,15 @@ const b64url = (bytes: Uint8Array): string =>
     .replace(/=+$/, '')
 
 /** GitHub as the sign-in sees it: the authorize redirect, the token endpoint, `/user`, the repo's permissions, and the content API behind them. */
-function world(options: { sessionDays?: number; allowedLogins?: string[]; preview?: ThemePreviewSource } = {}) {
+function world(
+  options: {
+    sessionDays?: number
+    allowedLogins?: string[]
+    preview?: ThemePreviewSource
+    /** More of the content model than sections and site: types, locales, collections. */
+    model?: Partial<Omit<HostedEditorConfig, 'repo' | 'auth' | 'store' | 'overlay' | 'githubUrl' | 'apiUrl' | 'fetch' | 'now'>>
+  } = {},
+) {
   const github = new FakeGithub({ files: { 'content/site.json': stableStringify(site) } })
   let clock = Date.parse('2026-11-11T08:00:00Z')
   const users: Record<string, { login: string; id: number; push: boolean }> = {
@@ -80,6 +91,7 @@ function world(options: { sessionDays?: number; allowedLogins?: string[]; previe
   const editor = createHostedEditor({
     sections: sectionRegistry,
     site: siteDefinition,
+    ...options.model,
     repo: 'acme/site',
     auth: {
       clientId: 'client-1',
@@ -394,6 +406,28 @@ describe('the editor API behind sign-in', () => {
   it('leaves other paths to the site', async () => {
     const { call } = world()
     await expect(call('GET', '/about')).rejects.toThrow('no response')
+  })
+})
+
+describe('the content model', () => {
+  it('gives the editor API the types and locales of the model (#103)', async () => {
+    const { signIn, call, same } = world({
+      model: {
+        types: { blog: multi({ path: '/blog/{slug}', fields: z.object({ date: z.iso.date() }) }) },
+        locales: defineLocales({ default: 'en', list: ['en', 'de'] }),
+      },
+    })
+    const { session } = await signIn('tok-ann')
+    const cookie = session ?? ''
+
+    const types = await call('GET', `${API_PREFIX}/types`, { cookie, headers: same })
+    expect(types.status).toBe(200)
+    const ids = ((await types.json()) as { types: { id: string }[] }).types.map((type) => type.id)
+    expect(ids).toEqual(expect.arrayContaining(['home', 'not-found', 'pages', 'blog']))
+
+    const schema = await call('GET', `${API_PREFIX}/schema`, { cookie, headers: same })
+    expect(schema.status).toBe(200)
+    expect(((await schema.json()) as { locales?: unknown }).locales).toEqual({ default: 'en', list: ['en', 'de'], current: 'en' })
   })
 })
 
