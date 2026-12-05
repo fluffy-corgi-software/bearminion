@@ -16,7 +16,7 @@ export function Shell({ catalog }: { catalog: Catalog | null }) {
   const { doc, ui } = useEditor()
   const previewing = ui.previewing.value
   const view = ui.view.value
-  const groups = navGroups(doc.types.value, doc.pages.value, true)
+  const groups = navGroups(doc.types.value, doc.pages.value, true, doc.taxonomies.value, doc.terms.value)
   const navWidth = previewing ? 0 : ui.navOpen.value ? NAV_OPEN_WIDTH : NAV_RAIL_WIDTH
   const inspector = Boolean(catalog) && !previewing && view === 'canvas' && ui.open.value
   const side = Boolean(catalog) && !previewing && isSideView(view)

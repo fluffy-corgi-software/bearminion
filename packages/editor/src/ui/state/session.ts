@@ -11,6 +11,8 @@ import {
   getImages,
   getPages,
   getSite,
+  getTaxonomies,
+  getTerms,
   getTypes,
   saveDraft,
   setRequestLocale,
@@ -133,18 +135,24 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       setRequestLocale(first.ok ? localeOfPath(first.value.locales, normalizePathname(location.pathname)) : null)
       localeKnown = true
     }
-    const [schemaRes, siteRes, listRes, imageRes, openedRes, typesRes] = await Promise.all([
+    const [schemaRes, siteRes, listRes, imageRes, openedRes, typesRes, taxonomiesRes] = await Promise.all([
       getCatalog(),
       getSite(),
       getPages(),
       getImages(),
       getDocumentAt(location.pathname),
       getTypes(),
+      getTaxonomies(),
     ])
     if (seq !== loadSeq) return
     const types = typesRes.ok ? typesRes.value.types : []
     const declared = types.filter((type) => type.kind === 'multi' && !type.builtIn)
-    const lists = await Promise.all(declared.map((type) => getEntries(type.id)))
+    // An API from before taxonomies answers 404: no taxonomies, nothing to pick.
+    const taxonomies = taxonomiesRes.ok ? taxonomiesRes.value.taxonomies : []
+    const [lists, termLists] = await Promise.all([
+      Promise.all(declared.map((type) => getEntries(type.id))),
+      Promise.all(taxonomies.map((taxonomy) => getTerms(taxonomy.id))),
+    ])
     if (seq !== loadSeq) return
     const entries = Object.fromEntries(declared.map((type, index) => [type.id, lists[index]?.ok ? lists[index].value.entries : []]))
     const opened = openedRes.ok ? openedRes.value : null
@@ -171,6 +179,13 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       doc.ref.value = opened ? { type: opened.type, kind: opened.kind } : { type: 'pages', kind: 'entry' }
       doc.savedSlug.value = slug
       doc.types.value = types
+      doc.taxonomies.value = taxonomies
+      doc.terms.value = Object.fromEntries(
+        taxonomies.flatMap((taxonomy, index) => {
+          const listed = termLists[index]
+          return listed?.ok ? [[taxonomy.id, listed.value.terms] as const] : []
+        }),
+      )
       if (listRes.ok) doc.pages.value = [...listRes.value.pages, ...typeDocuments(types, entries)]
       if (imageRes.ok) {
         doc.images.value = imageRes.value.images

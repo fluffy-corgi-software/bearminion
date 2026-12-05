@@ -1,6 +1,6 @@
 import { localeHref } from '../api-client.js'
 import { batch, computed, signal } from '@preact/signals'
-import type { ContentTypeInfo } from '../../api-types.js'
+import type { ContentTypeInfo, TaxonomyInfo, TermInfo } from '../../api-types.js'
 import { anchorSet, pageHref, type PageDraft } from '../../draft.js'
 import { isOptionalPath, type OptionalContent, pruneSectionProps } from '../../section-optional.js'
 import type { LibraryImage } from '../image-field.js'
@@ -28,6 +28,10 @@ export function createDocumentStore() {
   const ref = signal<DocumentRef>({ type: 'pages', kind: 'entry' })
   /** The site's content types. Empty until loaded, and on an API from before content types. */
   const types = signal<ContentTypeInfo[]>([])
+  /** The site's taxonomies and the types that bind them. Empty on a site without any. */
+  const taxonomies = signal<TaxonomyInfo[]>([])
+  /** The terms of each taxonomy in the language being edited, by taxonomy id. A taxonomy not loaded yet is absent. */
+  const terms = signal<Record<string, TermInfo[]>>({})
   /** Everything that can be opened or linked to: pages, the home and 404 pages, and the documents of declared types. */
   const pages = signal<PageSummary[]>([])
   const images = signal<LibraryImage[]>([])
@@ -131,6 +135,8 @@ export function createDocumentStore() {
     savedSlug,
     ref,
     types,
+    taxonomies,
+    terms,
     typeInfo,
     draftId,
     href,

@@ -3,6 +3,8 @@ import { DesignForm } from '../design-form.js'
 import { BrandLogoForm } from '../forms/brand-logo-form.js'
 import { FooterForm } from '../forms/footer-form.js'
 import { PageForm } from '../forms/page-form.js'
+import { TermsForm } from '../forms/terms-form.js'
+import { taxonomyView } from '../../shell.js'
 import { SectionForm } from '../forms/section-form.js'
 import { Segmented } from '../forms/segmented.js'
 import { SiteForm, SiteGroup, siteOptionControl } from '../forms/site-form.js'
@@ -90,6 +92,24 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
         onReorderSections={sections.reorder}
         onDuplicateSection={sections.askDuplicate}
         onRemoveSection={sections.askDelete}
+        terms={
+          ref.kind === 'entry' ? (
+            <TermsForm
+              bindings={
+                ref.type === 'pages' && (page.slug === 'index' || page.slug === '404') ? [] : (doc.typeInfo.value?.taxonomies ?? [])
+              }
+              taxonomies={doc.taxonomies.value}
+              terms={doc.terms.value}
+              value={page.terms}
+              draft={page.status === 'draft' || page.fields?.draft === true}
+              onChange={(terms) => {
+                const { terms: _old, ...rest } = page
+                edits.updatePage(terms === undefined ? rest : { ...rest, terms })
+              }}
+              onManage={(taxonomy) => ui.openView(taxonomyView(taxonomy))}
+            />
+          ) : undefined
+        }
       />
       <TranslationsCard />
     </>

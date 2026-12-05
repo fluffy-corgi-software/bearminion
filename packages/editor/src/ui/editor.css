@@ -5746,3 +5746,55 @@ tbody .bm-tr-on:hover {
 .bm-translation-missing select {
   max-width: 100%;
 }
+
+/* Taxonomies: the entry's term pickers and the terms screen. */
+.bm-term-picker {
+  display: grid;
+  gap: 6px;
+}
+.bm-term-picker fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.bm-term-checks {
+  display: grid;
+  gap: 2px;
+  max-height: 220px;
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--bm-border);
+  border-radius: 8px;
+  background: #fff;
+}
+.bm-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 14px;
+}
+.bm-required {
+  color: var(--bm-muted);
+  font-weight: 400;
+}
+.bm-text-btn {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bm-link);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.bm-term-uses {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 18px;
+}

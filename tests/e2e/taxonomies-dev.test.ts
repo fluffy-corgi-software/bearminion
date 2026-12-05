@@ -1,0 +1,107 @@
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { startDevServer, type DevServer } from './dev-server'
+import { copyStarter, productionEnv, type StarterCopy } from './site-copy'
+
+/*
+ * Taxonomies end to end, without a browser: `astro dev` on a copy of the starter that declares a blog filed under
+ * categories and tags, the editor API on the real dev server, and a production build that reads the terms collections
+ * and warns about a term it cannot honour without failing.
+ */
+
+const port = 4485
+const origin = `http://127.0.0.1:${port}`
+let site: StarterCopy
+let server: DevServer | undefined
+
+const seo = (title: string) => ({ title, description: '', noindex: false, nofollow: false })
+const api = async (method: string, route: string, body?: unknown) => {
+  const response = await fetch(`${origin}/__bearminion/api${route}`, {
+    method,
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  return { status: response.status, body: (await response.json()) as Record<string, unknown> }
+}
+
+beforeAll(async () => {
+  site = copyStarter({
+    label: 'taxonomies-dev',
+    imports: "import { defineTaxonomies, defineTypes, multi, taxonomy } from 'bearminion'\nimport { z } from 'zod'",
+    model: [
+      '  types: defineTypes({',
+      '    blog: multi({',
+      '      fields: z.object({ date: z.iso.date() }),',
+      '      listing: {},',
+      "      taxonomies: { categories: { required: true, archive: 'category' }, tags: { multiple: true } },",
+      '    }),',
+      '  }),',
+      '  taxonomies: defineTaxonomies({ categories: taxonomy({ hierarchical: true }), tags: taxonomy() }),',
+    ].join('\n'),
+  })
+  site.writeJson('content/taxonomies/categories/culture.json', { slug: 'culture', title: 'Culture', schemaVersion: 3 })
+  site.writeJson('content/blog/opening.json', {
+    slug: 'opening',
+    title: 'Opening',
+    seo: seo('Opening'),
+    sections: [],
+    fields: { date: '2026-12-01' },
+    terms: { categories: ['culture'] },
+    schemaVersion: 3,
+  })
+  server = await startDevServer({
+    port,
+    root: site.root,
+    contentDir: path.join(site.root, 'content'),
+    uploadsDir: path.join(site.root, 'src/assets/uploads'),
+  })
+}, 60_000)
+
+afterAll(() => {
+  server?.stop()
+  site?.remove()
+})
+
+describe('taxonomies in the dev server and the build', () => {
+  it('answers the taxonomies, their bindings and their terms', async () => {
+    const { body } = await api('GET', '/taxonomies')
+    expect((body.taxonomies as { id: string }[]).map((item) => item.id)).toEqual(['categories', 'tags'])
+    expect((await api('GET', '/taxonomies/categories/terms')).body.terms).toEqual([{ slug: 'culture', title: 'Culture', used: 1 }])
+  })
+
+  it('adds terms and files an entry under them as the editor does', async () => {
+    expect((await api('POST', '/taxonomies/categories/terms', { slug: 'theatre', title: 'Theatre', parent: 'culture' })).status).toBe(201)
+    expect((await api('POST', '/taxonomies/tags/terms', { slug: 'premiere', title: 'Premiere' })).status).toBe(201)
+    const document = site.readJson('content/blog/opening.json')
+    const saved = await api('POST', '/save', {
+      page: { type: 'blog', from: 'opening', document: { ...document, terms: { categories: ['theatre'], tags: ['premiere'] } } },
+    })
+    expect(saved.status).toBe(200)
+    expect(site.readJson('content/blog/opening.json').terms).toEqual({ categories: ['theatre'], tags: ['premiere'] })
+    const refused = await api('DELETE', '/taxonomies/tags/terms/premiere')
+    expect(refused.body).toMatchObject({ error: 'term_in_use', count: 1 })
+  })
+
+  it('builds with the terms, and warns about a term it cannot honour', () => {
+    server?.stop()
+    server = undefined
+    site.writeJson('content/blog/odd.json', {
+      slug: 'odd',
+      title: 'Odd',
+      seo: seo('Odd'),
+      sections: [],
+      fields: { date: '2026-12-02' },
+      terms: { categories: ['culture'], tags: ['gone'] },
+      schemaVersion: 3,
+    })
+    const output = execFileSync(process.execPath, [path.join(site.root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build'], {
+      cwd: site.root,
+      stdio: 'pipe',
+      env: productionEnv(),
+    }).toString()
+    expect(fs.existsSync(path.join(site.root, 'dist/blog/opening/index.html'))).toBe(true)
+    expect(output).toContain('blog/odd: "gone" is not a term of "tags".')
+  }, 180_000)
+})

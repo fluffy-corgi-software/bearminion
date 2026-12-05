@@ -26,6 +26,8 @@ export interface PageDraft {
   sections: SectionDraft[]
   /** The document's own fields, when its content type declares any. */
   fields?: Record<string, unknown>
+  /** Term slugs by taxonomy id, when the document is filed under any. */
+  terms?: Record<string, string[]>
 }
 
 export interface NavLink {

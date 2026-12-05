@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import type { PageDraft } from '../../draft.js'
 import type { ContentTypeInfo } from '../../api-types.js'
@@ -32,6 +33,7 @@ export function PageForm({
   onDuplicateSection,
   onRemoveSection,
   onAddSection,
+  terms,
 }: {
   page: PageDraft
   labels: Record<string, string>
@@ -60,6 +62,8 @@ export function PageForm({
   onDuplicateSection: (id: string) => void
   onRemoveSection: (id: string) => void
   onAddSection: (anchor: DOMRect) => void
+  /** The entry's Terms group, drawn after its fields. */
+  terms?: ComponentChildren
 }) {
   const [sectionDrag, setSectionDrag] = useState<{ from: number; over: number; mode: 'before' | 'after' } | null>(null)
   // Only a page can be the home page or a system page: an entry called `index` is just an entry.
@@ -152,6 +156,7 @@ export function PageForm({
           onDeleted={onDeleted ?? (() => {})}
         />
       )}
+      {terms}
       <div class="bm-stack">
         <p class="bm-group">SEO</p>
         <SeoCard
