@@ -989,6 +989,9 @@ describe('editor overlay', () => {
   it('collapses the navigation to a rail and keeps it that way', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     await openClean(page)
+    // The starter declares no taxonomies: the navigation has no group for them.
+    expect(await editorNav(page).getByRole('group', { name: 'Taxonomies' }).count()).toBe(0)
+    expect(await editorNav(page).getByRole('group', { name: 'Content' }).count()).toBe(1)
     const collapse = page.getByRole('button', { name: 'Collapse sidebar' })
     await collapse.click()
     await page.getByRole('button', { name: 'Expand sidebar' }).waitFor()
@@ -999,6 +1002,21 @@ describe('editor overlay', () => {
     await page.keyboard.press('Control+Backslash')
     await page.getByRole('button', { name: 'Collapse sidebar' }).waitFor()
     await page.waitForFunction(() => Math.round(document.body.getBoundingClientRect().left) === 248)
+    await page.close()
+  }, 60_000)
+
+  it('opens Media, History and Site status with no page errors', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await openClean(page)
+    await openScreen(page, 'Media')
+    await page.getByRole('main', { name: 'Media' }).waitFor()
+    await openScreen(page, 'History')
+    await page.getByRole('main', { name: 'History' }).waitFor()
+    await openScreen(page, 'Site status')
+    await page.getByRole('region', { name: 'Status' }).waitFor()
+    expect(errors).toEqual([])
     await page.close()
   }, 60_000)
 

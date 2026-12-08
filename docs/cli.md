@@ -178,11 +178,11 @@ npx bearminion add taxonomy --files-only                                        
 | `--archive <segment>` | Archive pages at `/<listing>/<segment>/<term>`. Needs the type's listing |
 | `--noindex` | Keep the archive pages out of search engines and the sitemap |
 
-Without options, a terminal asks instead. A second run for a taxonomy that exists only adds bindings, and a binding that is already there is left as it is. Before writing anything it checks that each type exists and is a multi type, that `--archive` goes with a listing and not with `pages`, and that no entry of the type has the archive's segment as its slug. A file not shaped like the one the command writes is left alone, and you get the lines to add.
+Without options, a terminal asks instead. A second run for a taxonomy that exists only adds bindings, and a binding that is already there is left as it is. Before writing anything it checks that each type exists and is a multi type, that `--archive` goes with a listing and not with `pages`, that no other taxonomy of the type already uses that segment, and that no entry of the type has it as its slug. A file not shaped like the one the command writes is left alone, and you get the lines to add.
 
 `add type <id> --taxonomy <taxonomy>` binds taxonomies the site already has to a new type, with the default options.
 
-First it brings the starter's files that draw archive pages up to this release: the page route, `src/lib/content.ts` and `EntryList.astro`. `--files-only` does that alone, and a site without taxonomies builds the same pages before and after. Taxonomies without archives need none of these files, but the command brings them anyway, so adding an archive later needs no second step. `status` lists the declared taxonomies and the types that use each.
+First it brings the starter's files that draw archive and entry pages up to this release: the page route, `src/lib/content.ts`, `EntryList.astro`, `EntryHeader.astro`, `EntryNav.astro` and the theme's texts `src/i18n/en.json`, with what they import ([the full list](taxonomies.md#updating-a-site-made-before-128)). `--files-only` does that alone, and a site without taxonomies builds the same pages before and after. Taxonomies without archives need none of these files, but the command brings them anyway, so adding an archive later needs no second step. `status` lists the declared taxonomies and the types that use each.
 
 `--dry-run`, `-y`, `--overwrite`, `--diff`, `--json` and `--cwd` work as for sections.
 

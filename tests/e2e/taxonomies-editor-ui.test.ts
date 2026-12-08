@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import type { Browser, Page } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -135,6 +136,21 @@ describe('taxonomies in the editor UI', () => {
     await page.keyboard.press('Control+s')
     await expect.poll(() => site.readJson('content/blog/opening.json').terms).toEqual({ categories: ['theatre'], tags: ['open-air'] })
     expect(site.readJson('content/taxonomies/tags/open-air.json')).toMatchObject({ slug: 'open-air', title: 'Open air' })
+    await page.close()
+  }, 60_000)
+
+  it('deletes a term once no entry uses it any more', async () => {
+    // The test before took Premiere off Opening, its only entry.
+    const page = await browser.newPage()
+    await openClean(page, origin, '/')
+    await nav(page).getByRole('group', { name: 'Taxonomies' }).getByRole('button', { name: 'Tags' }).click()
+    const row = page.locator('[data-term="premiere"]')
+    await expect.poll(() => row.textContent()).toContain('Not used')
+    await row.hover()
+    await row.getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('alertdialog', { name: 'Delete term' }).getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect.poll(() => row.count()).toBe(0)
+    expect(fs.existsSync(path.join(site.root, 'content/taxonomies/tags/premiere.json'))).toBe(false)
     await page.close()
   }, 60_000)
 
