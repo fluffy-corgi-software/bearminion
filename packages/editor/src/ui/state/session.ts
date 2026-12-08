@@ -188,6 +188,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
           return listed?.ok ? [[taxonomy.id, listed.value.terms] as const] : []
         }),
       )
+      doc.newTerms.value = {}
       if (listRes.ok) doc.pages.value = [...listRes.value.pages, ...typeDocuments(types, entries)]
       if (imageRes.ok) {
         doc.images.value = imageRes.value.images
@@ -255,6 +256,19 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       doc.savedSlug.value = savedPage.slug
       drafts.publishSaved('page')
     }
+    const created = Object.keys(doc.newTerms.peek())
+    if (created.length > 0) {
+      doc.newTerms.value = {}
+      // The new terms are files now: list them with the rest, counted.
+      void Promise.all(created.map((id) => getTerms(id))).then((lists) => {
+        const next = { ...doc.terms.peek() }
+        created.forEach((id, index) => {
+          const listed = lists[index]
+          if (listed?.ok) next[id] = listed.value.terms
+        })
+        doc.terms.value = next
+      })
+    }
     batch(() => {
       doc.markSaved(savedPage, saved.site ?? null)
       ui.draftOffer.value = null
@@ -277,7 +291,12 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       const { slug: _address, ...listing } = document
       return { type, listing: true, document: listing as PageDraft }
     }
-    return type === 'pages' ? { from, document } : { type, from, document }
+    // Tags typed into the pickers go with the entry; the server writes those the entry still names.
+    const newTerms = Object.entries(doc.newTerms.peek()).flatMap(([taxonomy, list]) =>
+      list.map((term) => ({ taxonomy, slug: term.slug, title: term.title })),
+    )
+    const pending = newTerms.length > 0 ? { newTerms } : {}
+    return type === 'pages' ? { from, document, ...pending } : { type, from, document, ...pending }
   }
 
   async function save(): Promise<SaveOutcome> {

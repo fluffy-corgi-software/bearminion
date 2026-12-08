@@ -630,6 +630,14 @@ const saveSchema = z
         listing: z.boolean().optional(),
         /** The id of a taxonomy when `document` is its archive template. `type` is then not read. */
         archive: z.string().optional(),
+        /**
+         * Terms of flat taxonomies to create with the entry, in the same write: a tag typed in the entry's picker. Only
+         * those the document names are created; one that exists by then is left as it is.
+         */
+        newTerms: z
+          .array(z.object({ taxonomy: z.string(), slug: z.string(), title: z.string().trim().min(1) }).strict())
+          .max(50)
+          .optional(),
         /** The slug the page is stored under now. The document's own `slug` is where it goes. A single and a listing page have one fixed place and need none. */
         from: z.string().optional(),
         document: z.unknown(),
@@ -680,7 +688,7 @@ async function postSave(request: Request, context: EditorContext): Promise<Respo
   }
 
   if (parsed.data.page !== undefined) {
-    const { type: typeId, listing, archive, from, document } = parsed.data.page
+    const { type: typeId, listing, archive, from, document, newTerms } = parsed.data.page
     const type = typeId === undefined ? typesOf(context).pages : typesOf(context).get(typeId)
     const taxonomy = archive === undefined ? undefined : taxonomiesOf(context).get(archive)
     let planned: PagePlan
@@ -696,7 +704,7 @@ async function postSave(request: Request, context: EditorContext): Promise<Respo
         : { response: problem(404, 'not_found', `${type.label} has no listing page (listing in its type options).`) }
     } else if (from === undefined)
       planned = { response: problem(400, 'invalid_slug', 'from is required to save an entry: the slug it is stored under.') }
-    else planned = await planPageSave(context, { from, document }, type)
+    else planned = await planPageSave(context, { from, document, newTerms: newTerms ?? [] }, type)
     if (planned.issues) {
       failures.push(...tagIssues(planned.issues, 'page'))
     } else if (planned.response) {
@@ -727,7 +735,60 @@ type PagePlan =
   /** Field errors; the caller decides how to answer, since a save reports the site's alongside them. */
   | { issues: FieldIssue[]; response?: undefined }
 
-async function planPageSave(context: EditorContext, input: { from: string; document: unknown }, type: MultiType): Promise<PagePlan> {
+interface NewTerm {
+  taxonomy: string
+  slug: string
+  title: string
+}
+
+/**
+ * The files of the new terms `page` names, from `wanted` (what the picker typed), and the slugs they add to each
+ * taxonomy, so the entry's terms check counts them as existing. Only flat taxonomies the entry's type binds take terms
+ * this way: a category belongs in its tree, which is edited under Taxonomies.
+ */
+async function plannedTerms(
+  context: EditorContext,
+  type: MultiType,
+  page: { slug: string; terms?: EntryTerms },
+  wanted: readonly NewTerm[],
+): Promise<{ writes: [string, Term][]; added: Map<string, Set<string>> } | { issues: FieldIssue[] } | Response> {
+  const writes: [string, Term][] = []
+  const added = new Map<string, Set<string>>()
+  const issues: FieldIssue[] = []
+  const docType = documentType(context, type, page.slug)
+  const bindings: readonly ResolvedBinding[] = docType.kind === 'multi' ? docType.taxonomies : []
+  for (const item of wanted) {
+    if (!(page.terms?.[item.taxonomy] ?? []).includes(item.slug)) continue
+    const path = `terms.${item.taxonomy}`
+    const taxonomy = taxonomiesOf(context).get(item.taxonomy)
+    if (!taxonomy || !bindings.some((binding) => binding.taxonomy === item.taxonomy)) continue
+    if (taxonomy.hierarchical) {
+      issues.push({ path, message: `${taxonomy.label} are added under Taxonomies, where each finds its place in the tree.` })
+      continue
+    }
+    const parsed = createTermSchema(taxonomy).safeParse({ slug: item.slug, title: item.title })
+    if (!parsed.success) {
+      issues.push({
+        path,
+        message: `"${item.slug}" cannot be a term of ${taxonomy.label}: ${fieldIssues(parsed.error)[0]?.message ?? 'invalid'}`,
+      })
+      continue
+    }
+    const terms = await readTerms(context, taxonomy)
+    if (terms instanceof Response) return terms
+    // Someone added it meanwhile: the entry is filed under that term, which stays as it is.
+    if (terms.some(({ term }) => term.slug === item.slug)) continue
+    writes.push([termKey(taxonomy, item.slug), parsed.data])
+    added.set(item.taxonomy, new Set([...(added.get(item.taxonomy) ?? []), item.slug]))
+  }
+  return issues.length > 0 ? { issues } : { writes, added }
+}
+
+async function planPageSave(
+  context: EditorContext,
+  input: { from: string; document: unknown; newTerms?: readonly NewTerm[] },
+  type: MultiType,
+): Promise<PagePlan> {
   const from = readSlug(input.from)
   if (from === null) return { response: badSlug() }
   const upgraded = context.migrator.upgrade(input.document, 'page', documentType(context, type, from).id)
@@ -746,11 +807,14 @@ async function planPageSave(context: EditorContext, input: { from: string; docum
 
   const added = addedOrphans(context, found.page.sections, page.sections)
   if (added.length > 0) return { issues: added }
-  const terms = await entryTermIssues(context, type, page, found.page.terms)
+  const created = await plannedTerms(context, type, page, input.newTerms ?? [])
+  if (created instanceof Response) return { response: created }
+  if ('issues' in created) return { issues: created.issues }
+  const terms = await entryTermIssues(context, type, page, found.page.terms, created.added)
   if (terms instanceof Response) return { response: terms }
   if (terms.length > 0) return { issues: terms }
 
-  if (target === from) return { page, writes: [[found.key, page]], removals: [] }
+  if (target === from) return { page, writes: [...created.writes, [found.key, page]], removals: [] }
   if (!entryRules(context, type).rename) return { response: locked('rename', type) }
 
   if (isPages(type)) {
@@ -771,7 +835,7 @@ async function planPageSave(context: EditorContext, input: { from: string; docum
   if (await context.store.exists(nextKey)) {
     return { response: problem(409, 'conflict', `A file named ${target}.json already exists.`) }
   }
-  return { page, writes: [[nextKey, page]], removals: [found.key] }
+  return { page, writes: [...created.writes, [nextKey, page]], removals: [found.key] }
 }
 
 const commitSchema = z
@@ -1729,6 +1793,8 @@ async function entryTermIssues(
   type: MultiType,
   page: { slug: string; status?: 'published' | 'draft'; terms?: EntryTerms },
   stored?: EntryTerms,
+  /** Terms written in the same save, by taxonomy: they count as existing. */
+  pending?: ReadonlyMap<string, ReadonlySet<string>>,
 ): Promise<FieldIssue[] | Response> {
   const taxonomies = taxonomiesOf(context)
   const docType = documentType(context, type, page.slug)
@@ -1755,7 +1821,7 @@ async function entryTermIssues(
     if (added.length > 0) {
       const terms = await readTerms(context, taxonomy)
       if (terms instanceof Response) return terms
-      const known = new Set(terms.map(({ term }) => term.slug))
+      const known = new Set([...terms.map(({ term }) => term.slug), ...(pending?.get(id) ?? [])])
       for (const slug of added) if (!known.has(slug)) issues.push({ path, message: `"${slug}" is not a term of ${taxonomy.label}.` })
     }
   }

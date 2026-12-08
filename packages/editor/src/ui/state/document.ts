@@ -32,6 +32,11 @@ export function createDocumentStore() {
   const taxonomies = signal<TaxonomyInfo[]>([])
   /** The terms of each taxonomy in the language being edited, by taxonomy id. A taxonomy not loaded yet is absent. */
   const terms = signal<Record<string, TermInfo[]>>({})
+  /**
+   * Terms typed into an entry's picker that do not exist yet, by taxonomy id: written with the entry on its next save,
+   * so the entry and its new tag land together (one commit, one pull request).
+   */
+  const newTerms = signal<Record<string, TermInfo[]>>({})
   /** Everything that can be opened or linked to: pages, the home and 404 pages, and the documents of declared types. */
   const pages = signal<PageSummary[]>([])
   const images = signal<LibraryImage[]>([])
@@ -141,6 +146,7 @@ export function createDocumentStore() {
     types,
     taxonomies,
     terms,
+    newTerms,
     typeInfo,
     draftId,
     href,

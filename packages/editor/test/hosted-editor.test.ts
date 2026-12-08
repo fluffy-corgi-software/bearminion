@@ -537,6 +537,25 @@ describe('taxonomies', () => {
     expect(deleted.body).toMatchObject({ error: 'term_in_use', count: 1, pendingNotCounted: true })
   })
 
+  it('writes a tag typed in an entry’s picker with the entry: one commit, one pull request', async () => {
+    const { api, github } = await signedIn({ mode: 'pr' })
+    const opening = JSON.parse(github.text('content/blog/opening.json') ?? '{}') as Record<string, unknown>
+    const { schemaVersion: _version, ...document } = opening
+    const saved = await api('POST', '/save', {
+      page: {
+        type: 'blog',
+        from: 'opening',
+        document: { ...document, terms: { categories: ['culture'], tags: ['premiere', 'open-air'] } },
+        newTerms: [{ taxonomy: 'tags', slug: 'open-air', title: 'Open air' }],
+      },
+    })
+    expect(saved.status).toBe(200)
+    expect(github.text('content/taxonomies/tags/open-air.json')).toBeUndefined()
+    expect(github.text('content/taxonomies/tags/open-air.json', 'bearminion/edits')).toBeDefined()
+    expect(JSON.parse(github.text('content/blog/opening.json', 'bearminion/edits') ?? '{}').terms.tags).toEqual(['premiere', 'open-air'])
+    expect(github.pulls.map((pull) => pull.head)).toEqual(['bearminion/edits'])
+  })
+
   it('opens and saves a taxonomy’s archive template from a term’s archive address, direct and in PR mode', async () => {
     const template = {
       title: 'Categories archive',

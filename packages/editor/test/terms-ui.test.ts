@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { TaxonomyInfo, TermInfo } from '../src/api-types.js'
 import { listingView, parseView, taxonomyOf, taxonomyView } from '../src/shell.js'
-import { archiveAt, parentChoices, termTree, unknownTerms, usageLabel, withTerms } from '../src/terms-ui.js'
+import {
+  archiveAt,
+  foldText,
+  namesTerm,
+  parentChoices,
+  searchTerms,
+  termLabel,
+  termTree,
+  unknownTerms,
+  usageLabel,
+  withTerms,
+} from '../src/terms-ui.js'
 import { navGroups } from '../src/ui/shell/nav-items.js'
 
 const terms: TermInfo[] = [
@@ -101,5 +112,33 @@ describe('archiveAt', () => {
     expect(archiveAt(types, '/de/blog/category/theater/page/2')).toEqual({ type: 'blog', taxonomy: 'categories', term: 'theater' })
     expect(archiveAt(types, '/blog/tag/x')).toBeNull()
     expect(archiveAt(types, '/blog/first-post')).toBeNull()
+  })
+})
+
+describe('the term pickers', () => {
+  it('name a term by its path', () => {
+    expect(termLabel(terms, 'opera')).toBe('Culture › Music › Opera')
+    expect(termLabel(terms, 'news')).toBe('News')
+    expect(termLabel(terms, 'gone')).toBe('gone')
+  })
+
+  it('find terms whatever the case and accents, by path or key, in tree order', () => {
+    expect(foldText('  Łódź Teatr ')).toBe('lodz teatr')
+    expect(searchTerms(terms, 'mus').map((option) => option.slug)).toEqual(['music', 'opera'])
+    expect(searchTerms(terms, 'CULTURE').map((option) => option.label)).toEqual([
+      'Culture',
+      'Culture › Music',
+      'Culture › Music › Opera',
+      'Culture › Theatre',
+    ])
+    expect(searchTerms(terms, '')).toHaveLength(5)
+    const polish: TermInfo[] = [{ slug: 'lodz', title: 'Łódź' }]
+    expect(searchTerms(polish, 'lodz').map((option) => option.slug)).toEqual(['lodz'])
+  })
+
+  it('offer to add a term only when no term has that name', () => {
+    expect(namesTerm(terms, 'news')).toBe(true)
+    expect(namesTerm(terms, ' NEWS ')).toBe(true)
+    expect(namesTerm(terms, 'Newsletter')).toBe(false)
   })
 })

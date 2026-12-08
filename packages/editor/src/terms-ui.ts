@@ -123,3 +123,47 @@ export function archiveAt(types: readonly ContentTypeInfo[], pathname: string): 
   }
   return null
 }
+
+/** A term as a picker lists it: its parents' titles and its own, `Culture › Theatre`. */
+export function termLabel(terms: readonly TermInfo[], slug: string): string {
+  const bySlug = new Map(terms.map((term) => [term.slug, term] as const))
+  const titles: string[] = []
+  const seen = new Set<string>()
+  for (
+    let current = bySlug.get(slug);
+    current && !seen.has(current.slug);
+    current = current.parent ? bySlug.get(current.parent) : undefined
+  ) {
+    seen.add(current.slug)
+    titles.unshift(current.title)
+  }
+  return titles.length > 0 ? titles.join(' › ') : slug
+}
+
+/** Lower case, without accents: `Łódź` finds `lodz`, `Teatr` finds `teatr`. */
+export function foldText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ł/g, 'l')
+    .replace(/Ł/g, 'L')
+    .toLowerCase()
+    .trim()
+}
+
+/**
+ * The terms a picker offers for `query`, in tree order, each with its label: every term whose label or key holds the
+ * query (accents and case aside), or all of them for an empty query.
+ */
+export function searchTerms(terms: readonly TermInfo[], query: string, locale = 'en'): { slug: string; label: string }[] {
+  const wanted = foldText(query)
+  return termTree(terms, locale)
+    .map((option) => ({ slug: option.slug, label: termLabel(terms, option.slug) }))
+    .filter((option) => wanted === '' || foldText(option.label).includes(wanted) || option.slug.includes(wanted))
+}
+
+/** Whether `query` names a term already, by title (accents and case aside) or key: then there is nothing to create. */
+export function namesTerm(terms: readonly TermInfo[], query: string): boolean {
+  const wanted = foldText(query)
+  return terms.some((term) => foldText(term.title) === wanted || term.slug === wanted)
+}

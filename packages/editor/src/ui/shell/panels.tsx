@@ -1,4 +1,4 @@
-import { anchorSet, getAt } from '../../draft.js'
+import { anchorSet, getAt, suggestPageSlug } from '../../draft.js'
 import { DesignForm } from '../design-form.js'
 import { BrandLogoForm } from '../forms/brand-logo-form.js'
 import { FooterForm } from '../forms/footer-form.js'
@@ -135,9 +135,18 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
               terms={doc.terms.value}
               value={page.terms}
               draft={page.status === 'draft' || page.fields?.draft === true}
+              pending={doc.newTerms.value}
               onChange={(terms) => {
                 const { terms: _old, ...rest } = page
                 edits.updatePage(terms === undefined ? rest : { ...rest, terms })
+              }}
+              onCreate={(taxonomy, title) => {
+                // A new tag is kept until the entry's save, which writes it with the entry.
+                const waiting = doc.newTerms.peek()[taxonomy] ?? []
+                const taken = new Set([...(doc.terms.peek()[taxonomy] ?? []), ...waiting].map((term) => term.slug))
+                const slug = suggestPageSlug(title, taken)
+                doc.newTerms.value = { ...doc.newTerms.peek(), [taxonomy]: [...waiting, { slug, title, used: 0 }] }
+                return slug
               }}
               onManage={(taxonomy) => ui.openView(taxonomyView(taxonomy))}
             />

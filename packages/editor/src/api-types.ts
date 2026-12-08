@@ -202,6 +202,10 @@ export interface SaveRequest<TPage = unknown, TSite = unknown> {
     listing?: boolean
     /** Slug the page is stored under now. When `document.slug` differs, the page is renamed. A single and a listing page need none. */
     from?: string
+    /** The id of a taxonomy when `document` is its archive template. */
+    archive?: string
+    /** Terms of flat taxonomies to create with an entry that names them (a tag typed in its picker). */
+    newTerms?: { taxonomy: string; slug: string; title: string }[]
     document: TPage
   }
   site?: TSite

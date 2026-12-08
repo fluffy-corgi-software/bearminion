@@ -323,6 +323,52 @@ describe('an entry’s terms', () => {
   const save = (context: EditorContext, slug: string, document: unknown) =>
     call(context, 'POST', '/save', { page: { type: 'blog', from: slug, document } })
 
+  it('creates a new tag in the same save as the entry that names it', async () => {
+    const context = seed()
+    const document = post('opening', { terms: { categories: ['theatre'], tags: ['premiere', 'open-air'] } })
+    const saved = await call(context, 'POST', '/save', {
+      page: {
+        type: 'blog',
+        from: 'opening',
+        document,
+        newTerms: [
+          { taxonomy: 'tags', slug: 'open-air', title: 'Open air' },
+          // Not named by the document: not created.
+          { taxonomy: 'tags', slug: 'unused', title: 'Unused' },
+        ],
+      },
+    })
+    expect(saved.status).toBe(200)
+    expect(read(context, 'taxonomies/tags/open-air.json')).toEqual({ slug: 'open-air', title: 'Open air', schemaVersion: 1 })
+    expect(read(context, 'taxonomies/tags/unused.json')).toBeUndefined()
+    expect(read(context, 'blog/opening.json')).toMatchObject({ terms: { tags: ['premiere', 'open-air'] } })
+  })
+
+  it('leaves a term that exists as it is, and adds no categories from an entry', async () => {
+    const context = seed()
+    const kept = await call(context, 'POST', '/save', {
+      page: {
+        type: 'blog',
+        from: 'opening',
+        document: post('opening', { terms: { categories: ['theatre'], tags: ['family'] } }),
+        newTerms: [{ taxonomy: 'tags', slug: 'family', title: 'Other' }],
+      },
+    })
+    expect(kept.status).toBe(200)
+    expect(read(context, 'taxonomies/tags/family.json')).toMatchObject({ title: 'Family' })
+    const refused = await call(context, 'POST', '/save', {
+      page: {
+        type: 'blog',
+        from: 'opening',
+        document: post('opening', { terms: { categories: ['dance'] } }),
+        newTerms: [{ taxonomy: 'categories', slug: 'dance', title: 'Dance' }],
+      },
+    })
+    expect(refused.status).toBe(400)
+    expect(messages(refused.body).join('\n')).toMatch(/added under Taxonomies/)
+    expect(read(context, 'taxonomies/categories/dance.json')).toBeUndefined()
+  })
+
   it('saves terms of the taxonomies its type binds', async () => {
     const context = seed()
     const saved = await call(context, 'PUT', '/types/blog/entries/opening', post('opening', { terms: { categories: ['music'], tags: [] } }))

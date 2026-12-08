@@ -185,6 +185,7 @@ Archives need the 1.28 versions of three of the site's files: `src/pages/[...slu
 Through the editor API (see [the dev API](dev-api.md)), locally and in the [hosted editor](hosted-editor.md) alike:
 
 - **Terms** are created, edited, re-keyed and deleted per taxonomy. Changing a term's title or description never touches an entry.
+- **Tags from an entry.** In a flat taxonomy, a term can also be typed in an entry's picker: it is written with the entry, in the same save (one commit, one pull request). Hierarchical taxonomies are added to only on their own screen.
 - **A term in use is never deleted, re-keyed or moved to another parent.** The editor answers with how many pages and entries use it (for a move, it or a term below it) and names them, so you can file them under another term first. A term with terms under it is not deleted or re-keyed either.
 - **SEO and translation key.** Where the taxonomy has archive pages, the term dialog has an SEO title, a meta description and a switch that hides the term's archive from search engines and the sitemap. On a site with more than one language it has the translation key that pairs the term with its translations.
 - **An entry's terms are checked when it is saved:** the taxonomy must be bound to its type, each slug must be a term, and a binding without `multiple` takes one. `required` is checked when the entry is published, so a new entry can start as a draft without a term. Terms an entry already had are kept as they are, so an entry written before a config change still saves.
