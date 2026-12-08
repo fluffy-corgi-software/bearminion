@@ -19,7 +19,7 @@ import {
 } from '../src/routing.js'
 import { stableStringify } from '../src/stable-json.js'
 import { createStoreContent } from '../src/store-content.js'
-import { defineTaxonomies, taxonomy, type Term } from '../src/taxonomies.js'
+import { defineTaxonomies, taxonomy, termPath, type Term } from '../src/taxonomies.js'
 import { FakeGithub } from './fake-github.js'
 import { sectionRegistry, siteDefinition } from './starter.js'
 
@@ -77,8 +77,8 @@ describe('archive routes', () => {
     expect(routes.map((route) => route.path)).toEqual([
       '/blog/category/culture',
       '/blog/category/culture/page/2',
-      '/blog/category/theatre',
-      '/blog/category/opera',
+      '/blog/category/culture/theatre',
+      '/blog/category/culture/theatre/opera',
       '/blog/category/sport',
       '/blog/tag/premiere',
     ])
@@ -100,7 +100,7 @@ describe('archive routes', () => {
     const opera = archives(siteRoutes(model, content)).find((route) => route.term.slug === 'opera')
     expect(opera?.ancestors).toEqual([
       { slug: 'culture', title: 'Culture', path: '/blog/category/culture' },
-      { slug: 'theatre', title: 'Theatre', path: '/blog/category/theatre' },
+      { slug: 'theatre', title: 'Theatre', path: '/blog/category/culture/theatre' },
     ])
     expect(opera?.page).toEqual({ slug: 'opera', title: 'Opera', seo: seo('Opera'), sections: [] })
     const culture = archives(siteRoutes(model, content))[0]
@@ -165,9 +165,12 @@ describe('archive addresses', () => {
   const blog = resolved.get('blog')
   if (blog?.kind !== 'multi') throw new Error('fixture')
 
-  it('are built under the listing', () => {
+  it('are built under the listing, from the whole path of a term with parents', () => {
     expect(archivePath(blog, 'category', 'theatre')).toBe('/blog/category/theatre')
     expect(archivePath(blog, 'category', 'theatre', 3)).toBe('/blog/category/theatre/page/3')
+    expect(archivePath(blog, 'category', ['culture', 'theatre'], 2)).toBe('/blog/category/culture/theatre/page/2')
+    expect(termPath(categories, 'opera')).toEqual(['culture', 'theatre', 'opera'])
+    expect(termPath(categories, 'culture')).toEqual(['culture'])
   })
 
   it('are matched from the address alone, for a reader that fetches one route', () => {
@@ -176,6 +179,14 @@ describe('archive addresses', () => {
     expect(matchPath(resolved, '/blog/category/theatre/page/1')).toBeNull()
     expect(matchPath(resolved, '/blog/page/2')).toMatchObject({ kind: 'listing', page: 2 })
     expect(matchPath(resolved, '/blog/topic/x')).toBeNull()
+    expect(matchPath(resolved, '/blog/category/culture/theatre/opera/page/4')).toMatchObject({
+      kind: 'archive',
+      term: 'opera',
+      terms: ['culture', 'theatre', 'opera'],
+      page: 4,
+    })
+    // Deeper than three levels is no archive.
+    expect(matchPath(resolved, '/blog/category/a/b/c/d')).toBeNull()
   })
 
   it('reserve the segment as an entry slug', () => {
@@ -212,7 +223,9 @@ describe('archives in the hosted editor', () => {
       { ...model, site: siteDefinition },
       githubStore({ repo: 'acme/site', token: 't', fetch: github.fetch }),
     )
-    const route = await reader.getRoute('/blog/category/theatre')
+    // A term with parents is only at its whole path.
+    expect(await reader.getRoute('/blog/category/theatre')).toBeUndefined()
+    const route = await reader.getRoute('/blog/category/culture/theatre')
     expect(route?.kind).toBe('archive')
     expect(route?.kind === 'archive' && route.entries.map((entry) => entry.slug)).toEqual(['c', 'b'])
     expect(await reader.getRoute('/blog/category/empty')).toBeUndefined()

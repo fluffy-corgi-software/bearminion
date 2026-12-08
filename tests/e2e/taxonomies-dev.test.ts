@@ -126,7 +126,7 @@ describe('taxonomies in the dev server and the build', () => {
     expect(culture).toContain('href="/blog/opening"')
     expect(culture).toContain('href="/blog/odd"')
     expect(culture).not.toMatch(/<meta name="robots" content="[^"]*noindex/)
-    expect(read('blog/category/theatre/index.html')).toContain('href="/blog/opening"')
+    expect(read('blog/category/culture/theatre/index.html')).toContain('href="/blog/opening"')
     expect(read('blog/tag/premiere/index.html')).toMatch(/<meta name="robots" content="[^"]*noindex/)
     const sitemap = read('sitemap-0.xml')
     expect(sitemap).toContain('/blog/category/culture')

@@ -66,15 +66,17 @@ export function TaxonomyView({ id }: { id: string }) {
   }
 
   function refused(term: TermInfo, result: { message: string; body?: Record<string, unknown> }) {
-    const body = (result.body ?? {}) as Partial<TermInUse> & { children?: string[] }
+    const body = (result.body ?? {}) as Partial<TermInUse> & { children?: string[]; operation?: string }
     const count = body.count ?? 0
     // The API names the slug; the editor names the term, and says how to get it free.
     const message =
       body.children && body.children.length > 0
         ? `${term.title} has terms under it. Move or delete them first.`
-        : count > 0
-          ? `${term.title} is used by ${count === 1 ? '1 entry' : `${count} entries`}. Choose another term for ${count === 1 ? 'it' : 'them'} first.`
-          : result.message
+        : count > 0 && body.operation === 'move'
+          ? `${term.title} cannot move to another parent: ${count === 1 ? '1 entry is' : `${count} entries are`} filed under it or a term below it, and their archive addresses would change. Choose another term for ${count === 1 ? 'it' : 'them'} first.`
+          : count > 0
+            ? `${term.title} is used by ${count === 1 ? '1 entry' : `${count} entries`}. Choose another term for ${count === 1 ? 'it' : 'them'} first.`
+            : result.message
     setRefusal({
       title: term.title,
       message,
@@ -186,6 +188,7 @@ export function TaxonomyView({ id }: { id: string }) {
           terms={terms}
           term={editing === 'new' ? null : editing}
           keysShown={keysShown}
+          translated={(doc.catalog.value?.locales?.list.length ?? 0) > 1}
           onClose={() => setEditing(null)}
           onSaved={async (message) => {
             setEditing(null)
@@ -287,6 +290,7 @@ function TermDialog({
   terms,
   term,
   keysShown,
+  translated,
   onClose,
   onSaved,
   onRefused,
@@ -295,6 +299,8 @@ function TermDialog({
   terms: readonly TermInfo[]
   term: TermInfo | null
   keysShown: boolean
+  /** The site has more than one language: the term gets a translation key, which pairs its archives across them. */
+  translated: boolean
   onClose: () => void
   onSaved: (message: string) => void | Promise<void>
   onRefused: (term: TermInfo, result: { message: string; body?: Record<string, unknown> }) => void
@@ -305,6 +311,10 @@ function TermDialog({
   const [slugTyped, setSlugTyped] = useState(term !== null)
   const [description, setDescription] = useState(term?.description ?? '')
   const [parent, setParent] = useState(term?.parent ?? '')
+  const [seoTitle, setSeoTitle] = useState(term?.seo?.title ?? '')
+  const [seoDescription, setSeoDescription] = useState(term?.seo?.description ?? '')
+  const [noindex, setNoindex] = useState(term?.seo?.noindex === true)
+  const [translation, setTranslation] = useState(term?.translation ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const parents = taxonomy.hierarchical ? parentChoices(terms, term?.slug ?? null) : []
@@ -316,20 +326,36 @@ function TermDialog({
       title: title.trim(),
       ...(description.trim() === '' ? {} : { description: description.trim() }),
       ...(taxonomy.hierarchical && parent !== '' ? { parent } : {}),
+      ...(translated && translation.trim() !== '' ? { translation: translation.trim() } : {}),
     }
+    // SEO is stored only when something in it was set; its title falls back to the term's.
+    const seoSet = seoTitle.trim() !== '' || seoDescription.trim() !== '' || noindex
+    const seo = seoSet
+      ? {
+          ...term?.seo,
+          title: seoTitle.trim() === '' ? fields.title : seoTitle.trim(),
+          description: seoDescription.trim(),
+          noindex,
+          nofollow: term?.seo?.nofollow ?? false,
+        }
+      : undefined
+    const withSeo = keysShown && seo ? { ...fields, seo } : fields
     if (term === null) {
-      const created = await createTerm(taxonomy.id, { slug, ...fields })
+      const created = await createTerm(taxonomy.id, { slug, ...withSeo })
       setBusy(false)
       if (created.ok) await onSaved(`Added ${fields.title}.`)
       else setError(created.message)
       return
     }
-    // The stored term keeps what this dialog does not edit (SEO, translation key).
+    // The stored term keeps what this dialog does not show: SEO without archive pages, the key on a one-language site.
     const { used: _used, description: _description, parent: _parent, ...kept } = term
-    const saved = await saveTerm(taxonomy.id, { ...kept, ...fields })
+    if (keysShown) delete kept.seo
+    if (translated) delete kept.translation
+    const saved = await saveTerm(taxonomy.id, { ...kept, ...withSeo })
     if (!saved.ok) {
       setBusy(false)
-      setError(saved.message)
+      if (saved.status === 409) onRefused({ ...term, ...fields }, saved)
+      else setError(saved.message)
       return
     }
     if (slug !== term.slug) {
@@ -389,6 +415,29 @@ function TermDialog({
               ))}
             </select>
           </label>
+        )}
+        {translated && (
+          <Field
+            label="Translation key"
+            value={translation}
+            mono
+            hint="The same key on a term in another language links the two: the language switcher goes from one archive to the other."
+            onChange={setTranslation}
+          />
+        )}
+        {keysShown && (
+          <fieldset class="bm-fieldset" data-term-seo>
+            <legend>Search engines</legend>
+            <Field label="SEO title" value={seoTitle} hint={`Empty: "${title.trim() || 'the title'}".`} onChange={setSeoTitle} />
+            <label class="bm-label">
+              Meta description
+              <textarea rows={2} value={seoDescription} onInput={(event) => setSeoDescription(event.currentTarget.value)} />
+            </label>
+            <label class="bm-check-row">
+              <input type="checkbox" checked={noindex} onChange={(event) => setNoindex(event.currentTarget.checked)} />
+              Hide the archive pages from search engines (noindex, left out of the sitemap)
+            </label>
+          </fieldset>
         )}
         <button type="button" class="bm-primary" disabled={busy || title.trim() === '' || slug === ''} onClick={() => void submit()}>
           {term ? 'Save term' : 'Add term'}

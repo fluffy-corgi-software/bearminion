@@ -16,7 +16,7 @@ import {
 } from './content-types.js'
 import { localePath, resolveLocales, type LocalesOptions, type ResolvedLocales } from './locales.js'
 import type { EntryTerms } from './page.js'
-import { resolveTaxonomies, type ResolvedBinding, type Taxonomies, type Term } from './taxonomies.js'
+import { MAX_TERM_DEPTH, resolveTaxonomies, termPath, type ResolvedBinding, type Taxonomies, type Term } from './taxonomies.js'
 
 /*
  * Which address shows which document. One function answers it for the static build (every address, from the content
@@ -212,10 +212,14 @@ export function listingRoute(
   }
 }
 
-/** The address of a page of a term's archive: `/blog/category/theatre`, `/blog/category/theatre/page/2`. */
-export function archivePath(type: MultiType, segment: string, term: string, page = 1): string {
+/**
+ * The address of a page of a term's archive: `/blog/category/theatre`, `/blog/category/theatre/page/2`. A term of a
+ * hierarchical taxonomy is addressed by its whole path, top term first (`['culture', 'theatre']`, see `termPath`):
+ * `/blog/category/culture/theatre`.
+ */
+export function archivePath(type: MultiType, segment: string, term: string | readonly string[], page = 1): string {
   if (!type.listing) throw new Error(`types.${type.id} has no listing, so its terms have no archive.`)
-  const base = `/${type.listing.slug}/${segment}/${term}`
+  const base = `/${type.listing.slug}/${segment}/${typeof term === 'string' ? term : term.join('/')}`
   return page <= 1 ? base : `${base}/${PAGINATION_SEGMENT}/${page}`
 }
 
@@ -263,13 +267,11 @@ export function archiveRoute(
   const pages = Math.max(1, Math.ceil(entries.length / perPage))
   if (!Number.isInteger(page) || page < 1 || page > pages) return undefined
   const bySlug = new Map(terms.map((candidate) => [candidate.slug, candidate] as const))
-  const ancestors: ArchiveRoute['ancestors'] = []
-  for (let parent = found.parent; parent !== undefined; ) {
-    const above = bySlug.get(parent)
-    if (!above || ancestors.some((item) => item.slug === above.slug)) break
-    ancestors.unshift({ slug: above.slug, title: above.title, path: at(archivePath(type, segment, above.slug)) })
-    parent = above.parent
-  }
+  const path = termPath(terms, term)
+  const ancestors: ArchiveRoute['ancestors'] = path.slice(0, -1).flatMap((slug, index) => {
+    const above = bySlug.get(slug)
+    return above ? [{ slug, title: above.title, path: at(archivePath(type, segment, path.slice(0, index + 1))) }] : []
+  })
   const seo = {
     ...emptySeo(found.title),
     ...(found.description === undefined ? {} : { description: found.description }),
@@ -282,10 +284,10 @@ export function archiveRoute(
     taxonomy: binding.taxonomy,
     term: found,
     ancestors,
-    path: at(archivePath(type, segment, term, page)),
+    path: at(archivePath(type, segment, path, page)),
     page: { slug: found.slug, title: found.title, seo: page === 1 ? seo : laterPageSeo(seo, page), sections: [] },
     entries: entries.slice((page - 1) * perPage, page * perPage).map((entry) => listItem(type, entry, at)),
-    pagination: paginate((number) => at(archivePath(type, segment, term, number)), page, pages, entries.length, perPage),
+    pagination: paginate((number) => at(archivePath(type, segment, path, number)), page, pages, entries.length, perPage),
   }
 }
 
@@ -461,7 +463,8 @@ export type PathMatch =
   | { kind: 'single'; type: SingleType }
   | { kind: 'entry'; type: MultiType; slug: string }
   | { kind: 'listing'; type: MultiType; page: number }
-  | { kind: 'archive'; type: MultiType; binding: ResolvedBinding; term: string; page: number }
+  /** `terms`: the keys in the address, top term first; `term` is the last. Whether they are the term's real path is for the reader to check. */
+  | { kind: 'archive'; type: MultiType; binding: ResolvedBinding; term: string; terms: string[]; page: number }
 
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -491,14 +494,17 @@ export function matchPath(types: ResolvedTypes, pathname: string): PathMatch | n
     if (type.listing?.slug === type.prefix && second === PAGINATION_SEGMENT) return null
     return { kind: 'entry', type, slug: second }
   }
-  // A term's archive: `/blog/category/theatre`, and its later pages `/blog/category/theatre/page/2`.
-  if (parts.length === 3 || (parts.length === 5 && parts[3] === PAGINATION_SEGMENT && /^[1-9][0-9]*$/.test(parts[4] ?? ''))) {
+  // A term's archive: `/blog/category/theatre`, its later pages `/blog/category/theatre/page/2`, and with parents
+  // `/blog/category/culture/theatre`, up to MAX_TERM_DEPTH keys.
+  const paged = parts.length >= 5 && parts.at(-2) === PAGINATION_SEGMENT && /^[1-9][0-9]*$/.test(parts.at(-1) ?? '')
+  const keys = parts.slice(2, paged ? -2 : undefined)
+  if (keys.length >= 1 && keys.length <= MAX_TERM_DEPTH) {
     for (const type of declared) {
       if (type.listing?.slug !== first) continue
       const binding = type.taxonomies.find((item) => item.archive === second)
       if (!binding) continue
-      const page = parts.length === 5 ? Number(parts[4]) : 1
-      return parts.length === 5 && page < 2 ? null : { kind: 'archive', type, binding, term: third, page }
+      const page = paged ? Number(parts.at(-1)) : 1
+      return paged && page < 2 ? null : { kind: 'archive', type, binding, term: keys.at(-1) ?? '', terms: keys, page }
     }
   }
   if (parts.length === 3 && second === PAGINATION_SEGMENT && /^[1-9][0-9]*$/.test(third)) {

@@ -175,6 +175,12 @@ export function termKey(taxonomy: Taxonomy, slug: string): string {
 
 const termSchemas = new WeakMap<Taxonomy, z.ZodType<Term>>()
 
+/** How many levels a hierarchical taxonomy may have: a top term, a term under it and one under that. */
+export const MAX_TERM_DEPTH = 3
+
+/** The key a term of a hierarchical taxonomy cannot take: it is the stem of an archive's page numbers. */
+const PAGE_TERM = 'page'
+
 /** Validates a term of `taxonomy`. Only a hierarchical taxonomy's terms may have a parent. */
 export function createTermSchema(taxonomy: Taxonomy): z.ZodType<Term> {
   const cached = termSchemas.get(taxonomy)
@@ -190,6 +196,10 @@ export function createTermSchema(taxonomy: Taxonomy): z.ZodType<Term> {
     })
     .strict()
     .superRefine((term, ctx) => {
+      // `/blog/category/news/page/2` is page 2 of news: a term named `page` under it could not have an address.
+      if (taxonomy.hierarchical && term.slug === PAGE_TERM) {
+        ctx.addIssue({ code: 'custom', message: `"${PAGE_TERM}" cannot be the key of a term with parents or children.`, path: ['slug'] })
+      }
       if ('parent' in term && term.parent === term.slug) {
         ctx.addIssue({ code: 'custom', message: 'A term cannot be its own parent.', path: ['parent'] })
       }
@@ -200,7 +210,8 @@ export function createTermSchema(taxonomy: Taxonomy): z.ZodType<Term> {
 
 /**
  * The chain of parents above each term of a hierarchical taxonomy, nearest first, checked: a parent that is not a term
- * of the taxonomy, or a loop (A in B in A), is an error naming the terms. Terms without a parent have an empty chain.
+ * of the taxonomy, a loop (A in B in A), or a term deeper than {@link MAX_TERM_DEPTH} levels is an error naming the
+ * terms. Terms without a parent have an empty chain.
  */
 export function termAncestors(taxonomy: Taxonomy, terms: readonly Term[]): Map<string, string[]> {
   const bySlug = new Map(terms.map((term) => [term.slug, term] as const))
@@ -219,9 +230,28 @@ export function termAncestors(taxonomy: Taxonomy, terms: readonly Term[]): Map<s
       chain.push(current)
       current = parent.parent
     }
+    if (chain.length >= MAX_TERM_DEPTH) {
+      throw new TaxonomiesError(
+        `${taxonomy.id}: "${term.slug}" is ${chain.length + 1} levels deep (${[...chain].reverse().join(' > ')} > ${term.slug}); ${taxonomy.id} allows ${MAX_TERM_DEPTH}.`,
+      )
+    }
     result.set(term.slug, chain)
   }
   return result
+}
+
+/**
+ * The keys from the top term down to `slug`: `['culture', 'theatre']` for theatre under culture. The address of a
+ * term's archive is this path. A term whose parents cannot be followed (not loaded yet) gets what could be followed.
+ */
+export function termPath(terms: readonly Term[], slug: string): string[] {
+  const bySlug = new Map(terms.map((term) => [term.slug, term] as const))
+  const path = [slug]
+  for (let parent = bySlug.get(slug)?.parent; parent !== undefined && !path.includes(parent) && path.length <= MAX_TERM_DEPTH; ) {
+    path.unshift(parent)
+    parent = bySlug.get(parent)?.parent
+  }
+  return path
 }
 
 /** A problem with the terms an entry names. The build reports it and carries on; the editor refuses to save it. */

@@ -105,7 +105,7 @@ content/
 
 A taxonomy without terms has no folder yet. That is an empty taxonomy, not an error.
 
-**Parents.** A parent must be a term of the same taxonomy, and the chain of parents must end: a term inside its own child is refused, with the terms of the loop named.
+**Parents.** A parent must be a term of the same taxonomy, and the chain of parents must end: a term inside its own child is refused, with the terms of the loop named. A hierarchical taxonomy has **at most three levels** (Culture > Theatre > Opera), and its terms cannot take the key `page`, the stem of an archive's page numbers. Keys are unique in the whole taxonomy, not per level, so an entry names a term by its key alone.
 
 ## An entry's terms
 
@@ -138,17 +138,18 @@ Give a binding an `archive` and each term gets pages of its own under the type's
 
 ```ts
 taxonomies: {
-  categories: { archive: 'category' }, // /blog/category/theatre
+  categories: { archive: 'category' }, // /blog/category/culture/theatre
   tags: { multiple: true, archive: 'tag', noindex: true }, // /blog/tag/premiere, kept out of search engines
 }
 ```
 
 | Address | What it shows |
 | --- | --- |
-| `/blog/category/theatre` | The entries filed under Theatre, and under the terms below it, in the listing's order |
-| `/blog/category/theatre/page/2` | Later pages, as many entries a page as the listing |
+| `/blog/category/culture` | The entries filed under Culture, and under the terms below it, in the listing's order |
+| `/blog/category/culture/theatre` | Theatre, which sits under Culture: a term's address is its whole path, top term first |
+| `/blog/category/culture/theatre/page/2` | Later pages, as many entries a page as the listing |
 
-- **Flat, whatever the hierarchy.** Theatre's archive is `/blog/category/theatre` even when it sits under Culture, so moving a term to another parent never changes an address. Culture's archive lists Theatre's entries too.
+- **The whole path.** Theatre under Culture is at `/blog/category/culture/theatre`, never at `/blog/category/theatre`; Culture's archive lists Theatre's entries too. A flat taxonomy's terms have one key in their address (`/blog/tag/premiere`). Because a new parent would move the addresses of a term and every term under it, **a term cannot change its parent while entries use it or a term below it**: the editor names them, as it does for a delete.
 - **Only terms with entries.** A term no published entry uses has no archive page, so search engines never find an empty one. In `astro dev` drafts count, as they do in listings.
 - **Indexed by default**, like a listing. `noindex: true` on the binding keeps every archive of that taxonomy out of search engines and the sitemap; the term's own SEO switch does it for one term. A later page's title gets " - Page 2", as listing pages do.
 - **The segment is the type's.** `category` cannot be the slug of an entry of that type: `/blog/category` would read as the start of an archive address.
@@ -172,7 +173,7 @@ const { route } = Astro.props
 )}
 ```
 
-An archive route has `kind: 'archive'`, `type`, `taxonomy`, `term`, `ancestors` (the parents, top first, each with its archive address), `path`, `page` (the term as a page, for the layout's title and SEO), `entries` and `pagination`, the same as a listing's. Every listed entry carries its `terms`, so a card can show its categories. `archivePath(type, segment, term, page)` builds an address.
+An archive route has `kind: 'archive'`, `type`, `taxonomy`, `term`, `ancestors` (the parents, top first, each with its archive address), `path`, `page` (the term as a page, for the layout's title and SEO), `entries` and `pagination`, the same as a listing's. Every listed entry carries its `terms`, so a card can show its categories. `archivePath(type, segment, termPath(terms, slug), page)` builds an address; `termPath` gives a term's keys from the top term down.
 
 ### Updating a site made before 1.28
 
@@ -183,7 +184,8 @@ Archives need the 1.28 versions of three of the site's files: `src/pages/[...slu
 Through the editor API (see [the dev API](dev-api.md)), locally and in the [hosted editor](hosted-editor.md) alike:
 
 - **Terms** are created, edited, re-keyed and deleted per taxonomy. Changing a term's title or description never touches an entry.
-- **A term in use is never deleted or re-keyed.** The editor answers with how many pages and entries use it and names them, so you can move them to another term first. A term with terms under it is not deleted or re-keyed either.
+- **A term in use is never deleted, re-keyed or moved to another parent.** The editor answers with how many pages and entries use it (for a move, it or a term below it) and names them, so you can file them under another term first. A term with terms under it is not deleted or re-keyed either.
+- **SEO and translation key.** Where the taxonomy has archive pages, the term dialog has an SEO title, a meta description and a switch that hides the term's archive from search engines and the sitemap. On a site with more than one language it has the translation key that pairs the term with its translations.
 - **An entry's terms are checked when it is saved:** the taxonomy must be bound to its type, each slug must be a term, and a binding without `multiple` takes one. `required` is checked when the entry is published, so a new entry can start as a draft without a term. Terms an entry already had are kept as they are, so an entry written before a config change still saves.
 - Home, 404, singles and listing pages are documents of their own and are not filed under taxonomies.
 - **Pull-request mode** (hosted editor, `mode: 'pr'`): each term gets its own pull request, `bearminion/term/<taxonomy>/<slug>` (another language: `bearminion/term/<code>/<taxonomy>/<slug>`). The count of entries using a term covers what is merged; edits still waiting in open pull requests are not counted, and the editor says so.

@@ -29,7 +29,7 @@ import {
   normalizePath,
 } from './routing.js'
 import { type ContentStore, SITE_KEY, pageKey } from './store-core.js'
-import { type Term, TaxonomiesError, createTermSchema, resolveTaxonomies, termAncestors, termKey } from './taxonomies.js'
+import { type Term, TaxonomiesError, createTermSchema, resolveTaxonomies, termAncestors, termKey, termPath } from './taxonomies.js'
 
 /*
  * The site's own pages, read from a ContentStore at request time: what a hosted editor needs to draw a page from the
@@ -131,7 +131,8 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
           const twin = key === undefined ? undefined : (await reader.getTerms(route.taxonomy)).find((term) => term.translation === key)
           const binding = type.taxonomies.find((item) => item.taxonomy === route.taxonomy)
           if (twin && binding?.archive) {
-            const there = await reader.getRoute(archivePath(type, binding.archive, twin.slug, route.pagination.page))
+            const twinTerms = await reader.getTerms(route.taxonomy)
+            const there = await reader.getRoute(archivePath(type, binding.archive, termPath(twinTerms, twin.slug), route.pagination.page))
             if (there) path = at(code, there.path)
           }
         } else if (type?.kind === 'multi' && route.page.translation !== undefined) {
@@ -290,7 +291,9 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
       if (match.kind === 'archive') {
         const { type, binding, term, page } = match
         const [entries, terms, locale] = await Promise.all([entriesOf(type), getTerms(binding.taxonomy), siteLang()])
-        return archiveRoute(type, binding, terms, term, listedEntries(type, entries, { locale, drafts: true }), page)
+        const route = archiveRoute(type, binding, terms, term, listedEntries(type, entries, { locale, drafts: true }), page)
+        // A term lives at its whole path only: `/blog/category/theatre` is not the archive of culture > theatre.
+        return route && route.path === normalizePath(pathname) ? route : undefined
       }
       const { type, page } = match
       const [entries, listing, locale] = await Promise.all([

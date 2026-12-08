@@ -38,10 +38,12 @@ describe('termTree', () => {
 })
 
 describe('parentChoices', () => {
-  it('leaves out the term itself and every term below it', () => {
-    expect(parentChoices(terms, 'culture').map((term) => term.slug)).toEqual(['news'])
-    expect(parentChoices(terms, 'music').map((term) => term.slug)).toEqual(['theatre', 'culture', 'news'])
-    expect(parentChoices(terms, null)).toHaveLength(5)
+  it('leaves out the term itself, every term below it, and parents that would go past three levels', () => {
+    // culture > music > opera is already three levels: culture can go nowhere.
+    expect(parentChoices(terms, 'culture').map((term) => term.slug)).toEqual([])
+    expect(parentChoices(terms, 'music').map((term) => term.slug)).toEqual(['culture', 'news'])
+    expect(parentChoices(terms, 'theatre').map((term) => term.slug)).toEqual(['culture', 'music', 'news'])
+    expect(parentChoices(terms, null).map((term) => term.slug)).toEqual(['theatre', 'culture', 'music', 'news'])
   })
 })
 
@@ -95,6 +97,7 @@ describe('archiveAt', () => {
 
   it('finds the term of an archive address, in any language and page', () => {
     expect(archiveAt(types, '/blog/category/theatre')).toEqual({ type: 'blog', taxonomy: 'categories', term: 'theatre' })
+    expect(archiveAt(types, '/blog/category/culture/theatre/page/2')).toEqual({ type: 'blog', taxonomy: 'categories', term: 'theatre' })
     expect(archiveAt(types, '/de/blog/category/theater/page/2')).toEqual({ type: 'blog', taxonomy: 'categories', term: 'theater' })
     expect(archiveAt(types, '/blog/tag/x')).toBeNull()
     expect(archiveAt(types, '/blog/first-post')).toBeNull()

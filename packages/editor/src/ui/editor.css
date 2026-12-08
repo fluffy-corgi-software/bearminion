@@ -5776,6 +5776,19 @@ tbody .bm-tr-on:hover {
   min-height: 28px;
   font-size: 14px;
 }
+.bm-fieldset {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--bm-border);
+  border-radius: 8px;
+}
+.bm-fieldset > legend {
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
 .bm-required {
   color: var(--bm-muted);
   font-weight: 400;

@@ -259,6 +259,35 @@ describe('terms', () => {
     )
   })
 
+  it('refuses to move a term under another parent while entries use it or a term below it', async () => {
+    const context = seed()
+    // opening is filed under theatre, below culture: moving either would change its archive addresses.
+    for (const [slug, parent] of [
+      ['theatre', 'music'],
+      ['culture', 'music'],
+    ] as const) {
+      const current = read(context, `taxonomies/categories/${slug}.json`) as Record<string, unknown>
+      const moved = await call(context, 'PUT', `/taxonomies/categories/terms/${slug}`, { ...current, parent })
+      expect(moved.status).toBe(409)
+      expect(moved.body).toMatchObject({ error: 'term_in_use', operation: 'move', count: 1, usedBy: [{ type: 'blog', slug: 'opening' }] })
+    }
+    const theatre = read(context, 'taxonomies/categories/theatre.json') as Record<string, unknown>
+    expect(theatre.parent).toBe('culture')
+    // A title change keeps the parent, so it is no move.
+    expect((await call(context, 'PUT', '/taxonomies/categories/terms/theatre', { ...theatre, title: 'Stage' })).status).toBe(200)
+    // music is used by nobody: it moves.
+    const music = read(context, 'taxonomies/categories/music.json') as Record<string, unknown>
+    expect((await call(context, 'PUT', '/taxonomies/categories/terms/music', { ...music, parent: 'culture' })).status).toBe(200)
+  })
+
+  it('refuses a parent that would put a term more than three levels deep', async () => {
+    const context = seed()
+    write(context, 'taxonomies/categories/opera.json', { slug: 'opera', title: 'Opera', parent: 'theatre' })
+    const created = await call(context, 'POST', '/taxonomies/categories/terms', { slug: 'baroque', title: 'Baroque', parent: 'opera' })
+    expect(created.status).toBe(400)
+    expect(messages(created.body).join('\n')).toMatch(/parent: "baroque" is 4 levels deep/)
+  })
+
   it('deletes and re-keys a term nobody uses', async () => {
     const context = seed()
     const renamed = await call(context, 'POST', '/taxonomies/categories/terms/music/rename', { slug: 'sound' })

@@ -79,6 +79,25 @@ describe('taxonomies in the editor UI', () => {
     await page.close()
   }, 60_000)
 
+  it('edits a term’s SEO where the taxonomy has archive pages', async () => {
+    const page = await browser.newPage()
+    await openClean(page, origin, '/')
+    await nav(page).getByRole('group', { name: 'Taxonomies' }).getByRole('button', { name: 'Categories' }).click()
+    const row = page.getByRole('main', { name: 'Categories' }).locator('[data-term="theatre"]')
+    await row.hover()
+    await row.getByRole('button', { name: 'Edit' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Edit term' })
+    const seoGroup = dialog.getByRole('group', { name: 'Search engines' })
+    await seoGroup.getByRole('textbox', { name: 'Meta description' }).fill('Plays and stage.')
+    await seoGroup.getByRole('checkbox', { name: /Hide the archive pages/ }).check()
+    await dialog.getByRole('button', { name: 'Save term' }).click()
+    await expect
+      .poll(() => site.readJson('content/taxonomies/categories/theatre.json')?.seo)
+      .toEqual({ title: 'Theatre', description: 'Plays and stage.', noindex: true, nofollow: false })
+    expect(site.readJson('content/taxonomies/categories/theatre.json')?.parent).toBe('culture')
+    await page.close()
+  }, 60_000)
+
   it('refuses to delete a term in use and names the entry', async () => {
     const page = await browser.newPage()
     await openClean(page, origin, '/')

@@ -194,6 +194,22 @@ describe('terms', () => {
       /"a" has the parent "gone", which is not a term of categories/,
     )
   })
+
+  it('go at most three levels deep', () => {
+    const deep: Term[] = [
+      { slug: 'a', title: 'A' },
+      { slug: 'b', title: 'B', parent: 'a' },
+      { slug: 'c', title: 'C', parent: 'b' },
+      { slug: 'd', title: 'D', parent: 'c' },
+    ]
+    expect(() => termAncestors(categories, deep.slice(0, 3))).not.toThrow()
+    expect(() => termAncestors(categories, deep)).toThrow(/"d" is 4 levels deep \(a > b > c > d\); categories allows 3/)
+  })
+
+  it('cannot take the key page where terms nest: it is the stem of page numbers', () => {
+    expect(createTermSchema(categories).safeParse({ slug: 'page', title: 'Page' }).success).toBe(false)
+    expect(createTermSchema(tags).safeParse({ slug: 'page', title: 'Page' }).success).toBe(true)
+  })
 })
 
 describe('terms on pages and entries', () => {

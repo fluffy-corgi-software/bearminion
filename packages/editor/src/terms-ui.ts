@@ -43,21 +43,40 @@ export function termTree(terms: readonly TermInfo[], locale = 'en'): TermOption[
   return result
 }
 
-/** The terms `slug` may take as its parent: any term but itself and the terms below it, which would make a loop. */
+/** How many levels a hierarchical taxonomy may have (`MAX_TERM_DEPTH` of the API). */
+export const MAX_TERM_LEVELS = 3
+
+/**
+ * The terms `slug` may take as its parent: not itself or a term below it, which would make a loop, and none so deep that
+ * the term, or the terms under it, would go past {@link MAX_TERM_LEVELS}. `slug` null is a new term (no terms under it).
+ */
 export function parentChoices(terms: readonly TermInfo[], slug: string | null): TermInfo[] {
-  if (slug === null) return [...terms]
-  const below = new Set<string>([slug])
-  let grew = true
+  const bySlug = new Map(terms.map((term) => [term.slug, term] as const))
+  // The level of a term: 1 at the top. A missing parent or a loop stops the count.
+  const level = (term: TermInfo): number => {
+    let count = 1
+    const seen = new Set([term.slug])
+    for (let parent = term.parent; parent !== undefined && !seen.has(parent) && bySlug.has(parent); parent = bySlug.get(parent)?.parent) {
+      seen.add(parent)
+      count++
+    }
+    return count
+  }
+  const below = new Map<string, number>(slug === null ? [] : [[slug, 1]])
+  let grew = slug !== null
   while (grew) {
     grew = false
     for (const term of terms) {
-      if (term.parent !== undefined && below.has(term.parent) && !below.has(term.slug)) {
-        below.add(term.slug)
+      const above = term.parent === undefined ? undefined : below.get(term.parent)
+      if (above !== undefined && !below.has(term.slug)) {
+        below.set(term.slug, above + 1)
         grew = true
       }
     }
   }
-  return terms.filter((term) => !below.has(term.slug))
+  // Levels the moved term takes with what is under it: 1 for a term with no children.
+  const height = Math.max(1, ...below.values())
+  return terms.filter((term) => !below.has(term.slug) && level(term) + height <= MAX_TERM_LEVELS)
 }
 
 /**
@@ -83,15 +102,19 @@ export function usageLabel(used: number): string {
 }
 
 /**
- * The term whose archive is at `pathname` (`/blog/category/theatre`, `/de/blog/category/theater/page/2`), from the
+ * The term whose archive is at `pathname` (`/blog/category/theatre`, `/blog/category/culture/theatre`, `/de/blog/category/theater/page/2`), from the
  * types' listings and bindings alone, or null. For the inspector, which has no document to open on an archive.
  */
 export function archiveAt(types: readonly ContentTypeInfo[], pathname: string): { type: string; taxonomy: string; term: string } | null {
   const parts = pathname.split('/').filter((part) => part !== '')
   // With locales, another language's addresses start with its code: try the address with and without it.
   for (const rest of [parts, parts.slice(1)]) {
-    if (rest.length !== 3 && !(rest.length === 5 && rest[3] === 'page')) continue
-    const [listing, segment, term] = rest
+    const paged = rest.length >= 5 && rest.at(-2) === 'page' && /^[1-9][0-9]*$/.test(rest.at(-1) ?? '')
+    const keys = rest.slice(2, paged ? -2 : undefined)
+    // A term of a hierarchical taxonomy is at its whole path, `/blog/category/culture/theatre`: the last key is the term.
+    if (keys.length < 1 || keys.length > 3) continue
+    const [listing, segment] = rest
+    const term = keys.at(-1)
     for (const type of types) {
       if (type.kind !== 'multi' || type.listing?.slug !== listing) continue
       const binding = type.taxonomies?.find((item) => item.archive === segment)

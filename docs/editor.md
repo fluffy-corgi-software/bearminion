@@ -204,7 +204,7 @@ A listing page and a single are marked `listing` and `single`: their content is 
 
 ![A taxonomy's screen: its terms with how many entries use each.](images/editor-taxonomy.webp)
 
-A taxonomy's terms, each parent followed by the terms under it, with how many pages and entries of this language use each ("Used by 3 entries", "Not used"). The line under the title says which content types use the taxonomy and how. **New term** asks for a title, a description and, in a hierarchical taxonomy, a parent; a hover on a term shows **Edit** and **Delete**. Changing a title never touches an entry.
+A taxonomy's terms, each parent followed by the terms under it, with how many pages and entries of this language use each ("Used by 3 entries", "Not used"). The line under the title says which content types use the taxonomy and how. **New term** asks for a title, a description and, in a hierarchical taxonomy, a parent (at most three levels; terms that would go deeper are not offered). Where the taxonomy has archive pages it also asks for the key and the archive's SEO (title, meta description, hide from search engines); on a site with more than one language, for the translation key. A hover on a term shows **Edit** and **Delete**. Changing a title never touches an entry. A term that entries use is not deleted, re-keyed or moved to another parent: the dialog names the entries.
 
 The **key** is the term's slug, the part entries store. It is made from the title when the term is created and never changes with the title afterwards. It is shown only when the taxonomy has archive pages, where it is the term's address.
 

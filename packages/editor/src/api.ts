@@ -1456,12 +1456,15 @@ async function termUses(context: EditorContext, taxonomy: Taxonomy): Promise<Map
 const pendingUsesHidden = (context: EditorContext): boolean => context.store.scoped !== undefined
 
 /** `hidden`: the store keeps edits in pull requests, whose uses of the term were not counted. */
-function inUse(slug: string, operation: 'delete' | 'rename', uses: readonly TermUse[], hidden: boolean): Response {
-  const verb = operation === 'delete' ? 'deleted' : 'renamed'
+function inUse(slug: string, operation: 'delete' | 'rename' | 'move', uses: readonly TermUse[], hidden: boolean): Response {
+  const verb = operation === 'delete' ? 'deleted' : operation === 'rename' ? 'renamed' : 'moved under another parent'
   const count = uses.length === 1 ? '1 entry uses it' : `${uses.length} entries use it`
+  // Moving changes the archive address of the term and of the terms under it, so their entries count too.
+  const scope = operation === 'move' ? ' or a term under it' : ''
   return json(409, {
     error: 'term_in_use',
-    message: `"${slug}" cannot be ${verb}: ${count}. Remove the term from them first.`,
+    message: `"${slug}" cannot be ${verb}: ${count}${scope}. Remove the term from them first.`,
+    operation,
     count: uses.length,
     usedBy: uses.slice(0, USED_BY_LIMIT),
     ...(hidden ? { pendingNotCounted: true } : {}),
@@ -1509,7 +1512,7 @@ async function taxonomyRoute(request: Request, context: EditorContext, parts: st
 
   if (parts.length === 3) {
     if (method === 'GET') return getTerm(entry, taxonomy, slug)
-    if (method === 'PUT') return putTerm(request, entry, taxonomy, slug)
+    if (method === 'PUT') return putTerm(request, entry, taxonomy, slug, hidden)
     if (method === 'DELETE') return deleteTerm(entry, taxonomy, slug, hidden)
     return methodNotAllowed(['GET', 'PUT', 'DELETE'])
   }
@@ -1568,7 +1571,7 @@ async function createTerm(request: Request, baseContext: EditorContext, taxonomy
   return json(201, parsed.data)
 }
 
-async function putTerm(request: Request, context: EditorContext, taxonomy: Taxonomy, slug: string): Promise<Response> {
+async function putTerm(request: Request, context: EditorContext, taxonomy: Taxonomy, slug: string, hidden: boolean): Promise<Response> {
   const body = await readJsonBody(request)
   if (body.response) return body.response
   const upgraded = context.migrator.upgrade(body.value, 'term', taxonomy.id)
@@ -1592,8 +1595,34 @@ async function putTerm(request: Request, context: EditorContext, taxonomy: Taxon
     terms.filter(({ term }) => term.slug !== slug).map(({ term }) => term),
   )
   if (conflicts.length > 0) return validation(conflicts)
+  // A term's archive is at its whole path, so a new parent moves the addresses of it and every term under it.
+  if ((found.term.parent ?? null) !== (parsed.data.parent ?? null)) {
+    const moved = subtree(
+      terms.map(({ term }) => term),
+      slug,
+    )
+    const uses = await termUses(context, taxonomy)
+    if (uses instanceof Response) return uses
+    const usedBy = [...moved].flatMap((key) => uses.get(key) ?? [])
+    if (usedBy.length > 0) return inUse(slug, 'move', usedBy, hidden)
+  }
   await writeDocuments(context, [[found.key, parsed.data]])
   return json(200, parsed.data)
+}
+
+/** `slug` and every term below it. */
+function subtree(terms: readonly Term[], slug: string): Set<string> {
+  const below = new Set([slug])
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const term of terms) {
+      if (term.parent !== undefined && below.has(term.parent) && !below.has(term.slug)) {
+        below.add(term.slug)
+        grew = true
+      }
+    }
+  }
+  return below
 }
 
 async function deleteTerm(context: EditorContext, taxonomy: Taxonomy, slug: string, hidden: boolean): Promise<Response> {

@@ -102,6 +102,6 @@ describe.skipIf(!tagged)('upgrading a 1.27.1 site to taxonomies', () => {
     const dist = build()
     const culture = fs.readFileSync(path.join(dist, 'blog/category/culture/index.html'), 'utf8')
     expect(culture).toContain('href="/blog/opening"')
-    expect(fs.readFileSync(path.join(dist, 'blog/category/theatre/index.html'), 'utf8')).toContain('Opening night')
+    expect(fs.readFileSync(path.join(dist, 'blog/category/culture/theatre/index.html'), 'utf8')).toContain('Opening night')
   }, 300_000)
 })

@@ -104,6 +104,8 @@ export {
   resolveTaxonomies,
   taxonomy,
   termAncestors,
+  termPath,
+  MAX_TERM_DEPTH,
   termKey,
   termWarnings,
   termWarningsMessage,
