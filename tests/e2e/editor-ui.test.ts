@@ -1313,7 +1313,8 @@ describe('editor overlay', () => {
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto(`http://127.0.0.1:${port}/about`, { waitUntil: 'networkidle' })
-    await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
+    // The test before wrote content files; a reload they set off can still be on its way and would close the dialog.
+    await untilQuiet(page)
     await openInspector(page)
     await page.getByRole('tab', { name: 'Page', exact: true }).click()
     await page.getByRole('button', { name: 'Edit SEO' }).click()
@@ -1543,6 +1544,26 @@ async function openClean(page: Page): Promise<void> {
   }
   await page.reload({ waitUntil: 'networkidle' })
   await editorNav(page).waitFor()
+  await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
+}
+
+/**
+ * Waits until the page has gone a while without reloading, then until the editor is ready. A content file written by
+ * an earlier test makes the dev server reload every open page once its content store has re-read the files, which
+ * can come seconds later on a busy machine.
+ */
+async function untilQuiet(page: Page, quietMs = 2500, maxMs = 20_000): Promise<void> {
+  let last = Date.now()
+  const onNavigated = (frame: { parentFrame: () => unknown }) => {
+    if (frame.parentFrame() === null) last = Date.now()
+  }
+  page.on('framenavigated', onNavigated)
+  const started = Date.now()
+  try {
+    while (Date.now() - last < quietMs && Date.now() - started < maxMs) await page.waitForTimeout(250)
+  } finally {
+    page.off('framenavigated', onNavigated)
+  }
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
 }
 
