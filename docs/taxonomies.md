@@ -190,7 +190,7 @@ Through the editor API (see [the dev API](dev-api.md)), locally and in the [host
 - **SEO and translation key.** Where the taxonomy has archive pages, the term dialog has an SEO title, a meta description and a switch that hides the term's archive from search engines and the sitemap. On a site with more than one language it has the translation key that pairs the term with its translations.
 - **An entry's terms are checked when it is saved:** the taxonomy must be bound to its type, each slug must be a term, and a binding without `multiple` takes one. `required` is checked when the entry is published, so a new entry can start as a draft without a term. Terms an entry already had are kept as they are, so an entry written before a config change still saves.
 - Home, 404, singles and listing pages are documents of their own and are not filed under taxonomies.
-- **Pull-request mode** (hosted editor, `mode: 'pr'`): each term gets its own pull request, `bearminion/term/<taxonomy>/<slug>` (another language: `bearminion/term/<code>/<taxonomy>/<slug>`). The count of entries using a term covers what is merged; edits still waiting in open pull requests are not counted, and the editor says so.
+- **Pull-request mode** (hosted editor, `mode: 'pr'`): each term gets its own pull request, `bearminion/term/<taxonomy>/<slug>` (another language: `bearminion/term/<code>/<taxonomy>/<slug>`). The count of entries using a term covers what is merged; edits still waiting in open pull requests are not counted, and the editor says so. A term created this way is not listed, and cannot be picked in an entry, until its pull request is merged: the lists read the base branch, as the page list does.
 
 ## Languages
 

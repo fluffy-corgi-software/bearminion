@@ -34,6 +34,7 @@ export function PageForm({
   onRemoveSection,
   onAddSection,
   terms,
+  archiveWords,
 }: {
   page: PageDraft
   labels: Record<string, string>
@@ -64,6 +65,11 @@ export function PageForm({
   onAddSection: (anchor: DOMRect) => void
   /** The entry's Terms group, drawn after its fields. */
   terms?: ComponentChildren
+  /**
+   * An archive's search words: the term's, not the template's. The SEO card previews these; Edit SEO still edits what
+   * every archive shares (social image, indexing).
+   */
+  archiveWords?: { title: string; seo: { title: string; description: string } }
 }) {
   const [sectionDrag, setSectionDrag] = useState<{ from: number; over: number; mode: 'before' | 'after' } | null>(null)
   // Only a page can be the home page or a system page: an entry called `index` is just an entry.
@@ -181,7 +187,12 @@ export function PageForm({
       <div class="bm-stack">
         <p class="bm-group">SEO</p>
         <SeoCard
-          page={page}
+          page={archiveWords ? { ...page, title: archiveWords.title, seo: { ...page.seo, ...archiveWords.seo } } : page}
+          note={
+            archiveWords
+              ? 'The title and description are the term\u2019s: change them in its taxonomy. Edit SEO sets what every archive shares, like the social image and indexing.'
+              : undefined
+          }
           siteName={siteName}
           siteUrl={siteUrl}
           siteOgImage={siteOgImage}

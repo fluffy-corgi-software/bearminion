@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { TaxonomyInfo, TermInfo, TermInUse } from '../../api-types.js'
 import { suggestPageSlug } from '../../draft.js'
 import { parentChoices, termTree, usageLabel } from '../../terms-ui.js'
@@ -50,6 +50,11 @@ export function TaxonomyView({ id }: { id: string }) {
   const [editing, setEditing] = useState<TermInfo | 'new' | null>(null)
   const [deleting, setDeleting] = useState<TermInfo | null>(null)
   const [refusal, setRefusal] = useState<Refusal | null>(null)
+  // The terms in the document were read with the site; reading them again on opening also tells
+  // whether open pull requests were left out of the counts, so the note shows at once.
+  useEffect(() => {
+    if (taxonomy) void refresh()
+  }, [id])
   if (!taxonomy) return <p class="bm-note">This taxonomy is not in the site's content model.</p>
   const keysShown = taxonomy.types.some((item) => item.archive !== null)
   const tree = termTree(terms)

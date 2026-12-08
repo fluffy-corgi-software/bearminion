@@ -104,6 +104,17 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
         kind={documentKind(ref)}
         address={ref.kind === 'listing' || ref.kind === 'archive' ? location.pathname : (doc.href.value ?? undefined)}
         fields={ref.kind === 'listing' || ref.kind === 'archive' ? null : (doc.typeInfo.value?.fields ?? null)}
+        archiveWords={
+          archiveOf
+            ? {
+                // As the build words an archive: the term's title, its description unless its own SEO says otherwise.
+                title: archiveTerm?.title ?? page.slug,
+                seo: archiveTerm?.seo
+                  ? { title: archiveTerm.seo.title, description: archiveTerm.seo.description }
+                  : { title: '', description: archiveTerm?.description ?? '' },
+              }
+            : undefined
+        }
         images={doc.images.value}
         onUploaded={doc.addImage}
         onDeleted={doc.dropImage}

@@ -553,7 +553,7 @@ describe('taxonomies', () => {
     expect(github.text('content/taxonomies/tags/open-air.json')).toBeUndefined()
     expect(github.text('content/taxonomies/tags/open-air.json', 'bearminion/edits')).toBeDefined()
     expect(JSON.parse(github.text('content/blog/opening.json', 'bearminion/edits') ?? '{}').terms.tags).toEqual(['premiere', 'open-air'])
-    expect(github.pulls.map((pull) => pull.head)).toEqual(['bearminion/edits'])
+    expect(github.pulls.map((pull) => [pull.head, pull.title])).toEqual([['bearminion/edits', 'Edit blog: opening']])
   })
 
   it('opens and saves a taxonomy’s archive template from a term’s archive address, direct and in PR mode', async () => {
@@ -575,6 +575,7 @@ describe('taxonomies', () => {
     expect((await pr.api('POST', '/save', { page: { archive: 'categories', document: template } })).status).toBe(200)
     expect(pr.github.text('content/taxonomies/categories/_archive.json')).toBeUndefined()
     expect(pr.github.text('content/taxonomies/categories/_archive.json', 'bearminion/edits')).toBeDefined()
+    expect(pr.github.pulls.map((pull) => pull.title)).toEqual(['Edit categories archive'])
   })
 })
 

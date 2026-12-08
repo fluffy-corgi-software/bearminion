@@ -144,6 +144,8 @@ describe('taxonomies in the editor UI', () => {
     await page.getByRole('tab', { name: 'Page', exact: true }).click()
     await expect.poll(() => page.locator('[data-archive-note]').textContent()).toContain('The archive of Culture')
     await expect.poll(() => page.locator('.bm-group').first().textContent()).toContain('Archive template')
+    // The search result shows the term's words, as the build gives them, not the template's.
+    await expect.poll(() => page.locator('.bm-serp-title').textContent()).toMatch(/^Culture/)
     await page.close()
   }, 60_000)
 })

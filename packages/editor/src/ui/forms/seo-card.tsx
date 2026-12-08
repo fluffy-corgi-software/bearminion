@@ -13,6 +13,7 @@ export function SeoCard({
   siteOgImage,
   system,
   address,
+  note,
   onEdit,
 }: {
   page: PageDraft
@@ -23,6 +24,8 @@ export function SeoCard({
   system: boolean
   /** The document's address when it is not `/<slug>`: `/blog/first-post`. */
   address?: string
+  /** A line under the preview, when the words shown are not the ones Edit SEO changes. */
+  note?: string
   onEdit: () => void
 }) {
   const seo = page.seo
@@ -44,6 +47,7 @@ export function SeoCard({
         siteUrl={siteUrl}
         image={text(seo.ogImage) || siteOgImage || undefined}
       />
+      {note && <span class="bm-hint">{note}</span>}
       {badges.length > 0 && (
         <ul class="bm-seo-badges" aria-label="SEO settings in use">
           {badges.map((badge) => (

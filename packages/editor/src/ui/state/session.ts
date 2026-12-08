@@ -105,6 +105,9 @@ export function localeOfPath(locales: { default: string; list: readonly string[]
   return found ?? null
 }
 
+/** Where the session keeps the last content model it loaded, per tab. */
+const MODEL_KEY = 'bearminion:model'
+
 /** Loading, saving, and leaving the page: the editor's conversation with the dev server and the browser. */
 export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, drafts: LocalDrafts) {
   let ready = false
@@ -209,6 +212,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       ui.draftOffer.value = queued.length > 0 ? null : drafts.readOffer(doc.draftId.peek(), nextPage ? savedPageJson : '', savedSiteJson)
       if (drafts.foreignSave(doc.draftId.peek())) ui.toasts.warning('Another tab saved this page.', { key: 'foreign-save' })
     })
+    if (typesRes.ok) rememberModel(types, taxonomies)
     ready = true
     markReady()
     document.documentElement.setAttribute('data-bearminion-ready', '')
@@ -217,7 +221,33 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   /** Load the page at the current URL. */
   function start() {
     doc.savedSlug.value = slugFromPath(location.pathname)
+    rememberedModel()
     void load()
+  }
+
+  /**
+   * The types and taxonomies the last load in this tab found. A save in hosted mode reloads the page, and the API can
+   * take seconds to answer: until it does, the sidebar keeps its Blog and Taxonomies links instead of losing them.
+   */
+  function rememberedModel() {
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(MODEL_KEY) ?? 'null') as { types?: unknown; taxonomies?: unknown } | null
+      if (!stored || !Array.isArray(stored.types) || !Array.isArray(stored.taxonomies)) return
+      batch(() => {
+        doc.types.value = stored.types as typeof doc.types.value
+        doc.taxonomies.value = stored.taxonomies as typeof doc.taxonomies.value
+      })
+    } catch {
+      // No storage, or something unreadable in it: the sidebar fills in when the load does.
+    }
+  }
+
+  function rememberModel(types: unknown, taxonomies: unknown) {
+    try {
+      sessionStorage.setItem(MODEL_KEY, JSON.stringify({ types, taxonomies }))
+    } catch {
+      // Storage full or blocked: the next reload simply waits for the API.
+    }
   }
 
   async function untilReady(): Promise<boolean> {
