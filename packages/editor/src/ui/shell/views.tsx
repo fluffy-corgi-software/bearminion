@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useRef } from 'preact/hooks'
-import { listingType, SETTINGS_VIEWS, type SettingsView, type SideView, type View } from '../../shell.js'
+import { listingType, SETTINGS_VIEWS, taxonomyOf, type SettingsView, type SideView, type View } from '../../shell.js'
 import { IssueContext, LinksContext } from '../context.js'
 import { Icon } from '../icons.js'
 import { useEditor } from '../state/editor.js'
@@ -10,6 +10,7 @@ import { ListingView } from './listing.js'
 import { HistoryView } from './history-view.js'
 import { MediaView } from './media.js'
 import { StatusView } from './status-view.js'
+import { TaxonomyView } from './taxonomy-view.js'
 import { DesignPanel, FooterPanel, NavigationPanel, SitePanel } from './panels.js'
 
 /** Title and the file a settings screen writes. */
@@ -151,23 +152,28 @@ export function SettingsSidebar({ view, catalog }: { view: SideView; catalog: Ca
 export function FullView({ view, catalog }: { view: Exclude<View, 'canvas'>; catalog: Catalog }) {
   const { doc } = useEditor()
   const type = listingType(view)
+  const taxonomy = taxonomyOf(view)
   const settings = (SETTINGS_VIEWS as readonly string[]).includes(view) ? (view as SettingsView) : null
   const label =
-    type === 'pages'
-      ? 'Pages'
-      : type !== null
-        ? (doc.types.value.find((item) => item.id === type)?.label ?? type)
-        : settings
-          ? SETTINGS[settings].title
-          : view === 'history'
-            ? 'History'
-            : view === 'status'
-              ? 'Site status'
-              : 'Media'
+    taxonomy !== null
+      ? (doc.taxonomies.value.find((item) => item.id === taxonomy)?.label ?? taxonomy)
+      : type === 'pages'
+        ? 'Pages'
+        : type !== null
+          ? (doc.types.value.find((item) => item.id === type)?.label ?? type)
+          : settings
+            ? SETTINGS[settings].title
+            : view === 'history'
+              ? 'History'
+              : view === 'status'
+                ? 'Site status'
+                : 'Media'
   return (
     <main class="bm-view bm-panel bm-chrome" aria-label={label}>
       <SiteContexts>
-        {type !== null ? (
+        {taxonomy !== null ? (
+          <TaxonomyView key={taxonomy} id={taxonomy} />
+        ) : type !== null ? (
           <ListingView key={type} catalog={catalog} type={type} />
         ) : view === 'media' ? (
           <MediaView />

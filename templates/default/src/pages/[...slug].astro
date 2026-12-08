@@ -1,13 +1,16 @@
 ---
 import { routeAlternates, type Alternate, type Route } from 'bearminion'
+import EntryHeader from '../components/organisms/EntryHeader.astro'
 import EntryList from '../components/organisms/EntryList.astro'
+import EntryNav from '../components/organisms/EntryNav.astro'
 import Pagination from '../components/organisms/Pagination.astro'
 import type { Site } from '../components/organisms/site-definition'
 import type { Section } from '../components/sections/definitions'
 import SectionList from '../components/sections/SectionList.astro'
 import Base from '../layouts/Base.astro'
-import { getRoute, getRoutes, getSite } from '../lib/content'
+import { getEntryContext, getRoute, getRoutes, getSite } from '../lib/content'
 import { contentModel } from '../lib/content-model'
+import { translator } from '../lib/i18n'
 
 export async function getStaticPaths() {
   // Pages, and the entries, singles and listing pages of the content types declared in content-model.ts, in every
@@ -52,15 +55,50 @@ if (live) {
 }
 if (!site || !route) throw new Error(`No content for ${Astro.url.pathname}.`)
 const page = route.page
+const lang = site.lang ?? 'en'
+// An entry of a declared type (a blog post): its listing, neighbours and terms, for its header and "Keep reading".
+const context = live ? await live.content.getEntryContext(route) : await getEntryContext(route)
+
+// Breadcrumbs for search engines: an entry under its listing, a term's archive under its parent terms.
+const t = translator(lang)
+const absolute = (path: string) => new URL(path, site.url).href
+const trail: { name: string; path: string }[] =
+  context?.listing
+    ? [{ name: t('breadcrumb.home'), path: '/' }, { name: context.listing.title, path: context.listing.path }, { name: page.title, path: route.path }]
+    : route.kind === 'archive'
+      ? [
+          { name: t('breadcrumb.home'), path: '/' },
+          ...route.ancestors.map((parent) => ({ name: parent.title, path: parent.path })),
+          { name: route.term.title, path: route.path },
+        ]
+      : []
+const jsonLd =
+  trail.length > 0
+    ? [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: trail.map((item, index) => ({ '@type': 'ListItem', position: index + 1, name: item.name, item: absolute(item.path) })),
+        },
+      ]
+    : []
+// A listing page, or a term's archive: its title and description, the entries, the page numbers, then the page's own
+// sections (first page only). An entry: its header, its sections, then the previous and next entries.
 ---
 
-<Base site={site} page={page} alternates={alternates}>
-  <SectionList sections={page.sections as Section[]} motion={site.theme.motion} />
+<Base site={site} page={page} alternates={alternates} jsonLd={jsonLd}>
   {
-    route.kind === 'listing' && (
+    route.kind === 'page' ? (
       <>
-        <EntryList entries={route.entries} heading={page.sections.length === 0 ? page.title : undefined} lang={site.lang ?? 'en'} />
-        <Pagination pagination={route.pagination} lang={site.lang ?? 'en'} />
+        {context && <EntryHeader entry={page} context={context} lang={lang} />}
+        <SectionList sections={page.sections as Section[]} motion={site.theme.motion} />
+        {context && <EntryNav previous={context.previous} next={context.next} lang={lang} />}
+      </>
+    ) : (
+      <>
+        <EntryList entries={route.entries} heading={page.title} intro={route.description} pagination={route.pagination} lang={lang} />
+        <Pagination pagination={route.pagination} lang={lang} />
+        <SectionList sections={page.sections as Section[]} motion={site.theme.motion} />
       </>
     )
   }

@@ -1,22 +1,28 @@
 import { getCollection, getEntry } from 'astro:content'
 import type { Site } from '../components/organisms/site-definition'
 import {
+  ARCHIVE_ENTRY,
   LISTINGS_COLLECTION,
   LOCALE_SITES_COLLECTION,
   SINGLES_COLLECTION,
+  entryContext,
   findRoute,
   localeCollection,
   localizeSite,
   resolveLocales,
+  resolveTaxonomies,
   resolveTypes,
   siteRoutes,
+  termsCollection,
   withoutOrphanSections,
   type ContentModel,
   type Entry,
+  type EntryContext,
   type ListingDocument,
   type Route,
   type RouteOptions,
   type SiteContent,
+  type Term,
 } from 'bearminion'
 import type { Page } from '../components/sections/definitions'
 import { contentModel } from './content-model'
@@ -80,13 +86,25 @@ async function contentOf(locale?: string): Promise<SiteContent> {
     if (single) singles[type.id] = drawable(single.data as Entry)
   }
   const pages = own ? await getPages() : (await collectionOf(name('pages', 'pages'))).map((entry) => drawable(entry.data as Page))
-  return { pages, entries, listings, singles }
+  // The terms of each taxonomy in content-model.ts, for archive pages and for entries that show their categories or tags.
+  const taxonomies = resolveTaxonomies(contentModel).list
+  if (taxonomies.length === 0) return { pages, entries, listings, singles }
+  const terms: Record<string, Term[]> = {}
+  const archives: Record<string, ListingDocument> = {}
+  for (const taxonomy of taxonomies) {
+    const collection = await collectionOf(termsCollection(taxonomy.id, own ? undefined : locale))
+    terms[taxonomy.id] = collection.filter((entry) => entry.id !== ARCHIVE_ENTRY).map((entry) => entry.data as Term)
+    // `_archive.json` beside the terms: the sections and SEO every archive page of the taxonomy shares.
+    const archive = collection.find((entry) => entry.id === ARCHIVE_ENTRY)
+    if (archive) archives[taxonomy.id] = drawable(archive.data as ListingDocument)
+  }
+  return { pages, entries, listings, singles, terms, archives }
 }
 
 /**
  * Everything the site publishes: the pages, plus the entries, listing pages and singles of the content types declared
- * in `content-model.ts`, and with locales the same for every other language under `localized`. A model with no `types`
- * and no `locales` has only pages.
+ * in `content-model.ts`, the terms of its taxonomies, and with locales the same for every other language under
+ * `localized`. A model with no `types`, `taxonomies` or `locales` has only pages.
  */
 export async function getContent(): Promise<SiteContent> {
   const content = await contentOf()
@@ -109,4 +127,9 @@ export async function getRoutes(): Promise<Route[]> {
 /** What the address `pathname` shows, or undefined when nothing lives there. */
 export async function getRoute(pathname: string): Promise<Route | undefined> {
   return findRoute(contentModel, await getContent(), pathname, await routeOptions())
+}
+
+/** An entry's link back to its listing, its previous and next entries and its terms; undefined for anything else. */
+export async function getEntryContext(route: Route): Promise<EntryContext | undefined> {
+  return entryContext(contentModel, await getContent(), route, await routeOptions())
 }

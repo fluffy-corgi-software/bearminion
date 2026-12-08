@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import type { PageDraft } from '../../draft.js'
 import type { ContentTypeInfo } from '../../api-types.js'
@@ -32,6 +33,8 @@ export function PageForm({
   onDuplicateSection,
   onRemoveSection,
   onAddSection,
+  terms,
+  archiveWords,
 }: {
   page: PageDraft
   labels: Record<string, string>
@@ -42,8 +45,8 @@ export function PageForm({
   onChange: (page: PageDraft) => void
   /** False when the slug cannot change: renaming is turned off, or the document has a fixed address. */
   canRename: boolean
-  /** What is open: a page (the home and 404 pages included), an entry of a declared type, a single, or a listing page. */
-  kind?: 'page' | 'entry' | 'single' | 'listing'
+  /** What is open: a page (the home and 404 pages included), an entry of a declared type, a single, a listing page, or a taxonomy's archive template. */
+  kind?: 'page' | 'entry' | 'single' | 'listing' | 'archive'
   /** Why the slug cannot change, when `canRename` is false. */
   fixedReason?: string
   /** The document's address when it is not `/<slug>`. */
@@ -60,12 +63,19 @@ export function PageForm({
   onDuplicateSection: (id: string) => void
   onRemoveSection: (id: string) => void
   onAddSection: (anchor: DOMRect) => void
+  /** The entry's Terms group, drawn after its fields. */
+  terms?: ComponentChildren
+  /**
+   * An archive's search words: the term's, not the template's. The SEO card previews these; Edit SEO still edits what
+   * every archive shares (social image, indexing).
+   */
+  archiveWords?: { title: string; seo: { title: string; description: string } }
 }) {
   const [sectionDrag, setSectionDrag] = useState<{ from: number; over: number; mode: 'before' | 'after' } | null>(null)
   // Only a page can be the home page or a system page: an entry called `index` is just an entry.
   const isHome = kind === 'page' && page.slug === 'index'
   const isSystem = kind === 'page' && isSystemPage(page.slug)
-  const heading = { page: 'Page', entry: 'Entry', single: 'Page', listing: 'Listing page' }[kind]
+  const heading = { page: 'Page', entry: 'Entry', single: 'Page', listing: 'Listing page', archive: 'Archive template' }[kind]
   // Only a page or an entry at its own address can be a draft. A type with its own `draft` field gets the same control,
   // stored in that field, so the build and the lists read it as they always did.
   const draftField = kind === 'entry' && hasDraftField(fields)
@@ -79,24 +89,45 @@ export function PageForm({
         <p class="bm-group">
           {heading} · {page.title}
         </p>
-        <Field label="Title" path="title" value={page.title} onChange={(value) => onChange({ ...page, title: value })} />
-        <Field
-          label="Slug"
-          path="slug"
-          value={page.slug}
-          onChange={(value) => onChange({ ...page, slug: value })}
-          disabled={isHome || isSystem || !canRename}
-          mono={isHome || isSystem || !canRename}
-          hint={
-            isHome
-              ? 'The home page is served at / and keeps the slug index.'
-              : isSystem
-                ? 'A system page: the site serves it for unknown addresses, so its slug is fixed and it stays out of search results.'
-                : canRename
-                  ? undefined
-                  : (fixedReason ?? 'Renaming pages is turned off for this site, so this address stays as it is.')
-          }
-        />
+        {kind !== 'archive' && (
+          <Field label="Title" path="title" value={page.title} onChange={(value) => onChange({ ...page, title: value })} />
+        )}
+        {kind === 'listing' && (
+          <label class="bm-label">
+            Description
+            <textarea
+              rows={2}
+              data-path="description"
+              value={page.description ?? ''}
+              onInput={(event) => {
+                // Empty is stored as no description at all, so a listing that never had one saves as it was.
+                const value = event.currentTarget.value
+                const { description: _description, ...rest } = page
+                onChange(value.trim() === '' ? rest : { ...rest, description: value })
+              }}
+            />
+            <span class="bm-hint">Shown under the title, above the list. Empty: nothing there.</span>
+          </label>
+        )}
+        {kind !== 'archive' && (
+          <Field
+            label="Slug"
+            path="slug"
+            value={page.slug}
+            onChange={(value) => onChange({ ...page, slug: value })}
+            disabled={isHome || isSystem || !canRename}
+            mono={isHome || isSystem || !canRename}
+            hint={
+              isHome
+                ? 'The home page is served at / and keeps the slug index.'
+                : isSystem
+                  ? 'A system page: the site serves it for unknown addresses, so its slug is fixed and it stays out of search results.'
+                  : canRename
+                    ? undefined
+                    : (fixedReason ?? 'Renaming pages is turned off for this site, so this address stays as it is.')
+            }
+          />
+        )}
         {hasStatus && (
           <div class="bm-stack bm-stack-tight">
             <Segmented
@@ -152,10 +183,16 @@ export function PageForm({
           onDeleted={onDeleted ?? (() => {})}
         />
       )}
+      {terms}
       <div class="bm-stack">
         <p class="bm-group">SEO</p>
         <SeoCard
-          page={page}
+          page={archiveWords ? { ...page, title: archiveWords.title, seo: { ...page.seo, ...archiveWords.seo } } : page}
+          note={
+            archiveWords
+              ? 'The title and description are the term\u2019s: change them in its taxonomy. Edit SEO sets what every archive shares, like the social image and indexing.'
+              : undefined
+          }
           siteName={siteName}
           siteUrl={siteUrl}
           siteOgImage={siteOgImage}

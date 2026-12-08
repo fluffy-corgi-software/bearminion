@@ -88,11 +88,12 @@ The toolbar stays visible while the section is in view. When the section top scr
 
 ### The navigation
 
-The left column has four groups:
+The left column has four groups, and a fifth, **Taxonomies**, on a site that declares any:
 
 | Group | Items |
 | --- | --- |
 | Content | **Pages**, then one item for every multi content type the site declares (see [Content types](content-types.md)), then **Media** and **[History](#history)**. Each content item shows how many documents it has |
+| Taxonomies | One item per [taxonomy](taxonomies.md) (Categories, Tags), with how many terms it has. Only on a site that declares taxonomies |
 | Layout | **Navigation**, **Footer** |
 | Settings | **Site**, **Design**, **SEO** |
 | Developer | **[Site status](#site-status)** |
@@ -132,6 +133,8 @@ It starts at 352px. Drag its left edge, use the arrow keys on it (16px a step, H
 **Translations**, on a site with more than one language: the open page in each other language. A linked translation opens with a click. For a missing one, **Add translation** copies the page there as a draft with the title and address you give it, and **Link existing…** links a page that is already there. **Unlink this page from its translations** takes it out of the set. Adding or linking also writes the open page, so save it first. See [Locales](locales.md).
 
 **Fields.** When the document belongs to a content type with fields of its own (a post's date, excerpt and cover), they follow. An optional field you empty is removed from the file.
+
+**Terms.** When the entry's content type uses [taxonomies](taxonomies.md): a searchable picker per taxonomy: type to find a term (accents and case aside; a term with parents is listed by its path, Culture › Theatre), pick it with a click or Enter, and remove a chosen term with its ×. Where the entry takes one term, a new pick replaces it. In a flat taxonomy (tags), a word no term matches can be added with **Add “…”**: the new term is written with the entry when it is saved, in the same commit or pull request. Categories and other hierarchical taxonomies are added to under Taxonomies, where each term finds its place in the tree. A required taxonomy is marked so, and a published entry cannot be saved without one of its terms; a draft can. A slug the entry names that is no term (a term deleted by hand, a taxonomy the type no longer uses) is shown with **Remove**, never dropped on its own. **Manage …** opens the taxonomy's screen to add a term that is missing. The terms are saved with the entry.
 
 **Sections.** The page's sections in order. Click a row to open it on the Section tab. Hover a row for move up, move down, duplicate, settings and remove, or drag it by its grip. **Add section** opens the section picker.
 
@@ -195,7 +198,17 @@ A content listing, Media and the settings screens cover the page and the inspect
 - Hover a row for **Edit**, **Duplicate** (a draft copy called “… (copy)” at `<slug>-copy`), **View** (the page in a new tab) and **Delete**. Select rows with their checkboxes to delete several. The home and 404 pages, singles, listing pages and the open document are never deleted, and a type that turns deleting off has no Delete at all. Deleting asks first and removes the file at once, not on the next save.
 - Ten rows a page.
 
-A listing page and a single are marked `listing` and `single`: their content is edited like any page, but their address is set in the content model. Unsaved drafts, undo steps and saved versions are kept per document, so the page `contact` and the post `contact` never mix.
+A listing page and a single are marked `listing` and `single`: their content is edited like any page, but their address is set in the content model. A listing page also has a **Description**, shown under its title above the list; its sections come under the list. On a term's archive address the editor opens the taxonomy's **archive template**: its sections (under the list) and shared SEO apply to every term's archive, while the title and description are the term's, edited under Taxonomies. See [Taxonomies](taxonomies.md). Unsaved drafts, undo steps and saved versions are kept per document, so the page `contact` and the post `contact` never mix.
+
+#### Taxonomies
+
+![A taxonomy's screen: its terms with how many entries use each.](images/editor-taxonomy.webp)
+
+A taxonomy's terms, each parent followed by the terms under it, with how many pages and entries of this language use each ("Used by 3 entries", "Not used"). The line under the title says which content types use the taxonomy and how. **New term** asks for a title, a description and, in a hierarchical taxonomy, a parent (at most three levels; terms that would go deeper are not offered). Where the taxonomy has archive pages it also asks for the key and the archive's SEO (title, meta description, hide from search engines); on a site with more than one language, for the translation key. A hover on a term shows **Edit** and **Delete**. Changing a title never touches an entry. A term that entries use is not deleted, re-keyed or moved to another parent: the dialog names the entries.
+
+The **key** is the term's slug, the part entries store. It is made from the title when the term is created and never changes with the title afterwards. It is shown only when the taxonomy has archive pages, where it is the term's address.
+
+A term that pages or entries use is not deleted, and its key does not change: the editor says how many use it and lists them, so you can choose another term for them first. A term with terms under it is not deleted either. In the hosted editor's pull-request mode the count leaves out edits still waiting in open pull requests, and the screen says so.
 
 #### Media
 

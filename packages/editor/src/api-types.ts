@@ -61,14 +61,56 @@ export interface ContentTypeInfo {
   listing?: { slug: string; perPage: number; path: string } | null
   rename?: boolean
   delete?: boolean
+  /** Multi types only: the taxonomies the type binds, in the order the type declares them. */
+  taxonomies?: TaxonomyBindingInfo[]
+}
+
+/** How a type uses a taxonomy: `taxonomies` of a multi type in `GET /types`. */
+export interface TaxonomyBindingInfo {
+  taxonomy: string
+  required: boolean
+  multiple: boolean
+  /** The archive's address segment, or null when the terms have no pages under this type. */
+  archive: string | null
+  noindex: boolean
+}
+
+/** `GET /taxonomies`: a taxonomy and the types that bind it. */
+export interface TaxonomyInfo {
+  id: string
+  label: string
+  hierarchical: boolean
+  types: (Omit<TaxonomyBindingInfo, 'taxonomy'> & { type: string; label: string })[]
+}
+
+/** A term as `GET /taxonomies/:id/terms` lists it. */
+export interface TermInfo {
+  slug: string
+  title: string
+  description?: string
+  parent?: string
+  translation?: string
+  seo?: { title: string; description: string; noindex?: boolean; nofollow?: boolean }
+  /** Pages and entries of this language that name the term. */
+  used?: number
+}
+
+/** `409 term_in_use`: who still names the term. */
+export interface TermInUse {
+  count: number
+  usedBy: { type: string; slug: string; title: string }[]
+  /** Pull-request mode: entries waiting in open pull requests were not counted. */
+  pendingNotCounted?: boolean
 }
 
 /** `GET /document?path=…`: the document an address shows, and what it is. */
 export interface DocumentAt<TDocument = unknown> {
   /** Id of the content type. The home and 404 pages answer as `pages`. */
   type: string
-  kind: 'entry' | 'single' | 'listing'
-  /** The entry's slug, the single's address segment, or the listing's slug. */
+  kind: 'entry' | 'single' | 'listing' | 'archive'
+  /** An archive: the taxonomy whose archive template `document` is. `type` is the type whose entries it lists. */
+  taxonomy?: string
+  /** The entry's slug, the single's address segment, the listing's slug, or an archive's term. */
   slug: string
   /** The page number, for a listing. */
   page?: number
@@ -160,6 +202,10 @@ export interface SaveRequest<TPage = unknown, TSite = unknown> {
     listing?: boolean
     /** Slug the page is stored under now. When `document.slug` differs, the page is renamed. A single and a listing page need none. */
     from?: string
+    /** The id of a taxonomy when `document` is its archive template. */
+    archive?: string
+    /** Terms of flat taxonomies to create with an entry that names them (a tag typed in its picker). */
+    newTerms?: { taxonomy: string; slug: string; title: string }[]
     document: TPage
   }
   site?: TSite

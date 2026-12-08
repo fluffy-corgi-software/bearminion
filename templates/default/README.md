@@ -196,6 +196,10 @@ The site's own images (`logo.png`, `favicon.png`, `og.png`, `hero.png`) live in 
 
 The style guide at `/style-guide` renders every typography size and button variant. `/variants` renders every section, header, and footer variant. `/section-preview/<section>/<variant>` (such as `/section-preview/text-image/right`) renders one section alone with its default content: the docs show these pages live. They live in `src/dev/` and only `npm run dev` serves them (the `devPages` integration in `astro.config.ts`), so they never reach the built site. Delete that integration and the folder if you do not want them.
 
+## Categories and tags
+
+A content type can file its entries under taxonomies: `npx bearminion add taxonomy categories --hierarchical --to blog --archive category`. Each term is a file in `content/taxonomies/<id>/`, an entry keeps its term slugs in `terms`, and with `archive` each term with entries gets pages at `/blog/category/<term>` (a category under others at its whole path, `/blog/category/culture/theatre`), drawn by `src/pages/[...slug].astro` with `EntryList.astro` like a listing, then the sections of the taxonomy's archive template. An entry's page has `EntryHeader.astro` (its terms link to their archives) and `EntryNav.astro` (previous and next). `getContent()` in `src/lib/content.ts` returns the terms and archive templates. See [Taxonomies](https://docs.bearminion.com/taxonomies/).
+
 ## Languages
 
 The site is in one language until you add another: `npx bearminion add locale de`. Each other language keeps its pages in `content/<code>/` and is published under `/<code>/`, with `site.<code>.json` changing the texts and links of `site.json`. `Seo.astro` adds `hreflang` links between pages that share a `translation` key, `createSitemapAlternates` in `astro.config.ts` lists them in the sitemap, and `LanguageSwitcher.astro` sits in the header once `languageSwitcher` is on in `site.json`. The theme's own texts (Skip to content, Previous, Next) are in `src/i18n/<code>.json`, read through `src/lib/i18n.ts`. See [Locales](https://docs.bearminion.com/locales/).

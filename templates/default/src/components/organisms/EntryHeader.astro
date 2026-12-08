@@ -1,0 +1,84 @@
+---
+import type { Entry, EntryContext } from 'bearminion'
+import Typography from '../atoms/Typography.astro'
+import MediaFrame from '../molecules/MediaFrame.astro'
+
+/**
+ * The top of an entry's page (a blog post): a link back to the listing, the date, the title and the excerpt, the
+ * cover, and the terms it is filed under, each a link to its archive. It reads `date`, `excerpt` and `cover` when the
+ * type declares fields by those names. The entry's sections follow it. Yours to change.
+ */
+interface Props {
+  entry: Entry
+  context: EntryContext
+  /** The site's language, for the date. */
+  lang: string
+}
+
+const { entry, context, lang } = Astro.props
+const fields = entry.fields ?? {}
+const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
+const rawDate = text(fields.date)
+const parsed = rawDate ? new Date(rawDate) : undefined
+const date =
+  rawDate && parsed && !Number.isNaN(parsed.getTime())
+    ? { iso: rawDate, label: new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(parsed) }
+    : undefined
+const excerpt = text(fields.excerpt)
+const coverValue = fields.cover as { src?: unknown; alt?: unknown; hidden?: unknown } | string | undefined
+const cover =
+  typeof coverValue === 'string' && coverValue !== ''
+    ? { src: coverValue, alt: '' }
+    : typeof coverValue === 'object' && coverValue !== null && typeof coverValue.src === 'string' && coverValue.hidden !== true
+      ? { src: coverValue.src, alt: text(coverValue.alt) ?? '' }
+      : undefined
+const chip =
+  'inline-flex items-center rounded-full px-3 py-1 font-mono text-[0.75rem] tracking-[0.04em] ring-1 ring-inset ring-[color-mix(in_oklch,var(--fg)_14%,transparent)]'
+---
+
+<header data-entry-header class="relative overflow-clip">
+  <div class="section-container pb-0!">
+    <div class="mx-auto flex max-w-[42rem] flex-col gap-6">
+      <p class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[0.75rem] tracking-[0.06em] text-muted">
+        {context.listing && <a href={context.listing.path} class="text-link underline-offset-4 hover:underline">← {context.listing.title}</a>}
+        {
+          date && (
+            <>
+              {context.listing && <span aria-hidden="true">·</span>}
+              <time datetime={date.iso}>{date.label}</time>
+            </>
+          )
+        }
+      </p>
+      <Typography as="h1" size="h2-md" class="text-balance">
+        {entry.title}
+      </Typography>
+      {
+        excerpt && (
+          <Typography as="p" size="lead" color="muted">
+            {excerpt}
+          </Typography>
+        )
+      }
+      {
+        context.terms.length > 0 && (
+          <ul class="flex flex-wrap gap-2" data-entry-terms>
+            {context.terms.map((term) => (
+              <li>
+                {/* A category under others reads as its path: Culture › Theatre. */}
+                {term.path ? (
+                  <a href={term.path} class={`${chip} transition-colors hover:bg-[color-mix(in_oklch,var(--fg)_6%,transparent)]`}>
+                    {[...term.parents.map((parent) => parent.title), term.title].join(' › ')}
+                  </a>
+                ) : (
+                  <span class={chip}>{[...term.parents.map((parent) => parent.title), term.title].join(' › ')}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      {cover && <MediaFrame src={cover.src} alt={cover.alt} aspectClass="aspect-[16/9]" class="mt-4 ring-line" />}
+    </div>
+  </div>
+</header>

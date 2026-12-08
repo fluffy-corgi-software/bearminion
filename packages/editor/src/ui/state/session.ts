@@ -11,6 +11,8 @@ import {
   getImages,
   getPages,
   getSite,
+  getTaxonomies,
+  getTerms,
   getTypes,
   saveDraft,
   setRequestLocale,
@@ -103,6 +105,9 @@ export function localeOfPath(locales: { default: string; list: readonly string[]
   return found ?? null
 }
 
+/** Where the session keeps the last content model it loaded, per tab. */
+const MODEL_KEY = 'bearminion:model'
+
 /** Loading, saving, and leaving the page: the editor's conversation with the dev server and the browser. */
 export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, drafts: LocalDrafts) {
   let ready = false
@@ -133,25 +138,31 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       setRequestLocale(first.ok ? localeOfPath(first.value.locales, normalizePathname(location.pathname)) : null)
       localeKnown = true
     }
-    const [schemaRes, siteRes, listRes, imageRes, openedRes, typesRes] = await Promise.all([
+    const [schemaRes, siteRes, listRes, imageRes, openedRes, typesRes, taxonomiesRes] = await Promise.all([
       getCatalog(),
       getSite(),
       getPages(),
       getImages(),
       getDocumentAt(location.pathname),
       getTypes(),
+      getTaxonomies(),
     ])
     if (seq !== loadSeq) return
     const types = typesRes.ok ? typesRes.value.types : []
     const declared = types.filter((type) => type.kind === 'multi' && !type.builtIn)
-    const lists = await Promise.all(declared.map((type) => getEntries(type.id)))
+    // An API from before taxonomies answers 404: no taxonomies, nothing to pick.
+    const taxonomies = taxonomiesRes.ok ? taxonomiesRes.value.taxonomies : []
+    const [lists, termLists] = await Promise.all([
+      Promise.all(declared.map((type) => getEntries(type.id))),
+      Promise.all(taxonomies.map((taxonomy) => getTerms(taxonomy.id))),
+    ])
     if (seq !== loadSeq) return
     const entries = Object.fromEntries(declared.map((type, index) => [type.id, lists[index]?.ok ? lists[index].value.entries : []]))
     const opened = openedRes.ok ? openedRes.value : null
     const slug = opened?.slug ?? slugFromPath(location.pathname)
     // A listing page's document has no slug of its own. The draft carries the listing's, so it reads like any page.
     const pageRes: { ok: true; value: PageDraft } | { ok: false } = opened
-      ? { ok: true, value: opened.kind === 'listing' ? { ...opened.document, slug } : opened.document }
+      ? { ok: true, value: opened.kind === 'listing' || opened.kind === 'archive' ? { ...opened.document, slug } : opened.document }
       : { ok: false }
     const queued = edits.takePending()
     const flushed = applyPendingEdits(pageRes.ok ? pageRes.value : null, siteRes.ok ? siteRes.value : null, queued)
@@ -168,9 +179,19 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
         const locale = currentLocale()
         if (typeof projectId === 'string' && projectId !== '') doc.projectId.value = locale === null ? projectId : `${projectId}~${locale}`
       }
-      doc.ref.value = opened ? { type: opened.type, kind: opened.kind } : { type: 'pages', kind: 'entry' }
+      doc.ref.value = opened
+        ? { type: opened.type, kind: opened.kind, ...(opened.taxonomy ? { taxonomy: opened.taxonomy } : {}) }
+        : { type: 'pages', kind: 'entry' }
       doc.savedSlug.value = slug
       doc.types.value = types
+      doc.taxonomies.value = taxonomies
+      doc.terms.value = Object.fromEntries(
+        taxonomies.flatMap((taxonomy, index) => {
+          const listed = termLists[index]
+          return listed?.ok ? [[taxonomy.id, listed.value.terms] as const] : []
+        }),
+      )
+      doc.newTerms.value = {}
       if (listRes.ok) doc.pages.value = [...listRes.value.pages, ...typeDocuments(types, entries)]
       if (imageRes.ok) {
         doc.images.value = imageRes.value.images
@@ -191,6 +212,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       ui.draftOffer.value = queued.length > 0 ? null : drafts.readOffer(doc.draftId.peek(), nextPage ? savedPageJson : '', savedSiteJson)
       if (drafts.foreignSave(doc.draftId.peek())) ui.toasts.warning('Another tab saved this page.', { key: 'foreign-save' })
     })
+    if (typesRes.ok) rememberModel(types, taxonomies)
     ready = true
     markReady()
     document.documentElement.setAttribute('data-bearminion-ready', '')
@@ -199,7 +221,33 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   /** Load the page at the current URL. */
   function start() {
     doc.savedSlug.value = slugFromPath(location.pathname)
+    rememberedModel()
     void load()
+  }
+
+  /**
+   * The types and taxonomies the last load in this tab found. A save in hosted mode reloads the page, and the API can
+   * take seconds to answer: until it does, the sidebar keeps its Blog and Taxonomies links instead of losing them.
+   */
+  function rememberedModel() {
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(MODEL_KEY) ?? 'null') as { types?: unknown; taxonomies?: unknown } | null
+      if (!stored || !Array.isArray(stored.types) || !Array.isArray(stored.taxonomies)) return
+      batch(() => {
+        doc.types.value = stored.types as typeof doc.types.value
+        doc.taxonomies.value = stored.taxonomies as typeof doc.taxonomies.value
+      })
+    } catch {
+      // No storage, or something unreadable in it: the sidebar fills in when the load does.
+    }
+  }
+
+  function rememberModel(types: unknown, taxonomies: unknown) {
+    try {
+      sessionStorage.setItem(MODEL_KEY, JSON.stringify({ types, taxonomies }))
+    } catch {
+      // Storage full or blocked: the next reload simply waits for the API.
+    }
   }
 
   async function untilReady(): Promise<boolean> {
@@ -233,10 +281,23 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     }
     const saved = result.value
     // The server answers a listing page as it is stored, without the slug the draft carries.
-    const savedPage = saved.page ? (kind === 'listing' ? { ...saved.page, slug: from } : saved.page) : null
+    const savedPage = saved.page ? (kind === 'listing' || kind === 'archive' ? { ...saved.page, slug: from } : saved.page) : null
     if (savedPage && savedPage.slug !== from) {
       doc.savedSlug.value = savedPage.slug
       drafts.publishSaved('page')
+    }
+    const created = Object.keys(doc.newTerms.peek())
+    if (created.length > 0) {
+      doc.newTerms.value = {}
+      // The new terms are files now: list them with the rest, counted.
+      void Promise.all(created.map((id) => getTerms(id))).then((lists) => {
+        const next = { ...doc.terms.peek() }
+        created.forEach((id, index) => {
+          const listed = lists[index]
+          if (listed?.ok) next[id] = listed.value.terms
+        })
+        doc.terms.value = next
+      })
     }
     batch(() => {
       doc.markSaved(savedPage, saved.site ?? null)
@@ -250,13 +311,22 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
 
   /** The open document as `/save` takes it: an entry with the slug it is stored under, a single, or a listing page. */
   function pagePayload(document: PageDraft, from: string) {
-    const { type, kind } = doc.ref.peek()
+    const { type, kind, taxonomy } = doc.ref.peek()
     if (kind === 'single') return { type, document }
+    if (kind === 'archive' && taxonomy) {
+      const { slug: _term, ...template } = document
+      return { archive: taxonomy, document: template as PageDraft }
+    }
     if (kind === 'listing') {
       const { slug: _address, ...listing } = document
       return { type, listing: true, document: listing as PageDraft }
     }
-    return type === 'pages' ? { from, document } : { type, from, document }
+    // Tags typed into the pickers go with the entry; the server writes those the entry still names.
+    const newTerms = Object.entries(doc.newTerms.peek()).flatMap(([taxonomy, list]) =>
+      list.map((term) => ({ taxonomy, slug: term.slug, title: term.title })),
+    )
+    const pending = newTerms.length > 0 ? { newTerms } : {}
+    return type === 'pages' ? { from, document, ...pending } : { type, from, document, ...pending }
   }
 
   async function save(): Promise<SaveOutcome> {

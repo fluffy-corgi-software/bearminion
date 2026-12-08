@@ -7,7 +7,7 @@
       "props": {
         "badge": {
           "href": "https://github.com/langehelp-software/bearminion/releases",
-          "tag": "BearMinion 1.27",
+          "tag": "BearMinion 1.28",
           "text": "Section spacing: None, Half or Full"
         },
         "button": false,
@@ -263,7 +263,7 @@
             "title": "Saves are commits"
           },
           {
-            "description": "`npx bearminion add blog`: dated posts with a cover and a draft switch, a paginated listing, and sitemap entries.",
+            "description": "`npx bearminion add blog`: dated posts with a cover and a draft switch, a paginated listing, and sitemap entries. Categories and tags with `add taxonomy`.",
             "title": "Blogs without a plugin"
           },
           {
@@ -289,7 +289,7 @@
             "title": "Content is a file"
           },
           {
-            "code": "$ npx bearminion add pricing     # tiers, table or single\n$ npx bearminion add blog        # posts at /blog/<slug>, newest first\n$ npx bearminion add form        # Contact section + your own handler\n$ npx bearminion add hosted      # online editor next to your site\n$ npx bearminion status          # which starter files are outdated\n$ npx bearminion check form      # what keeps the form from sending",
+            "code": "$ npx bearminion add pricing     # tiers, table or single\n$ npx bearminion add blog        # posts at /blog/<slug>, newest first\n$ npx bearminion add taxonomy    # categories and tags, with archives\n$ npx bearminion add form        # Contact section + your own handler\n$ npx bearminion add hosted      # online editor next to your site\n$ npx bearminion status          # which starter files are outdated\n$ npx bearminion check form      # what keeps the form from sending",
             "description": "Sections, blogs, forms, online editing. Nothing is downloaded; it ships in the package.",
             "file": "terminal",
             "title": "One command each"
@@ -421,6 +421,19 @@
         "releases": [
           {
             "items": [
+              "Categories and tags: npx bearminion add taxonomy categories --to blog. Editors add the terms, posts are filed from their Page tab.",
+              "A term in use is not deleted or renamed. The editor names the posts that use it instead of leaving them pointing at nothing.",
+              "Optional archive pages at the term's full path, /blog/category/culture/theatre, with one template of sections per taxonomy. Sites without taxonomies or listing pages build byte for byte as before."
+            ],
+            "link": {
+              "href": "https://github.com/langehelp-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1280",
+              "label": "Read more on GitHub"
+            },
+            "title": "Categories and tags",
+            "version": "1.28"
+          },
+          {
+            "items": [
               "Any number of languages: npx bearminion add locale de, and German pages live at /de/. Your own language keeps every address it had.",
               "Translate a page, link one that exists, or write a page in one language only. hreflang and the sitemap follow.",
               "A language switcher, off until you turn it on, so you can publish a language before you show it."
@@ -444,19 +457,6 @@
             },
             "title": "Two kinds of history",
             "version": "1.26"
-          },
-          {
-            "items": [
-              "Every section gets top and bottom spacing in the editor: None, Half or Full of its own padding, repainted as you click.",
-              "Set both to None on two sections of the same tone and they join into one band.",
-              "Pages saved before stay as they were: a section without a setting keeps its full padding."
-            ],
-            "link": {
-              "href": "https://github.com/langehelp-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1250",
-              "label": "Read more on GitHub"
-            },
-            "title": "Section spacing",
-            "version": "1.25"
           }
         ]
       },
@@ -746,7 +746,7 @@
           "https://www.npmjs.com/package/bearminion"
         ],
         "softwareRequirements": "Node.js 22.12 or later, Astro 7.3 or later",
-        "softwareVersion": "1.27.0",
+        "softwareVersion": "1.28.0",
         "url": "https://bearminion.com/"
       }
     ],

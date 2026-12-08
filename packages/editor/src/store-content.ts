@@ -17,8 +17,31 @@ import type { ContentModel } from './model.js'
 import { type Page, createPageSchema, createTolerantPageSchema, slugSchema, withoutOrphanSections } from './page.js'
 import { localeStore } from './locale-context.js'
 import { localePath, localizeSite, resolveLocales } from './locales.js'
-import { type Alternate, type Route, emptySingle, listedEntries, listingRoute, matchPath, normalizePath } from './routing.js'
+import {
+  type Alternate,
+  type EntryContext,
+  type Route,
+  archivePath,
+  entryContextOf,
+  archiveRoute,
+  emptySingle,
+  listedEntries,
+  listingRoute,
+  matchPath,
+  normalizePath,
+} from './routing.js'
 import { type ContentStore, SITE_KEY, pageKey } from './store-core.js'
+import {
+  ARCHIVE_MIGRATION_TYPE,
+  type Term,
+  TaxonomiesError,
+  archiveKey,
+  createTermSchema,
+  resolveTaxonomies,
+  termAncestors,
+  termKey,
+  termPath,
+} from './taxonomies.js'
 
 /*
  * The site's own pages, read from a ContentStore at request time: what a hosted editor needs to draw a page from the
@@ -45,6 +68,17 @@ export interface StoreContent {
    * in each language, otherwise that language's home page. Empty for a site in one language.
    */
   getAlternates(route: Route): Promise<Alternate[]>
+  /**
+   * The terms of a declared taxonomy in a locale (default: the default locale), in file name order, checked the way the
+   * build checks them. Throws when `taxonomy` is not declared.
+   */
+  getTerms(taxonomy: string, locale?: string): Promise<Term[]>
+  /**
+   * The link back to the listing, the previous and next entries and the terms (with their archives) of the entry `route`
+   * shows, read from the store with drafts, like {@link StoreContent.getRoute}. Undefined for anything but an entry of a
+   * declared multi type. See `entryContext`.
+   */
+  getEntryContext(route: Route): Promise<EntryContext | undefined>
 }
 
 export interface StoreContentOptions {
@@ -84,6 +118,30 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
       return localizeSite(model.site, site as never, await main.readRaw(`site.${locale}.json`), locale)
     },
     getPage: (slug) => main.getPage(slug),
+    getTerms: (taxonomy, locale) => readerOf(locale).getTerms(taxonomy),
+    async getEntryContext(route) {
+      if (route.kind !== 'page') return undefined
+      const types = resolveTypes(model)
+      const type = types.get(route.type)
+      if (type?.kind !== 'multi' || type === types.pages) return undefined
+      const reader = readerOf(route.locale)
+      const taxonomies = resolveTaxonomies(model)
+      const [entries, listing, locale, termLists] = await Promise.all([
+        reader.entriesOf(type),
+        type.listing ? reader.listingOf(type) : undefined,
+        reader.siteLang(),
+        Promise.all(type.taxonomies.map((binding) => reader.getTerms(binding.taxonomy))),
+      ])
+      return entryContextOf({
+        type,
+        labels: new Map(taxonomies.list.map((taxonomy) => [taxonomy.id, taxonomy.label] as const)),
+        listed: listedEntries(type, entries, { locale, drafts: true }),
+        terms: Object.fromEntries(type.taxonomies.map((binding, index) => [binding.taxonomy, termLists[index] ?? []])),
+        listing,
+        entry: route.page,
+        at: (path) => at(route.locale, path),
+      })
+    },
     async getRoute(pathname) {
       const { code, rest } = split(pathname)
       const route = await readerOf(code).getRoute(rest)
@@ -109,6 +167,15 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
         } else if (type?.kind === 'multi' && route.kind === 'listing') {
           const there = await reader.getRoute(route.path.slice(route.locale === locales.default ? 0 : route.locale.length + 1) || '/')
           if (there) path = at(code, there.path)
+        } else if (type?.kind === 'multi' && route.kind === 'archive') {
+          const key = route.term.translation
+          const twin = key === undefined ? undefined : (await reader.getTerms(route.taxonomy)).find((term) => term.translation === key)
+          const binding = type.taxonomies.find((item) => item.taxonomy === route.taxonomy)
+          if (twin && binding?.archive) {
+            const twinTerms = await reader.getTerms(route.taxonomy)
+            const there = await reader.getRoute(archivePath(type, binding.archive, termPath(twinTerms, twin.slug), route.pagination.page))
+            if (there) path = at(code, there.path)
+          }
         } else if (type?.kind === 'multi' && route.page.translation !== undefined) {
           const match = (await reader.entriesOf(type)).find((entry) => entry.translation === route.page.translation)
           if (match) path = at(code, entryPath(type, match.slug))
@@ -123,8 +190,10 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
 /** `route`, read in another locale's store, with its addresses in that locale and its `locale` set. */
 function relocate(route: Route, code: string, at: (path: string) => string): Route {
   if (route.kind === 'page') return { ...route, path: at(route.path), locale: code }
+  const ancestors = route.kind === 'archive' ? { ancestors: route.ancestors.map((item) => ({ ...item, path: at(item.path) })) } : {}
   return {
     ...route,
+    ...ancestors,
     locale: code,
     path: at(route.path),
     entries: route.entries.map((entry) => ({ ...entry, path: at(entry.path) })),
@@ -188,9 +257,41 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
     return upgraded.value
   }
 
+  const taxonomies = resolveTaxonomies(model)
+
+  /** Every term of a taxonomy, checked like the build checks them: schema, then parents. */
+  async function getTerms(id: string): Promise<Term[]> {
+    const taxonomy = taxonomies.get(id)
+    if (!taxonomy) throw new TaxonomiesError(`"${id}" is not a declared taxonomy.`)
+    // `_archive.json` beside the terms is the taxonomy's archive template, not a term.
+    const names = ((await store.list(taxonomy.dir)) ?? []).filter((name) => name.endsWith('.json') && !/^[._]/.test(name)).sort()
+    const schema = createTermSchema(taxonomy)
+    const terms: Term[] = []
+    for (const name of names) {
+      const key = termKey(taxonomy, name.slice(0, -'.json'.length))
+      const raw = await read(key, 'term', taxonomy.id)
+      if (raw === undefined) continue
+      const parsed = schema.safeParse(raw)
+      if (!parsed.success) throw new ContentValidationError(key, parsed.error.issues)
+      terms.push(parsed.data)
+    }
+    try {
+      termAncestors(taxonomy, terms)
+    } catch (error) {
+      if (!(error instanceof TaxonomiesError)) throw error
+      throw new ContentValidationError(taxonomy.dir, [{ path: ['parent'], message: error.message }])
+    }
+    return terms
+  }
+
   return {
     exists: (key: string) => store.exists(key),
     entriesOf,
+    getTerms,
+    siteLang,
+    /** A type's listing page document, or undefined while it was never saved. */
+    listingOf: (type: MultiType) =>
+      document<ListingDocument>(listingKey(type), createListingSchema(model.sections, orphans), LISTING_MIGRATION_TYPE),
     /** A file as it is, parsed, or undefined: a locale's site overrides carry no schema version to migrate. */
     async readRaw(key: string): Promise<unknown> {
       const text = await store.read(key)
@@ -232,6 +333,25 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
         if (type === types.pages && slug === types.home.slug) return undefined
         const page = await entryOf(type, entryKey(type, slug))
         return page && page.slug === slug ? { kind: 'page', type: type.id, path: normalizePath(pathname), page } : undefined
+      }
+      if (match.kind === 'archive') {
+        const { type, binding, term, page } = match
+        const taxonomy = taxonomies.get(binding.taxonomy)
+        const [entries, terms, locale, template] = await Promise.all([
+          entriesOf(type),
+          getTerms(binding.taxonomy),
+          siteLang(),
+          taxonomy
+            ? document<ListingDocument>(archiveKey(taxonomy), createListingSchema(model.sections, orphans), ARCHIVE_MIGRATION_TYPE)
+            : undefined,
+        ])
+        // Read in the editor: an archive shows before anything is filed under its term, so it can be set up.
+        const route = archiveRoute(type, binding, terms, term, listedEntries(type, entries, { locale, drafts: true }), page, {
+          ...(template ? { template } : {}),
+          keepEmpty: true,
+        })
+        // A term lives at its whole path only: `/blog/category/theatre` is not the archive of culture > theatre.
+        return route && route.path === normalizePath(pathname) ? route : undefined
       }
       const { type, page } = match
       const [entries, listing, locale] = await Promise.all([

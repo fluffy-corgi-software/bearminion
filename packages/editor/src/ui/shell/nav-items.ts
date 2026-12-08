@@ -1,5 +1,5 @@
-import type { ContentTypeInfo } from '../../api-types.js'
-import { listingType, listingView, type View } from '../../shell.js'
+import type { ContentTypeInfo, TaxonomyInfo } from '../../api-types.js'
+import { listingType, listingView, taxonomyView, type View } from '../../shell.js'
 import type { IconName } from '../icons.js'
 import type { DocumentRef, PageSummary } from '../types.js'
 
@@ -30,9 +30,16 @@ export function isPagesListed(item: PageSummary): boolean {
 
 /**
  * The navigation. Content types are read from the site, never hard-coded: Pages is built in, every multi type the
- * content model declares follows, then Media and the commit History.
+ * content model declares follows, then Media and the commit History. Taxonomies, when the site has any, get a group of
+ * their own after Content.
  */
-export function navGroups(types: readonly ContentTypeInfo[], documents: readonly PageSummary[], media: boolean): NavGroup[] {
+export function navGroups(
+  types: readonly ContentTypeInfo[],
+  documents: readonly PageSummary[],
+  media: boolean,
+  taxonomies: readonly TaxonomyInfo[] = [],
+  terms: Readonly<Record<string, readonly unknown[]>> = {},
+): NavGroup[] {
   const declared = types.filter((type) => type.kind === 'multi' && !type.builtIn)
   const content: NavItem[] = [
     { view: listingView('pages'), label: 'Pages', icon: 'file-text', count: documents.filter(isPagesListed).length },
@@ -45,8 +52,15 @@ export function navGroups(types: readonly ContentTypeInfo[], documents: readonly
     ...(media ? [{ view: 'media' as const, label: 'Media', icon: 'image' as const }] : []),
     { view: 'history', label: 'History', icon: 'history' },
   ]
+  const filing: NavItem[] = taxonomies.map((taxonomy) => ({
+    view: taxonomyView(taxonomy.id),
+    label: taxonomy.label,
+    icon: 'tag',
+    ...(terms[taxonomy.id] ? { count: terms[taxonomy.id]?.length } : {}),
+  }))
   return [
     { label: 'Content', items: content },
+    ...(filing.length > 0 ? [{ label: 'Taxonomies', items: filing }] : []),
     {
       label: 'Layout',
       items: [

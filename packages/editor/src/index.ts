@@ -95,9 +95,56 @@ export {
   siteOverlayIssues,
 } from './locales.js'
 export type { Dictionary, LocalesOptions, ResolvedLocales, TranslatorOptions } from './locales.js'
-export { findRoute, hreflangLinks, isDraft, matchPath, routeAlternates, siteRoutes } from './routing.js'
+export {
+  ARCHIVE_ENTRY,
+  ARCHIVE_FILE,
+  archiveKey,
+  TAXONOMIES_DIR,
+  TaxonomiesError,
+  createTermSchema,
+  defineTaxonomies,
+  entryTermsSchema,
+  resolveTaxonomies,
+  taxonomy,
+  termAncestors,
+  termPath,
+  MAX_TERM_DEPTH,
+  termKey,
+  termWarnings,
+  termWarningsMessage,
+  termsCollection,
+} from './taxonomies.js'
+export type {
+  EntryTerms,
+  ResolvedBinding,
+  ResolvedTaxonomies,
+  Taxonomies,
+  Taxonomy,
+  TaxonomyBinding,
+  TaxonomyOptions,
+  Term,
+  TermWarning,
+} from './taxonomies.js'
+export {
+  archiveEntries,
+  entryContext,
+  entryContextOf,
+  archivePath,
+  archiveRoute,
+  findRoute,
+  hreflangLinks,
+  isDraft,
+  matchPath,
+  routeAlternates,
+  siteRoutes,
+} from './routing.js'
 export type {
   Alternate,
+  ArchiveOptions,
+  EntryContext,
+  EntryContextInput,
+  EntryTerm,
+  ArchiveRoute,
   ListedEntry,
   ListingRoute,
   PageRoute,

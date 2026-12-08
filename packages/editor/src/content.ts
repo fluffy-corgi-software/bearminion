@@ -19,6 +19,7 @@ import { DEFAULT_CONTENT_DIR, type ContentModel } from './model.js'
 import { CONTENT_COLLECTIONS_MARKER } from './reload.js'
 import { createMigrator, type ContentMigrator, type DocumentKind } from './migrate.js'
 import { createPageSchema, createTolerantPageSchema } from './page.js'
+import { ARCHIVE_ENTRY, ARCHIVE_FILE, ARCHIVE_MIGRATION_TYPE, createTermSchema, resolveTaxonomies, termsCollection } from './taxonomies.js'
 
 export interface ContentCollectionsOptions {
   /** Directory that contains `site.json` and `pages/`. Default `content`, resolved from the project root. */
@@ -56,8 +57,9 @@ export interface ContentCollectionsOptions {
  * ```
  *
  * `types` has one collection per declared multi type, named by its id (entry id = slug), plus `bm-listings` (entry id =
- * type id) when a type has a listing page and `bm-singles` (entry id = type id) when the model declares singles. It is
- * empty for a model with no types, so the two collections above are all a site without types has.
+ * type id) when a type has a listing page, `bm-singles` (entry id = type id) when the model declares singles, and
+ * `bm-terms-<taxonomy>` (entry id = slug, and `_archive` for the taxonomy's archive template) per declared taxonomy. It is empty for a model with no types and no
+ * taxonomies, so the two collections above are all such a site has.
  *
  * `astro.config.ts` runs before Astro loads collections, so it keeps using `loadContent()`.
  */
@@ -121,6 +123,30 @@ export function contentCollections<TModel extends ContentModel>(model: TModel, o
         )
   ) as ReturnType<typeof createPageSchema<TModel['sections']>>
 
+  const taxonomies = resolveTaxonomies(model).list
+  const archiveSchema = upgraded(migrator, 'page', createListingSchema(model.sections, { tolerateOrphans }), ARCHIVE_MIGRATION_TYPE)
+  const termsOf = (base: string, name: string, taxonomy: (typeof taxonomies)[number]) => {
+    const termSchema = upgraded(migrator, 'term', createTermSchema(taxonomy), taxonomy.id)
+    types[name] = {
+      // The terms, and the taxonomy's archive template `_archive.json` beside them as the entry `_archive`: one
+      // collection, so a taxonomy whose template was never saved does not make Astro warn about an empty one.
+      loader: glob({
+        pattern: '*.json',
+        base: directoryUrl(path.join(base, taxonomy.dir)),
+        generateId: ({ entry, data }) => (entry === ARCHIVE_FILE ? ARCHIVE_ENTRY : String(data.slug)),
+      }),
+      // A term never has sections (its schema is strict), so a file with them is the template.
+      schema: z.unknown().transform((raw, ctx) => {
+        const archive = typeof raw === 'object' && raw !== null && 'sections' in raw
+        const result = (archive ? archiveSchema : termSchema).safeParse(raw)
+        if (result.success) return result.data
+        for (const issue of result.error.issues) ctx.issues.push({ code: 'custom', message: issue.message, path: issue.path, input: raw })
+        return z.NEVER
+      }),
+    }
+  }
+  for (const taxonomy of taxonomies) termsOf(contentDir, termsCollection(taxonomy.id), taxonomy)
+
   // Every other locale gets the same collections under its own names, from `content/<code>/`, plus its site overrides.
   const others = resolveLocales(model)?.others ?? []
   if (others.length > 0) {
@@ -160,6 +186,7 @@ export function contentCollections<TModel extends ContentModel>(model: TModel, o
         schema: upgraded(migrator, 'page', createListingSchema(model.sections, { tolerateOrphans }), LISTING_MIGRATION_TYPE),
       }
     }
+    for (const taxonomy of taxonomies) termsOf(localeDir, termsCollection(taxonomy.id, code), taxonomy)
     if (singles.length > 0) {
       types[localeCollection(code, 'singles')] = {
         loader: glob({

@@ -4,6 +4,8 @@ import type {
   CommitRequest,
   CommitResult,
   ContentTypeInfo,
+  TaxonomyInfo,
+  TermInfo,
   CreatePageRequest,
   DocumentAt,
   EntryListItem,
@@ -28,7 +30,10 @@ import type { Catalog, SiteDraft } from './types.js'
 export const API = '/__bearminion/api'
 
 /** A response body, or the issues that explain why there is none. Network failures land here too. */
-export type ApiResult<T> = { ok: true; value: T } | { ok: false; status: number; message: string; issues: ApiIssue[] }
+export type ApiResult<T> =
+  | { ok: true; value: T }
+  /** `body`: the whole answer, for routes whose problems carry more than a message (`409 term_in_use` names entries). */
+  | { ok: false; status: number; message: string; issues: ApiIssue[]; error?: string; body?: Record<string, unknown> }
 
 /** The locale the editor edits, when it is not the site's default: every request then carries `?locale=`. */
 let requestLocale: string | null = null
@@ -61,7 +66,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<ApiResult<T
   if (response.ok) return { ok: true, value: body as T }
   const problem = isProblem(body) ? body : null
   const message = problem?.message ?? `Request failed (${response.status}).`
-  return { ok: false, status: response.status, message, issues: problem?.issues?.length ? problem.issues : [{ path: '(root)', message }] }
+  return {
+    ok: false,
+    status: response.status,
+    message,
+    issues: problem?.issues?.length ? problem.issues : [{ path: '(root)', message }],
+    ...(problem ? { error: problem.error, body: problem as unknown as Record<string, unknown> } : {}),
+  }
 }
 
 function failure(status: number, message: string): ApiResult<never> {
@@ -133,6 +144,23 @@ export const linkTranslation = (body: { type: string; slug: string; locale: stri
 /** Take the entry out of its translation set. The others stay linked to each other. */
 export const unlinkTranslation = (body: { type: string; slug: string }) =>
   request<{ unlinked: string }>('/translations/unlink', sendJson('POST', body))
+
+/** The site's taxonomies and the types that bind them. */
+export const getTaxonomies = () => request<{ taxonomies: TaxonomyInfo[] }>('/taxonomies')
+const termsPath = (taxonomy: string) => `/taxonomies/${segment(taxonomy)}/terms`
+/** The terms of a taxonomy in the language being edited, each with how many entries use it. */
+export const getTerms = (taxonomy: string) => request<{ terms: TermInfo[]; pendingNotCounted?: boolean }>(termsPath(taxonomy))
+export const createTerm = (taxonomy: string, body: { slug: string; title: string; description?: string; parent?: string }) =>
+  request<TermInfo>(termsPath(taxonomy), sendJson('POST', body))
+export const saveTerm = (taxonomy: string, term: TermInfo) => {
+  const { used: _used, ...stored } = term
+  return request<TermInfo>(`${termsPath(taxonomy)}/${segment(term.slug)}`, sendJson('PUT', stored))
+}
+/** Refused with `term_in_use` (`TermInUse` in `body`) while entries use it, or `term_has_children`. */
+export const deleteTerm = (taxonomy: string, slug: string) =>
+  request<{ deleted: true; slug: string }>(`${termsPath(taxonomy)}/${segment(slug)}`, { method: 'DELETE' })
+export const renameTerm = (taxonomy: string, slug: string, next: string) =>
+  request<TermInfo>(`${termsPath(taxonomy)}/${segment(slug)}/rename`, sendJson('POST', { slug: next }))
 
 export const getGit = () => request<GitInfo>('/git')
 /** Whether the form handlers the sections post to exist in `src/forms`. */

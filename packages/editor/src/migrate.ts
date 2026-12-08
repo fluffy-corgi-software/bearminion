@@ -1,10 +1,10 @@
 /** Which kind of document a migration is upgrading. */
-export type DocumentKind = 'page' | 'site'
+export type DocumentKind = 'page' | 'site' | 'term'
 
 /**
  * Upgrades one document from version N to N + 1. Return the new document; do not mutate the input. `type` is the id of
- * the content type a `page` document belongs to (`pages`, `home`, `not-found`, or one the site declares); it is
- * undefined for the site, and `listing` for a type's listing page.
+ * the content type a `page` document belongs to (`pages`, `home`, `not-found`, or one the site declares), `listing` for a
+ * type's listing page, the taxonomy id for a `term`, and undefined for the site.
  */
 export type ContentMigration = (document: Record<string, unknown>, kind: DocumentKind, type?: string) => Record<string, unknown>
 

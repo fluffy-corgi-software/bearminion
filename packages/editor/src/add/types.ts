@@ -32,11 +32,13 @@ export function planTypes(
   registry: Registry,
   lock: LockFile,
   overwrite: boolean,
-  name: 'types' | 'locales' = 'types',
+  name: 'types' | 'locales' | 'taxonomies' = 'types',
 ): TypesPlan {
   const group = registry.groups?.[name]
   if (group === undefined) {
-    throw new Error(`This copy of bearminion has no ${name === 'types' ? 'content type' : 'locale'} files. Reinstall the package.`)
+    throw new Error(
+      `This copy of bearminion has no ${name === 'types' ? 'content type' : name === 'locales' ? 'locale' : 'taxonomy'} files. Reinstall the package.`,
+    )
   }
   const files: TypesFile[] = []
   // What the group's files import comes too: on a site whose starter files are older, the new ones would not build without it.

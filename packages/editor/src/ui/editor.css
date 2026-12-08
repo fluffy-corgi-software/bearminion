@@ -5746,3 +5746,151 @@ tbody .bm-tr-on:hover {
 .bm-translation-missing select {
   max-width: 100%;
 }
+
+/* Taxonomies: the entry's term pickers and the terms screen. */
+.bm-term-picker {
+  display: grid;
+  gap: 6px;
+}
+.bm-term-combo-field {
+  position: relative;
+}
+.bm-term-combo {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 1px solid var(--bm-border);
+  border-radius: 8px;
+  background: #fff;
+}
+.bm-term-combo:focus-within {
+  border-color: var(--bm-primary);
+  box-shadow: 0 0 0 3px var(--bm-primary-ring);
+}
+.bm-term-combo input,
+.bm-term-combo input:focus {
+  flex: 1 1 6rem;
+  height: 28px;
+  width: auto;
+  min-width: 6rem;
+  min-height: 28px;
+  border: 0;
+  padding: 0 4px;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.bm-chips {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bm-chip {
+  display: inline-flex;
+  flex: 0 1 auto;
+  font-family: inherit;
+  font-weight: 500;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 4px 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--bm-link) 12%, transparent);
+  font-size: 13px;
+}
+.bm-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.bm-chip-remove:hover,
+.bm-chip-remove:focus-visible {
+  background: color-mix(in oklch, var(--bm-link) 22%, transparent);
+}
+.bm-term-combo-list {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  right: 0;
+  left: 0;
+  max-height: 240px;
+  margin: 4px 0 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--bm-border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 12px 28px -12px rgb(0 0 0 / 0.25);
+  list-style: none;
+}
+.bm-term-combo-option {
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.bm-term-combo-option.is-active {
+  background: color-mix(in oklch, var(--bm-link) 12%, transparent);
+}
+.bm-term-combo-empty {
+  padding: 6px 8px;
+  color: var(--bm-muted);
+  font-size: 14px;
+}
+.bm-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 14px;
+}
+.bm-fieldset {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--bm-border);
+  border-radius: 8px;
+}
+.bm-fieldset > legend {
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.bm-required {
+  color: var(--bm-muted);
+  font-weight: 400;
+}
+.bm-text-btn {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bm-link);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.bm-term-uses {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 18px;
+}

@@ -1,6 +1,6 @@
 import { localeHref } from '../api-client.js'
 import { batch, computed, signal } from '@preact/signals'
-import type { ContentTypeInfo } from '../../api-types.js'
+import type { ContentTypeInfo, TaxonomyInfo, TermInfo } from '../../api-types.js'
 import { anchorSet, pageHref, type PageDraft } from '../../draft.js'
 import { isOptionalPath, type OptionalContent, pruneSectionProps } from '../../section-optional.js'
 import type { LibraryImage } from '../image-field.js'
@@ -28,6 +28,15 @@ export function createDocumentStore() {
   const ref = signal<DocumentRef>({ type: 'pages', kind: 'entry' })
   /** The site's content types. Empty until loaded, and on an API from before content types. */
   const types = signal<ContentTypeInfo[]>([])
+  /** The site's taxonomies and the types that bind them. Empty on a site without any. */
+  const taxonomies = signal<TaxonomyInfo[]>([])
+  /** The terms of each taxonomy in the language being edited, by taxonomy id. A taxonomy not loaded yet is absent. */
+  const terms = signal<Record<string, TermInfo[]>>({})
+  /**
+   * Terms typed into an entry's picker that do not exist yet, by taxonomy id: written with the entry on its next save,
+   * so the entry and its new tag land together (one commit, one pull request).
+   */
+  const newTerms = signal<Record<string, TermInfo[]>>({})
   /** Everything that can be opened or linked to: pages, the home and 404 pages, and the documents of declared types. */
   const pages = signal<PageSummary[]>([])
   const images = signal<LibraryImage[]>([])
@@ -44,6 +53,7 @@ export function createDocumentStore() {
     const { type, kind } = ref.value
     if (kind === 'single') return `singles/${type}.json`
     if (kind === 'listing') return `${type}/_listing.json`
+    if (kind === 'archive') return `taxonomies/${ref.value.taxonomy ?? type}/_archive.json`
     const file = pages.value.find((item) => item.slug === slug && (item.type ?? 'pages') === type)?.file ?? `${slug}.json`
     return `${type}/${file}`
   })
@@ -54,12 +64,13 @@ export function createDocumentStore() {
   const draftId = computed(() => {
     const { type, kind } = ref.value
     if (type === 'pages') return savedSlug.value
+    if (kind === 'archive') return `~archive~${ref.value.taxonomy ?? type}`
     return `${type}~${kind === 'listing' ? '_listing' : kind === 'single' ? '_single' : savedSlug.value}`
   })
   /** The address of the saved document, or null for a listing, whose pages each have their own. */
   const href = computed(() => {
     const { type, kind } = ref.value
-    if (kind === 'listing') return null
+    if (kind === 'listing' || kind === 'archive') return null
     if (type === 'pages') return localeHref(pageHref(savedSlug.value))
     const path = typeInfo.value?.path
     if (path === undefined) return null
@@ -71,7 +82,9 @@ export function createDocumentStore() {
    */
   const linkKey = computed(() => (ref.value.type === 'pages' ? currentSlug.value : (href.value ?? currentSlug.value)))
   /** The section types this document may hold, or null for all. A listing page may show any section. */
-  const allowedSections = computed(() => (ref.value.kind === 'listing' ? null : (typeInfo.value?.sections ?? null)))
+  const allowedSections = computed(() =>
+    ref.value.kind === 'listing' || ref.value.kind === 'archive' ? null : (typeInfo.value?.sections ?? null),
+  )
   /** Whether the open document may get a new slug, and why not when it may not. */
   const renameRule = computed((): { allowed: boolean; reason?: string } => {
     const { type, kind } = ref.value
@@ -131,6 +144,9 @@ export function createDocumentStore() {
     savedSlug,
     ref,
     types,
+    taxonomies,
+    terms,
+    newTerms,
     typeInfo,
     draftId,
     href,

@@ -117,6 +117,13 @@ interface Target {
   committed?(branch: string, change: { written: string[]; removed: string[] }): Promise<void>
 }
 
+/** `term:tags:premiere` reads "term: tags/premiere"; `term:de:tags:premiere` reads "term: tags/premiere (de)". */
+function termTitle(scope: string): string {
+  const parts = scope.split(':').slice(1)
+  const [locale, taxonomy, slug] = parts.length === 3 ? parts : [undefined, ...parts]
+  return `term: ${taxonomy}/${slug}${locale === undefined ? '' : ` (${locale})`}`
+}
+
 function branchStem(scope: string): string {
   // `collection:<id>:<slug>` keeps its parts apart: `blog-en` + `x` and `blog` + `en-x` must not share a branch. So does
   // an entry of another language, `page:de:about`, which must not meet the default's page `de-about`.
@@ -698,22 +705,49 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
 
   const labelName = options.label === undefined ? 'bearminion' : options.label
 
+  /**
+   * The title of the shared `edits` pull request: the entry its first save changed (`Edit blog: opening-night`),
+   * or `Edit content` when that save changed several entries or none. Terms created with the entry are not counted;
+   * an archive template counts as `<taxonomy> archive`.
+   */
+  function editsTitle(change: { written: string[]; removed: string[] }, locale: string | undefined): string {
+    const entries = new Set<string>()
+    for (const path of [...change.written, ...change.removed]) {
+      const archive = /\/taxonomies\/([^/]+)\/_archive\.json$/.exec(path)
+      if (archive?.[1]) entries.add(`${archive[1]} archive`)
+      if (path.includes('/taxonomies/')) continue
+      const match = /(?:^|\/)content\/(?:.*\/)?([^/]+)\/([^/]+)\.json$/.exec(path)
+      if (!match?.[1] || !match[2] || match[1] === locale || match[1] === 'content') continue
+      entries.add(match[1] === 'pages' ? `page: ${match[2]}` : `${match[1]}: ${match[2]}`)
+    }
+    const [only] = entries
+    const name = entries.size === 1 && only ? only : 'content'
+    return `Edit ${name}${locale ? ` (${locale})` : ''}`
+  }
+
   async function openPullRequest(scope: string, name: string, change: { written: string[]; removed: string[] }): Promise<void> {
     if ((await pullState(name)) === 'open') return
     const [head, collectionId, entrySlug] = scope.split(':')
     const kind =
-      head === 'collection' && collectionId && entrySlug
-        ? `${collectionId}: ${entrySlug}`
-        : // `page:de:about` reads "page: about (de)"; `site:de` reads "site (de)".
-          entrySlug !== undefined
-          ? `${head}: ${entrySlug} (${collectionId})`
-          : collectionId !== undefined && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(collectionId) && LOCALIZED_SCOPES.has(head ?? '')
-            ? `${head} (${collectionId})`
-            : scope.replace(':', ': ')
+      head === 'term'
+        ? termTitle(scope)
+        : head === 'collection' && collectionId && entrySlug
+          ? `${collectionId}: ${entrySlug}`
+          : // `page:de:about` reads "page: about (de)"; `site:de` reads "site (de)".
+            entrySlug !== undefined
+            ? `${head}: ${entrySlug} (${collectionId})`
+            : collectionId !== undefined && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(collectionId) && LOCALIZED_SCOPES.has(head ?? '')
+              ? `${head} (${collectionId})`
+              : scope.replace(':', ': ')
+    const title = head === 'edits' ? editsTitle(change, collectionId) : `Edit ${kind}`
     const files = [...change.written.map((path) => `- ${path}`), ...change.removed.map((path) => `- ${path} (removed)`)].join('\n')
     const text = options.pullRequest?.({ scope, ...change }) ?? {
-      title: `Edit ${kind}`,
-      body: `Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n${files}\n\nLater saves of the same entry are added to this pull request.`,
+      title,
+      body: `Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n${files}\n\n${
+        head === 'edits'
+          ? 'Later saves from the editor are added to this pull request.'
+          : 'Later saves of the same entry are added to this pull request.'
+      }`,
     }
     const reply = await send('POST', `/repos/${repo}/pulls`, {
       body: { title: text.title, head: name, base: await baseBranch(), body: text.body },

@@ -1,23 +1,27 @@
 ---
-import type { ListedEntry } from 'bearminion'
-import Typography from '../atoms/Typography.astro'
+import type { ListedEntry, Pagination as PaginationData } from 'bearminion'
 import MediaFrame from '../molecules/MediaFrame.astro'
 import { translator } from '../../lib/i18n'
 
 /**
- * The entries of a content type on its listing page, one card each. It shows what an entry has: `date`, `excerpt`
- * and `cover` when the type declares fields by those names, and the entry's SEO description when there is no excerpt.
- * A type with other fields: change this file, it is yours.
+ * The entries of a listing page or a term's archive, under its title and description. The first page features the
+ * first entry as a large dark tile; every other entry is one row: date · title · excerpt · arrow. It reads `date`,
+ * `excerpt` and `cover` when the type declares fields by those names, and the entry's SEO description when there is no
+ * excerpt. A type with other fields: change this file, it is yours.
  */
 interface Props {
   entries: ListedEntry[]
-  /** Shown above the list when the listing page has no sections of its own to introduce it. */
+  /** The listing's or the term's title, above the list. */
   heading?: string
-  /** The site's language, for the date. */
+  /** A line under the heading: the listing's description, or the term's on its archive. */
+  intro?: string
+  /** Which page this is: the first one features its first entry. */
+  pagination?: PaginationData
+  /** The site's language, for the dates and labels. */
   lang: string
 }
 
-const { entries, heading, lang } = Astro.props
+const { entries, heading, intro, pagination, lang } = Astro.props
 const t = translator(lang)
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
@@ -30,52 +34,87 @@ function coverOf(value: unknown): { src: string; alt: string } | undefined {
   return { src: value.src, alt: 'alt' in value && typeof value.alt === 'string' ? value.alt : '' }
 }
 
-/** `2026-01-05` as the site's language writes a date. Anything that is not a date is shown as it is. */
+/** `2026-01-05` as the site's language writes a short date. Anything that is not a date is shown as it is. */
 function dateOf(value: unknown): { iso: string; label: string } | undefined {
   const raw = value instanceof Date ? value.toISOString() : text(value)
   if (!raw) return undefined
   const date = new Date(raw)
   if (Number.isNaN(date.getTime())) return { iso: raw, label: raw }
-  return { iso: raw, label: new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(date) }
+  return { iso: raw, label: new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(date) }
 }
 
-const cards = entries.map((entry) => ({
+const items = entries.map((entry) => ({
   entry,
   cover: coverOf(entry.fields.cover),
   date: dateOf(entry.fields.date),
   excerpt: text(entry.fields.excerpt) ?? text(entry.description),
 }))
+// The first entry is featured on the first page only; later pages are rows.
+const featured = (pagination?.page ?? 1) === 1 ? items[0] : undefined
+const rows = featured ? items.slice(1) : items
 ---
 
 <section data-entry-list class="relative overflow-clip">
-  <div class="section-container">
-    {heading && <Typography as="h1" size="h2">{heading}</Typography>}
+  <div class="mx-auto max-w-[76rem] px-[clamp(1.25rem,4cqi,4rem)] pt-[clamp(3rem,2rem+6cqi,8rem)] pb-[clamp(2rem,4cqi,3rem)]">
+    {heading && <h1 class="font-sans text-[clamp(3rem,1.8rem+4cqi,4.5rem)] leading-none font-[650] tracking-[-0.055em] text-balance">{heading}</h1>}
+    {intro && <p class="mt-5 max-w-[42rem] text-[clamp(1.0625rem,1rem+0.3cqi,1.25rem)] leading-[1.5] text-pretty text-muted">{intro}</p>}
+    {items.length === 0 && <p class:list={['text-[1.0625rem] text-muted', (heading || intro) && 'mt-6']}>{t('entries.empty')}</p>}
     {
-      cards.length === 0 ? (
-        <Typography as="p" size="lead" color="muted" class={heading ? 'mt-6' : undefined}>
-          {t('entries.empty')}
-        </Typography>
-      ) : (
-        <ul class:list={['grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4', heading && 'mt-12']}>
-          {cards.map(({ entry, cover, date, excerpt }) => (
-            <li class="relative flex flex-col gap-4 rounded-card-lg bg-surface p-6 ring-line transition duration-200 hover:-translate-y-1 hover:shadow-[0_24px_40px_-28px_oklch(0.2_0.02_255/0.4)]">
-              {cover && <MediaFrame src={cover.src} alt={cover.alt} aspectClass="aspect-[16/9]" />}
-              {date && (
-                <p class="font-mono text-[0.6875rem] tracking-[0.08em] text-muted">
-                  <time datetime={date.iso}>{date.label}</time>
-                </p>
+      featured && (
+        <a
+          href={featured.entry.path}
+          data-tone="inverse"
+          class:list={[
+            'group grid items-center gap-[clamp(1.25rem,3cqi,2.5rem)] rounded-[1.75rem] bg-bg p-2.5 text-fg transition-colors duration-200 hover:bg-[color-mix(in_oklch,var(--bg),white_6%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+            featured.cover ? 'grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))]' : 'grid-cols-1',
+            (heading || intro) && 'mt-[clamp(1.75rem,3cqi,2.5rem)]',
+          ]}
+        >
+          {featured.cover && <MediaFrame src={featured.cover.src} alt={featured.cover.alt} aspectClass="aspect-[16/10]" roundedClass="rounded-[1.25rem]" />}
+          <div
+            class:list={[
+              'flex flex-col items-start gap-4',
+              featured.cover
+                ? 'px-[clamp(0.75rem,2.5cqi,2.5rem)] pt-2 pb-[clamp(0.5rem,2cqi,1rem)]'
+                : 'max-w-[48rem] px-[clamp(1rem,3cqi,3rem)] py-[clamp(1.5rem,4cqi,3.5rem)]',
+            ]}
+          >
+            <p class="font-mono text-[0.75rem] tracking-[0.08em] text-accent uppercase">
+              {t('entries.latest')}
+              {featured.date && (
+                <>
+                  {' · '}
+                  <time datetime={featured.date.iso}>{featured.date.label}</time>
+                </>
               )}
-              <Typography as="h2" size="h3">
-                {/* The link covers the whole card, so the title is the one thing a screen reader announces as the link. */}
-                <a href={entry.path} class="after:absolute after:inset-0 after:rounded-card-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-accent">
+            </p>
+            <h2 class="font-sans text-[clamp(1.75rem,1.2rem+2cqi,2.75rem)] leading-[1.02] font-[620] tracking-[-0.045em] text-balance">
+              {featured.entry.title}
+            </h2>
+            {featured.excerpt && <p class="text-[clamp(0.9375rem,0.9rem+0.3cqi,1.0625rem)] leading-[1.55] text-pretty text-muted">{featured.excerpt}</p>}
+            <span class="font-semibold underline underline-offset-4">{t('entries.read')}</span>
+          </div>
+        </a>
+      )
+    }
+    {
+      rows.length > 0 && (
+        <ul class:list={['border-b border-line', (heading || intro || featured) && 'mt-[clamp(2rem,4cqi,3rem)]']}>
+          {rows.map(({ entry, date, excerpt }) => (
+            <li>
+              <a
+                href={entry.path}
+                class="-mx-3 flex flex-wrap items-baseline gap-x-8 gap-y-2 rounded border-t border-line px-3 py-6 transition-colors duration-150 hover:bg-[color-mix(in_oklch,var(--fg)_3.5%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <span class="flex-[0_0_9rem] font-mono text-[0.75rem] text-muted">{date && <time datetime={date.iso}>{date.label}</time>}</span>
+                <h2 class="flex-[1_1_16rem] font-sans text-[clamp(1.1875rem,1.05rem+0.5cqi,1.375rem)] leading-[1.15] font-[620] tracking-[-0.03em] text-balance">
                   {entry.title}
-                </a>
-              </Typography>
-              {excerpt && (
-                <Typography as="p" size="body" color="muted">
-                  {excerpt}
-                </Typography>
-              )}
+                </h2>
+                {excerpt && <p class="flex-[1.1_1_20rem] text-[0.9375rem] leading-[1.55] text-pretty text-muted">{excerpt}</p>}
+                <span class="flex-[0_0_1.5rem] text-right text-[1.25rem] text-link" aria-hidden="true">
+                  →
+                </span>
+              </a>
             </li>
           ))}
         </ul>
