@@ -152,10 +152,13 @@ function reservedSlug(context: EditorContext, type: MultiType, slug: string): Re
   }
   // The home page's own slug is handled where it matters: a site without a home page may create it.
   if (slug === HOME_SLUG || !reservedSlugs(typesOf(context), type).has(slug)) return null
+  const archive = isPages(type) ? undefined : type.taxonomies.find((binding) => binding.archive === slug)
   const why =
     !isPages(type) && slug === PAGINATION_SEGMENT
       ? `"/${type.prefix}/${slug}" is where the listing's page numbers live.`
-      : `"/${slug}" is the address of another content type.`
+      : archive
+        ? `"/${type.prefix}/${slug}" is where the archive pages of ${taxonomiesOf(context).get(archive.taxonomy)?.label ?? archive.taxonomy} start.`
+        : `"/${slug}" is the address of another content type.`
   return problem(409, 'reserved_slug', `"${slug}" cannot be used here: ${why}`)
 }
 

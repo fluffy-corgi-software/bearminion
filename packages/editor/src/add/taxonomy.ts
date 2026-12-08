@@ -72,7 +72,8 @@ function hasListing(source: string): boolean {
 }
 
 /** Why a binding cannot be made on the site at `root`, or undefined. */
-export function bindingProblem(root: string, binding: BindingSpec): string | undefined {
+/** `taxonomy`: the id being bound, whose own existing binding is not a clash. */
+export function bindingProblem(root: string, binding: BindingSpec, taxonomy?: string): string | undefined {
   if (binding.type !== 'pages') {
     const source = readType(root, binding.type)
     if (source === undefined)
@@ -87,6 +88,12 @@ export function bindingProblem(root: string, binding: BindingSpec): string | und
   if (binding.archive !== undefined) {
     if (!ID.test(binding.archive)) return `--archive takes one lowercase kebab-case segment, like category. "${binding.archive}" is not.`
     if (binding.archive === 'page') return '"page" is where the listing\'s page numbers live. Pick another segment.'
+    // Another taxonomy of the type already has its archives there: the content model would refuse the second.
+    const source = binding.type === 'pages' ? undefined : readType(root, binding.type)
+    const taken = source?.match(new RegExp(`([a-z0-9-]+|'[a-z0-9-]+')\\s*:\\s*\\{[^{}]*\\barchive:\\s*['"]${binding.archive}['"]`))
+    if (taken && taken[1]?.replaceAll("'", '') !== taxonomy) {
+      return `"${binding.archive}" is already the archive of ${taken[1]?.replaceAll("'", '')} in ${typeFile(binding.type)}. Pick another segment.`
+    }
     if (fs.existsSync(path.join(root, 'content', binding.type, `${binding.archive}.json`))) {
       return `The ${binding.type} entry "${binding.archive}" sits where the archive would start (/${binding.type}/${binding.archive}). Rename it, or pick another segment.`
     }
@@ -251,7 +258,7 @@ export function planTaxonomy(root: string, spec: TaxonomySpec): TaxonomyPlan | s
   const problem = taxonomyIdProblem(spec.id)
   if (problem) return problem
   for (const binding of spec.bindings) {
-    const why = bindingProblem(root, binding)
+    const why = bindingProblem(root, binding, spec.id)
     if (why) return why
   }
   const archives = new Map<string, string>()

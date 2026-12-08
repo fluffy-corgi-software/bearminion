@@ -39,8 +39,13 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
             logger.warn(staleSectionsMessage(changed))
           }
         }
-        if (command !== 'dev') return
         const stale = staleRouteFile(options, rootPath(config.root))
+        // A route file from before taxonomies still draws every route, archives as empty pages: a build would publish
+        // them blank, so it stops. The dev server only says so.
+        if (command !== 'dev') {
+          if (stale?.includes('add taxonomy --files-only')) throw new Error(stale)
+          return
+        }
         if (stale) logger.warn(stale)
         const context = resolveEditorContext(options, rootInput(config.root))
         updateConfig({

@@ -37,7 +37,7 @@ const rows = [
 {
   rows.length > 0 && (
     <nav aria-label={t('entry.keepReading')} data-entry-nav class="relative overflow-clip">
-      <div class="mx-auto max-w-[76rem] px-[clamp(1.25rem,4cqi,4rem)] pb-[clamp(3rem,6cqi,5rem)]">
+      <div class="mx-auto max-w-[76rem] px-[clamp(1.25rem,4cqi,4rem)] pt-[clamp(3rem,6cqi,5rem)] pb-[clamp(3rem,6cqi,5rem)]">
         <p class="font-mono text-[0.75rem] tracking-[0.08em] text-muted uppercase">{t('entry.keepReading')}</p>
         <ul class="mt-4 border-b border-line">
           {rows.map(({ entry, label, rel, date, excerpt }) => (

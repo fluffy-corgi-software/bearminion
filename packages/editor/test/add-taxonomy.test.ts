@@ -193,6 +193,23 @@ describe('bearminion add taxonomy', () => {
     expect(text).toContain('The blog entry "category" sits where the archive would start')
   })
 
+  it('refuses an archive segment another taxonomy of the type already has', async () => {
+    const root = site()
+    const first = await exec(
+      ['add', 'taxonomy', 'categories', '--hierarchical', '--to', 'blog', '--archive', 'category', '--yes', '--cwd', root],
+      registryDir(),
+    )
+    expect(first.code).toBe(0)
+    const before = fs.readFileSync(path.join(root, 'src/lib/types/blog.ts'), 'utf8')
+    const { code, text } = await exec(
+      ['add', 'taxonomy', 'topics', '--to', 'blog', '--archive', 'category', '--yes', '--cwd', root],
+      registryDir(),
+    )
+    expect(code).toBe(2)
+    expect(text).toContain('"category" is already the archive of categories')
+    expect(fs.readFileSync(path.join(root, 'src/lib/types/blog.ts'), 'utf8')).toBe(before)
+  })
+
   it('with --files-only, updates the starter files and declares nothing', async () => {
     const root = site()
     const { code, text } = await exec(['add', 'taxonomy', '--files-only', '--yes', '--cwd', root], registryDir())

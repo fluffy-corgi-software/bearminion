@@ -412,6 +412,13 @@ describe('an entry’s terms', () => {
     ).toBe(200)
   })
 
+  it('keeps an archive segment from being an entry’s slug, and says why', async () => {
+    const context = seed()
+    const created = await call(context, 'POST', '/types/blog/entries', { slug: 'category', title: 'Category' })
+    expect(created.status).toBe(409)
+    expect(created.body.message).toBe('"category" cannot be used here: "/blog/category" is where the archive pages of Categories start.')
+  })
+
   it('refuses terms on the home page, a single', async () => {
     const context = seed()
     const saved = await call(context, 'POST', '/save', {

@@ -16,6 +16,8 @@ export const HOSTED_GROUP: RegistryGroup = {
     'src/components/sections/media/MediaPlayer.astro',
     'src/components/seo/Seo.astro',
     'src/env.d.ts',
+    // The theme's texts: src/lib/i18n.ts reads them with import.meta.glob, which the import closure does not follow.
+    'src/i18n/en.json',
     'src/lib/editing.ts',
     'src/lib/image-url.ts',
     'src/pages/404.astro',
@@ -80,7 +82,15 @@ export const LOCALES_GROUP: RegistryGroup = {
 export const TAXONOMIES_GROUP: RegistryGroup = {
   label: 'Taxonomies',
   description: "The starter's files that draw the archive pages of categories, tags and other taxonomies.",
-  files: ['src/components/organisms/EntryList.astro', 'src/lib/content.ts', 'src/pages/[...slug].astro'],
+  files: [
+    'src/components/organisms/EntryHeader.astro',
+    'src/components/organisms/EntryList.astro',
+    'src/components/organisms/EntryNav.astro',
+    // The theme's texts: src/lib/i18n.ts reads them with import.meta.glob, which the import closure does not follow.
+    'src/i18n/en.json',
+    'src/lib/content.ts',
+    'src/pages/[...slug].astro',
+  ],
 }
 
 export const GROUPS: Record<string, RegistryGroup> = {

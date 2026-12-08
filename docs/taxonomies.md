@@ -178,7 +178,7 @@ An archive route has `kind: 'archive'`, `type`, `taxonomy`, `term`, `description
 
 ### Updating a site made before 1.28
 
-Archives need the 1.28 versions of three of the site's files: `src/pages/[...slug].astro`, `src/lib/content.ts` and `src/components/organisms/EntryList.astro`. `npx bearminion add taxonomy` brings them up to date before it declares anything, and `npx bearminion add taxonomy --files-only` does that alone; a file you changed stops it, and `--diff` shows how. A site with an older route file and a binding with `archive` gets a warning from `astro dev`, and `astro build` stops with the addresses it could not write, the way it does for content types. Taxonomies without archives need no file changes.
+Archives need the 1.28 versions of the site's route and list files: `src/pages/[...slug].astro`, `src/lib/content.ts`, `src/components/organisms/EntryList.astro`, the new `EntryHeader.astro` and `EntryNav.astro`, and the theme's texts `src/i18n/en.json`, with what they import (`Base.astro`, `Seo.astro`, `Pagination.astro` and, on a site older than 1.27, the header and footer). `npx bearminion add taxonomy` brings them up to date before it declares anything, and `npx bearminion add taxonomy --files-only` does that alone; a file you changed stops it, and `--diff` shows how. A site with an older route file and a binding with `archive` gets a warning from `astro dev`, and `astro build` stops with the same message, so archive pages are never published blank. Taxonomies without archives need no file changes.
 
 ## Editing terms and an entry's terms
 
