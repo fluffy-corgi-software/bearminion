@@ -122,6 +122,42 @@ describe('archive routes', () => {
     expect(archives(siteRoutes(model, hidden)).find((route) => route.term.slug === 'sport')?.page.seo.noindex).toBe(true)
   })
 
+  it('take the sections and shared SEO of the taxonomy’s archive template, under the list on page 1 only', () => {
+    const template = {
+      title: 'Categories archive',
+      seo: { ...seo('Template title'), description: 'Template words', ogImage: '/og/categories.png' },
+      sections: [{ id: 'cta', type: 'text', text: 'More' }] as never[],
+    }
+    const routes = archives(siteRoutes(model, { ...content, archives: { categories: template } }))
+    const culture = routes[0]
+    expect(culture?.page.sections).toHaveLength(1)
+    expect(routes[1]?.page.sections).toEqual([])
+    // The words are the term's; the social image is the template's.
+    expect(culture?.page.seo).toMatchObject({ title: 'Culture', description: 'All of it.', ogImage: '/og/categories.png', noindex: false })
+    expect(culture?.description).toBe('All of it.')
+    expect(routes.find((route) => route.term.slug === 'theatre')).not.toHaveProperty('description')
+    const hidden = archives(
+      siteRoutes(model, { ...content, archives: { categories: { ...template, seo: { ...template.seo, noindex: true } } } }),
+    )
+    expect(hidden.find((route) => route.term.slug === 'sport')?.page.seo.noindex).toBe(true)
+  })
+
+  it('show a term without entries in the editor and astro dev, never in a build', () => {
+    expect(archives(siteRoutes(model, content)).some((route) => route.term.slug === 'empty')).toBe(false)
+    const empty = archives(siteRoutes(model, content, { drafts: true })).filter((route) => route.term.slug === 'empty')
+    expect(empty.map((route) => [route.path, route.entries.length, route.pagination.pages])).toEqual([['/blog/category/empty', 0, 1]])
+  })
+
+  it('give a listing page its description, under its title', () => {
+    const listed = {
+      ...content,
+      listings: { blog: { title: 'Blog', description: 'Notes from the stage.', seo: seo('Blog'), sections: [] } },
+    }
+    const listing = siteRoutes(model, listed).find((route) => route.kind === 'listing' && route.type === 'blog')
+    expect(listing?.kind === 'listing' && listing.description).toBe('Notes from the stage.')
+    expect(siteRoutes(model, content).find((route) => route.kind === 'listing')).not.toHaveProperty('description')
+  })
+
   it('carry each listed entry’s terms, so a card can show them', () => {
     const route = archives(siteRoutes(model, content)).find((item) => item.term.slug === 'theatre')
     expect(route?.entries.find((entry) => entry.slug === 'b')?.terms).toEqual({ categories: ['theatre'], tags: ['premiere'] })
@@ -228,8 +264,34 @@ describe('archives in the hosted editor', () => {
     const route = await reader.getRoute('/blog/category/culture/theatre')
     expect(route?.kind).toBe('archive')
     expect(route?.kind === 'archive' && route.entries.map((entry) => entry.slug)).toEqual(['c', 'b'])
-    expect(await reader.getRoute('/blog/category/empty')).toBeUndefined()
+    // The editor shows a term's archive before anything is filed under it, so it can be set up.
+    const empty = await reader.getRoute('/blog/category/empty')
+    expect(empty?.kind === 'archive' && empty.entries).toEqual([])
     expect(await reader.getRoute('/blog/category/nope')).toBeUndefined()
+  })
+
+  it('take the archive template from the repository, never as a term', async () => {
+    const files: Record<string, string> = {
+      'content/site.json': stableStringify({
+        name: 'Demo',
+        url: 'https://demo.example',
+        lang: 'en',
+        seo: {},
+        header: { links: [] },
+        footer: { columns: [] },
+      }),
+      'content/taxonomies/categories/_archive.json': stableStringify({ title: 'Categories archive', seo: seo('Categories'), sections: [] }),
+    }
+    for (const term of categories) files[`content/taxonomies/categories/${term.slug}.json`] = stableStringify(term)
+    for (const entry of content.entries?.blog ?? []) files[`content/blog/${entry.slug}.json`] = stableStringify(entry)
+    const github = new FakeGithub({ files })
+    const reader = createStoreContent(
+      { ...model, site: siteDefinition },
+      githubStore({ repo: 'acme/site', token: 't', fetch: github.fetch }),
+    )
+    expect((await reader.getTerms('categories')).map((term) => term.slug)).not.toContain('_archive')
+    const route = await reader.getRoute('/blog/category/sport')
+    expect(route?.kind === 'archive' && route.page.title).toBe('Sport')
   })
 })
 

@@ -57,13 +57,27 @@ export function createLivePreview(doc: DocumentStore, onRendered: () => void) {
     const motion = site ? getAt(site, 'theme.motion') !== false : true
     // A listing page's draft carries its address as a slug, so it is checked as a page; everything else as its own type.
     const { type, kind } = doc.ref.peek()
-    const result = await previewPage(pruneDraft(draft, doc.catalog.peek()?.optionalContent), motion, kind === 'listing' ? undefined : type)
+    const result = await previewPage(
+      pruneDraft(draft, doc.catalog.peek()?.optionalContent),
+      motion,
+      kind === 'listing' || kind === 'archive' ? undefined : type,
+    )
     if (seq !== pageSeq || !result.ok || typeof result.value.html !== 'string') return
     const main = document.querySelector('main#content')
     if (!main) return
     destroyRichEditors()
     const ran = scriptsOnPage()
-    main.innerHTML = result.value.html
+    // A listing or an archive draws its list (and page numbers) from the entries, then its sections: keep the list and
+    // redraw only what comes after it. A theme without the starter's markers gets the whole main redrawn.
+    const list = kind === 'listing' || kind === 'archive' ? main.querySelector(':scope > [data-entry-list]') : null
+    if (list) {
+      const pagination = list.nextElementSibling?.matches('[data-pagination]') ? list.nextElementSibling : null
+      const after = pagination ?? list
+      while (after.nextSibling) after.nextSibling.remove()
+      after.insertAdjacentHTML('afterend', result.value.html)
+    } else {
+      main.innerHTML = result.value.html
+    }
     runNewScripts(main, ran)
     announcePreview()
     onRendered()

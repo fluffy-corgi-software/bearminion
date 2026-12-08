@@ -26,7 +26,7 @@ export function DeviceFrame({ viewport }: { viewport: Exclude<Viewport, 'desktop
         type: 'bearminion:device-draft',
         page: page ? pruneDraft(page, doc.catalog.peek()?.optionalContent) : null,
         site: doc.site.peek(),
-        ...(kind === 'listing' ? {} : { docType: type }),
+        ...(kind === 'listing' || kind === 'archive' ? {} : { docType: type }),
       }
       target.postMessage(message, location.origin)
     }

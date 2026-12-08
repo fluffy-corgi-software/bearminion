@@ -20,6 +20,8 @@ export interface SectionDraft {
 export interface PageDraft {
   slug: string
   title: string
+  /** A listing page's line under its title. */
+  description?: string
   /** Absent means published. */
   status?: 'published' | 'draft'
   seo: Record<string, unknown>

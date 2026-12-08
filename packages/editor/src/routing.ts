@@ -36,6 +36,8 @@ export interface SiteContent {
   singles?: Readonly<Record<string, Entry>>
   /** The terms of each declared taxonomy, by taxonomy id. */
   terms?: Readonly<Record<string, readonly Term[]>>
+  /** The archive template of each declared taxonomy that has one saved, by taxonomy id. */
+  archives?: Readonly<Record<string, ListingDocument>>
   /**
    * The documents of every locale other than the default, by code, as `loadContent()` returns them. Read only when the
    * model declares locales; the top level is then the default locale.
@@ -88,8 +90,10 @@ export interface ListingRoute {
   locale?: string
   type: string
   path: string
-  /** The listing as a page: its sections are shown above the list on the first page only. */
+  /** The listing as a page: its title, SEO, and sections, which are shown under the list on the first page only. */
   page: Entry
+  /** The listing page's description, shown under its title. Absent when it has none. */
+  description?: string
   entries: ListedEntry[]
   pagination: Pagination
 }
@@ -110,8 +114,14 @@ export interface ArchiveRoute {
   /** The term's parents, the top one first, each with its archive address under the same type. Empty for a top term. */
   ancestors: { slug: string; title: string; path: string }[]
   path: string
-  /** The term as a page: its title, and its SEO (`noindex` when the binding or the term asks for it). No sections. */
+  /**
+   * The term as a page: its title, its SEO over the taxonomy's archive template (`noindex` when the binding, the
+   * template or the term asks for it), and the template's sections, under the list on the first page only.
+   */
   page: Entry
+  /** The term's description, shown under its title. Absent when it has none. */
+  description?: string
+  /** Empty only in the editor and `astro dev`, which show an archive before anything is filed under its term. */
   entries: ListedEntry[]
   pagination: Pagination
 }
@@ -200,6 +210,7 @@ export function listingRoute(
     kind: 'listing',
     type: type.id,
     path: at(listingPath(type, page)),
+    ...(document.description ? { description: document.description } : {}),
     page: {
       slug,
       title: document.title,
@@ -242,9 +253,19 @@ export function archiveEntries(taxonomy: string, term: string, terms: readonly T
   return listed.filter((entry) => (entry.terms?.[taxonomy] ?? []).some((slug) => below.has(slug)))
 }
 
+export interface ArchiveOptions {
+  /** Turns an address of the default locale into the address in the archive's locale. Default: as it is. */
+  at?: (path: string) => string
+  /** The taxonomy's archive template, when one was saved. */
+  template?: ListingDocument
+  /** Give a term with no entries its (empty) first page: for the editor and `astro dev`, never a build. */
+  keepEmpty?: boolean
+}
+
 /**
  * One page of the archive of `term` under `type`, or undefined when the binding has no archive, the term does not
- * exist, no entry is filed under it, or there is no such page. `listed` is what {@link listedEntries} returned.
+ * exist, no entry is filed under it (unless `keepEmpty`), or there is no such page. `listed` is what
+ * {@link listedEntries} returned.
  */
 export function archiveRoute(
   type: MultiType,
@@ -253,16 +274,17 @@ export function archiveRoute(
   term: string,
   listed: readonly Entry[],
   page: number,
-  /** Turns an address of the default locale into the address in the archive's locale. Default: as it is. */
-  at: (path: string) => string = (path) => path,
+  options: ArchiveOptions = {},
 ): ArchiveRoute | undefined {
+  const { at = (path: string) => path, template } = options
   const segment = binding.archive
   if (!type.listing || segment === null) return undefined
   const found = terms.find((candidate) => candidate.slug === term)
   if (!found) return undefined
   const entries = archiveEntries(binding.taxonomy, term, terms, listed)
-  // An archive with nothing in it is an empty page for search engines to find: a term without entries has none.
-  if (entries.length === 0) return undefined
+  // An archive with nothing in it is an empty page for search engines to find: a term without entries has none, except
+  // where it is being set up (the editor, `astro dev`).
+  if (entries.length === 0 && !options.keepEmpty) return undefined
   const { perPage } = type.listing
   const pages = Math.max(1, Math.ceil(entries.length / perPage))
   if (!Number.isInteger(page) || page < 1 || page > pages) return undefined
@@ -272,12 +294,15 @@ export function archiveRoute(
     const above = bySlug.get(slug)
     return above ? [{ slug, title: above.title, path: at(archivePath(type, segment, path.slice(0, index + 1))) }] : []
   })
+  // The template gives what every archive of the taxonomy shares (social image, indexing); the words are the term's.
+  const { title: _title, description: _description, ...shared } = template?.seo ?? emptySeo(found.title)
   const seo = {
+    ...shared,
     ...emptySeo(found.title),
     ...(found.description === undefined ? {} : { description: found.description }),
     ...found.seo,
   }
-  if (binding.noindex) seo.noindex = true
+  if (binding.noindex || template?.seo.noindex || found.seo?.noindex) seo.noindex = true
   return {
     kind: 'archive',
     type: type.id,
@@ -285,7 +310,13 @@ export function archiveRoute(
     term: found,
     ancestors,
     path: at(archivePath(type, segment, path, page)),
-    page: { slug: found.slug, title: found.title, seo: page === 1 ? seo : laterPageSeo(seo, page), sections: [] },
+    page: {
+      slug: found.slug,
+      title: found.title,
+      seo: page === 1 ? seo : laterPageSeo(seo, page),
+      sections: page === 1 ? (template?.sections ?? []) : [],
+    },
+    ...(found.description ? { description: found.description } : {}),
     entries: entries.slice((page - 1) * perPage, page * perPage).map((entry) => listItem(type, entry, at)),
     pagination: paginate((number) => at(archivePath(type, segment, path, number)), page, pages, entries.length, perPage),
   }
@@ -371,7 +402,11 @@ function localeRoutes(
       const terms = content.terms?.[binding.taxonomy] ?? []
       for (const term of terms) {
         for (let page = 1; ; page++) {
-          const route = archiveRoute(type, binding, terms, term.slug, listed, page, at)
+          const route = archiveRoute(type, binding, terms, term.slug, listed, page, {
+            at,
+            template: content.archives?.[binding.taxonomy],
+            keepEmpty: options.drafts === true,
+          })
           if (!route) break
           routes.push({ ...route, ...locale })
         }

@@ -168,6 +168,23 @@ export function termsCollection(taxonomy: string, locale?: string): string {
   return locale === undefined ? `bm-terms-${taxonomy}` : `bm-${locale}-terms-${taxonomy}`
 }
 
+/**
+ * The file of a taxonomy's archive template, beside its terms: the sections and SEO every archive page of the taxonomy
+ * shares. An underscore cannot start a term's slug, so no term can take the name.
+ */
+export const ARCHIVE_FILE = '_archive.json'
+
+/** What a migration is told an archive template is, in place of a taxonomy id. */
+export const ARCHIVE_MIGRATION_TYPE = 'archive'
+
+/** The entry id of the archive template in a taxonomy's terms collection (`termsCollection`). */
+export const ARCHIVE_ENTRY = '_archive'
+
+/** Store key of a taxonomy's archive template. */
+export function archiveKey(taxonomy: Taxonomy): string {
+  return `${taxonomy.dir}/${ARCHIVE_FILE}`
+}
+
 /** Store key of a term. The slug must already be validated. */
 export function termKey(taxonomy: Taxonomy, slug: string): string {
   return `${taxonomy.dir}/${slug}.json`

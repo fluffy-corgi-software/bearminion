@@ -29,7 +29,17 @@ import {
   normalizePath,
 } from './routing.js'
 import { type ContentStore, SITE_KEY, pageKey } from './store-core.js'
-import { type Term, TaxonomiesError, createTermSchema, resolveTaxonomies, termAncestors, termKey, termPath } from './taxonomies.js'
+import {
+  ARCHIVE_MIGRATION_TYPE,
+  type Term,
+  TaxonomiesError,
+  archiveKey,
+  createTermSchema,
+  resolveTaxonomies,
+  termAncestors,
+  termKey,
+  termPath,
+} from './taxonomies.js'
 
 /*
  * The site's own pages, read from a ContentStore at request time: what a hosted editor needs to draw a page from the
@@ -222,7 +232,8 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
   async function getTerms(id: string): Promise<Term[]> {
     const taxonomy = taxonomies.get(id)
     if (!taxonomy) throw new TaxonomiesError(`"${id}" is not a declared taxonomy.`)
-    const names = ((await store.list(taxonomy.dir)) ?? []).filter((name) => name.endsWith('.json') && !name.startsWith('.')).sort()
+    // `_archive.json` beside the terms is the taxonomy's archive template, not a term.
+    const names = ((await store.list(taxonomy.dir)) ?? []).filter((name) => name.endsWith('.json') && !/^[._]/.test(name)).sort()
     const schema = createTermSchema(taxonomy)
     const terms: Term[] = []
     for (const name of names) {
@@ -290,8 +301,20 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
       }
       if (match.kind === 'archive') {
         const { type, binding, term, page } = match
-        const [entries, terms, locale] = await Promise.all([entriesOf(type), getTerms(binding.taxonomy), siteLang()])
-        const route = archiveRoute(type, binding, terms, term, listedEntries(type, entries, { locale, drafts: true }), page)
+        const taxonomy = taxonomies.get(binding.taxonomy)
+        const [entries, terms, locale, template] = await Promise.all([
+          entriesOf(type),
+          getTerms(binding.taxonomy),
+          siteLang(),
+          taxonomy
+            ? document<ListingDocument>(archiveKey(taxonomy), createListingSchema(model.sections, orphans), ARCHIVE_MIGRATION_TYPE)
+            : undefined,
+        ])
+        // Read in the editor: an archive shows before anything is filed under its term, so it can be set up.
+        const route = archiveRoute(type, binding, terms, term, listedEntries(type, entries, { locale, drafts: true }), page, {
+          ...(template ? { template } : {}),
+          keepEmpty: true,
+        })
         // A term lives at its whole path only: `/blog/category/theatre` is not the archive of culture > theatre.
         return route && route.path === normalizePath(pathname) ? route : undefined
       }

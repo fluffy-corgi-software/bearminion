@@ -49,7 +49,7 @@ function Breadcrumb() {
   const type = listedType(ref)
   const typeLabel = type === 'pages' ? 'Pages' : (doc.types.value.find((item) => item.id === type)?.label ?? type)
   const title = doc.page.value?.title || doc.savedSlug.value
-  const address = ref.kind === 'listing' ? location.pathname : (doc.href.value ?? location.pathname)
+  const address = ref.kind === 'listing' || ref.kind === 'archive' ? location.pathname : (doc.href.value ?? location.pathname)
   return (
     <div class="bm-crumbs">
       <button type="button" class="bm-crumb-type" onClick={() => ui.openView(listingView(type))}>

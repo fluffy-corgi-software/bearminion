@@ -549,7 +549,10 @@ export interface Entry<TSection extends BaseSection = BaseSection> extends Page<
 /** The document of a listing page: what is shown above the list, and its SEO. It has no slug; the type's config owns the address. */
 export interface ListingDocument<TSection extends BaseSection = BaseSection> {
   title: string
+  /** A line or two under the title, above the list. Absent: nothing there. */
+  description?: string
   seo: Seo
+  /** Drawn under the list, on the first page only. */
   sections: TSection[]
 }
 
@@ -631,7 +634,9 @@ export function createListingSchema(registry: SectionRegistry, options: EntrySch
   const index = tolerant ? 1 : 0
   const cached = pair[index]
   if (cached) return cached as z.ZodType<ListingDocument>
-  const schema = z.object({ title: textSchema, seo: seoSchema, sections: sectionList(registry, null, tolerant) }).strict()
+  const schema = z
+    .object({ title: textSchema, description: z.string().optional(), seo: seoSchema, sections: sectionList(registry, null, tolerant) })
+    .strict()
   pair[index] = schema
   return schema as unknown as z.ZodType<ListingDocument>
 }

@@ -63,6 +63,8 @@ import type { Site } from './site.js'
 import { SCHEMA_VERSION_KEY, type DocumentKind } from './migrate.js'
 import { stableStringify } from './stable-json.js'
 import {
+  ARCHIVE_MIGRATION_TYPE,
+  archiveKey,
   createTermSchema,
   resolveTaxonomies,
   termAncestors,
@@ -626,6 +628,8 @@ const saveSchema = z
         type: z.string().optional(),
         /** True when `document` is the listing page of `type`, not one of its entries. */
         listing: z.boolean().optional(),
+        /** The id of a taxonomy when `document` is its archive template. `type` is then not read. */
+        archive: z.string().optional(),
         /** The slug the page is stored under now. The document's own `slug` is where it goes. A single and a listing page have one fixed place and need none. */
         from: z.string().optional(),
         document: z.unknown(),
@@ -676,10 +680,15 @@ async function postSave(request: Request, context: EditorContext): Promise<Respo
   }
 
   if (parsed.data.page !== undefined) {
-    const { type: typeId, listing, from, document } = parsed.data.page
+    const { type: typeId, listing, archive, from, document } = parsed.data.page
     const type = typeId === undefined ? typesOf(context).pages : typesOf(context).get(typeId)
+    const taxonomy = archive === undefined ? undefined : taxonomiesOf(context).get(archive)
     let planned: PagePlan
-    if (type === undefined) planned = { response: problem(404, 'not_found', `Unknown content type "${typeId}".`) }
+    if (archive !== undefined) {
+      planned = taxonomy
+        ? await planFixedSave(context, archiveDocument(context, taxonomy), document)
+        : { response: problem(404, 'not_found', `Unknown taxonomy "${archive}".`) }
+    } else if (type === undefined) planned = { response: problem(404, 'not_found', `Unknown content type "${typeId}".`) }
     else if (type.kind === 'single') planned = await planFixedSave(context, singleDocument(context, type), document, type.slug)
     else if (listing) {
       planned = type.listing
@@ -1174,6 +1183,17 @@ function listingDocument(context: EditorContext, type: MultiType): StoredDocumen
   }
 }
 
+/** A taxonomy's archive template: the sections and SEO shared by the archive pages of all its terms. */
+function archiveDocument(context: EditorContext, taxonomy: Taxonomy): StoredDocument {
+  const title = `${taxonomy.label} archive`
+  return {
+    key: archiveKey(taxonomy),
+    schema: createListingSchema(context.sections, { tolerateOrphans: true }) as StoredDocument['schema'],
+    migrateAs: ARCHIVE_MIGRATION_TYPE,
+    fallback: { title, seo: emptySeo(title), sections: [] },
+  }
+}
+
 type ReadDocument =
   | { document: unknown; stored: { sections: { id: string; type: string }[] } | null; response?: undefined }
   | { response: Response }
@@ -1259,9 +1279,19 @@ async function getDocumentAt(context: EditorContext, requested: string): Promise
   const match = pathname.startsWith('/') ? matchPath(types, pathname) : null
   if (match === null) return problem(404, 'not_found', `No content at "${requested}".`)
   if (match.kind === 'archive') {
-    // An archive page is drawn from its term and the entries filed under it: there is no document to open.
-    const label = taxonomiesOf(context).get(match.binding.taxonomy)?.label ?? match.binding.taxonomy
-    return problem(404, 'not_found', `"${requested}" is the archive of a term. Edit the term under Taxonomies › ${label}.`)
+    // An archive page is its term, the entries filed under it and the taxonomy's template: the template is what opens.
+    const taxonomy = taxonomiesOf(context).get(match.binding.taxonomy)
+    if (!taxonomy) return problem(404, 'not_found', `No content at "${requested}".`)
+    const read = await readDocument(scoped(context, 'edits'), archiveDocument(context, taxonomy))
+    if (read.response) return read.response
+    return json(200, {
+      type: match.type.id,
+      kind: 'archive',
+      taxonomy: taxonomy.id,
+      slug: match.term,
+      page: match.page,
+      document: read.document,
+    })
   }
   if (match.kind === 'listing') {
     const { type } = match
@@ -1403,7 +1433,8 @@ async function readTerms(context: EditorContext, taxonomy: Taxonomy): Promise<St
   } catch (error) {
     return contentFailure(error)
   }
-  const names = (listed ?? []).filter((name) => name.endsWith('.json') && !name.startsWith('.')).sort()
+  // `_archive.json` beside the terms is the taxonomy's archive template, not a term.
+  const names = (listed ?? []).filter((name) => name.endsWith('.json') && !/^[._]/.test(name)).sort()
   const schema = createTermSchema(taxonomy)
   const terms: StoredTerm[] = []
   for (const name of names) {
@@ -1496,6 +1527,7 @@ async function taxonomyRoute(request: Request, context: EditorContext, parts: st
   }
   const taxonomy = taxonomiesOf(context).get(decodeSegment(parts[0] ?? ''))
   if (!taxonomy) return problem(404, 'not_found', 'Unknown taxonomy.')
+  if (parts.length === 2 && parts[1] === 'archive') return archiveTemplateRoute(request, context, taxonomy, method)
   if (parts[1] !== 'terms') return problem(404, 'not_found', 'Unknown editor API route.')
 
   if (parts.length === 2) {
@@ -1521,6 +1553,14 @@ async function taxonomyRoute(request: Request, context: EditorContext, parts: st
     return methodNotAllowed(['POST'])
   }
   return problem(404, 'not_found', 'Unknown editor API route.')
+}
+
+/** `/taxonomies/<id>/archive`: the taxonomy's archive template, read as a default until it is first saved. */
+async function archiveTemplateRoute(request: Request, context: EditorContext, taxonomy: Taxonomy, method: string): Promise<Response> {
+  const entry = scoped(context, `archive:${taxonomy.id}`)
+  if (method === 'GET') return getDocument(entry, archiveDocument(context, taxonomy))
+  if (method === 'PUT') return putDocument(request, entry, archiveDocument(context, taxonomy))
+  return methodNotAllowed(['GET', 'PUT'])
 }
 
 async function getTerms(context: EditorContext, taxonomy: Taxonomy): Promise<Response> {

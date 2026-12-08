@@ -1,6 +1,7 @@
 import { getCollection, getEntry } from 'astro:content'
 import type { Site } from '../components/organisms/site-definition'
 import {
+  ARCHIVE_ENTRY,
   LISTINGS_COLLECTION,
   LOCALE_SITES_COLLECTION,
   SINGLES_COLLECTION,
@@ -87,10 +88,15 @@ async function contentOf(locale?: string): Promise<SiteContent> {
   const taxonomies = resolveTaxonomies(contentModel).list
   if (taxonomies.length === 0) return { pages, entries, listings, singles }
   const terms: Record<string, Term[]> = {}
+  const archives: Record<string, ListingDocument> = {}
   for (const taxonomy of taxonomies) {
-    terms[taxonomy.id] = (await collectionOf(termsCollection(taxonomy.id, own ? undefined : locale))).map((entry) => entry.data as Term)
+    const collection = await collectionOf(termsCollection(taxonomy.id, own ? undefined : locale))
+    terms[taxonomy.id] = collection.filter((entry) => entry.id !== ARCHIVE_ENTRY).map((entry) => entry.data as Term)
+    // `_archive.json` beside the terms: the sections and SEO every archive page of the taxonomy shares.
+    const archive = collection.find((entry) => entry.id === ARCHIVE_ENTRY)
+    if (archive) archives[taxonomy.id] = drawable(archive.data as ListingDocument)
   }
-  return { pages, entries, listings, singles, terms }
+  return { pages, entries, listings, singles, terms, archives }
 }
 
 /**

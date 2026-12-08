@@ -84,7 +84,10 @@ export interface PageSummary extends ListMeta {
 /** Which document the editor has open. The home and 404 pages are entries of `pages`. */
 export interface DocumentRef {
   type: string
-  kind: 'entry' | 'single' | 'listing'
+  /** `archive`: a taxonomy's archive template, opened from the archive page of one of its terms. */
+  kind: 'entry' | 'single' | 'listing' | 'archive'
+  /** The taxonomy of an archive template. */
+  taxonomy?: string
 }
 
 export type LinkRecord = { label: string; href: string; newTab?: boolean; id?: string; trackingId?: string; style?: string }

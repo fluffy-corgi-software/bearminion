@@ -22,10 +22,10 @@ export function languageName(code: string): string {
 
 /** What `/translations` is asked about for the open document, or null when it has no counterpart elsewhere (a listing page). */
 function translationQuery(
-  ref: { type: string; kind: 'entry' | 'single' | 'listing' },
+  ref: { type: string; kind: 'entry' | 'single' | 'listing' | 'archive' },
   slug: string,
 ): { type: string; slug?: string } | null {
-  if (ref.kind === 'listing') return null
+  if (ref.kind === 'listing' || ref.kind === 'archive') return null
   return ref.kind === 'single' ? { type: ref.type } : { type: ref.type, slug }
 }
 

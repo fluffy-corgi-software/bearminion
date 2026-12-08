@@ -96,6 +96,9 @@ export {
 } from './locales.js'
 export type { Dictionary, LocalesOptions, ResolvedLocales, TranslatorOptions } from './locales.js'
 export {
+  ARCHIVE_ENTRY,
+  ARCHIVE_FILE,
+  archiveKey,
   TAXONOMIES_DIR,
   TaxonomiesError,
   createTermSchema,
@@ -135,6 +138,7 @@ export {
 } from './routing.js'
 export type {
   Alternate,
+  ArchiveOptions,
   ArchiveRoute,
   ListedEntry,
   ListingRoute,

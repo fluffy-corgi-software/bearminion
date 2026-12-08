@@ -101,6 +101,30 @@ describe('taxonomies in the dev server and the build', () => {
     expect((await fetch(`${origin}/blog/category/nothing-here`)).status).toBe(404)
   })
 
+  it('shows a term with no entries yet on the dev server, and draws its archive template under the list', async () => {
+    expect((await api('POST', '/taxonomies/categories/terms', { slug: 'dance', title: 'Dance' })).status).toBe(201)
+    const template = {
+      title: 'Categories archive',
+      seo: seo('Categories archive'),
+      sections: [
+        {
+          id: 'more',
+          type: 'text',
+          variant: 'left',
+          props: { eyebrow: 'More', heading: 'Keep reading', body: 'Archive footer', narrow: true },
+        },
+      ],
+    }
+    expect((await api('POST', '/save', { page: { archive: 'categories', document: template } })).status).toBe(200)
+    // The dev server picks up the new term and template once Astro has reloaded its collections.
+    await expect.poll(async () => (await fetch(`${origin}/blog/category/dance`)).status, { timeout: 15_000 }).toBe(200)
+    await expect.poll(async () => (await (await fetch(`${origin}/blog/category/dance`)).text()).includes('Keep reading'), { timeout: 15_000 }).toBe(true)
+    const html = await (await fetch(`${origin}/blog/category/dance`)).text()
+    expect(html).toContain('Dance')
+    // The title and list come first, the template's sections after them.
+    expect(html.indexOf('data-entry-list')).toBeLessThan(html.indexOf('Keep reading'))
+  })
+
   it('builds with the terms, and warns about a term it cannot honour', () => {
     server?.stop()
     server = undefined
@@ -128,6 +152,8 @@ describe('taxonomies in the dev server and the build', () => {
     expect(culture).not.toMatch(/<meta name="robots" content="[^"]*noindex/)
     expect(read('blog/category/culture/theatre/index.html')).toContain('href="/blog/opening"')
     expect(read('blog/tag/premiere/index.html')).toMatch(/<meta name="robots" content="[^"]*noindex/)
+    // Dance has no entries: it is shown in the editor, never built.
+    expect(fs.existsSync(path.join(site.root, 'dist/blog/category/dance/index.html'))).toBe(false)
     const sitemap = read('sitemap-0.xml')
     expect(sitemap).toContain('/blog/category/culture')
     expect(sitemap).not.toContain('/blog/tag/premiere')

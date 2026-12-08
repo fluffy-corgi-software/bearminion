@@ -159,7 +159,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     const slug = opened?.slug ?? slugFromPath(location.pathname)
     // A listing page's document has no slug of its own. The draft carries the listing's, so it reads like any page.
     const pageRes: { ok: true; value: PageDraft } | { ok: false } = opened
-      ? { ok: true, value: opened.kind === 'listing' ? { ...opened.document, slug } : opened.document }
+      ? { ok: true, value: opened.kind === 'listing' || opened.kind === 'archive' ? { ...opened.document, slug } : opened.document }
       : { ok: false }
     const queued = edits.takePending()
     const flushed = applyPendingEdits(pageRes.ok ? pageRes.value : null, siteRes.ok ? siteRes.value : null, queued)
@@ -176,7 +176,9 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
         const locale = currentLocale()
         if (typeof projectId === 'string' && projectId !== '') doc.projectId.value = locale === null ? projectId : `${projectId}~${locale}`
       }
-      doc.ref.value = opened ? { type: opened.type, kind: opened.kind } : { type: 'pages', kind: 'entry' }
+      doc.ref.value = opened
+        ? { type: opened.type, kind: opened.kind, ...(opened.taxonomy ? { taxonomy: opened.taxonomy } : {}) }
+        : { type: 'pages', kind: 'entry' }
       doc.savedSlug.value = slug
       doc.types.value = types
       doc.taxonomies.value = taxonomies
@@ -248,7 +250,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     }
     const saved = result.value
     // The server answers a listing page as it is stored, without the slug the draft carries.
-    const savedPage = saved.page ? (kind === 'listing' ? { ...saved.page, slug: from } : saved.page) : null
+    const savedPage = saved.page ? (kind === 'listing' || kind === 'archive' ? { ...saved.page, slug: from } : saved.page) : null
     if (savedPage && savedPage.slug !== from) {
       doc.savedSlug.value = savedPage.slug
       drafts.publishSaved('page')
@@ -265,8 +267,12 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
 
   /** The open document as `/save` takes it: an entry with the slug it is stored under, a single, or a listing page. */
   function pagePayload(document: PageDraft, from: string) {
-    const { type, kind } = doc.ref.peek()
+    const { type, kind, taxonomy } = doc.ref.peek()
     if (kind === 'single') return { type, document }
+    if (kind === 'archive' && taxonomy) {
+      const { slug: _term, ...template } = document
+      return { archive: taxonomy, document: template as PageDraft }
+    }
     if (kind === 'listing') {
       const { slug: _address, ...listing } = document
       return { type, listing: true, document: listing as PageDraft }

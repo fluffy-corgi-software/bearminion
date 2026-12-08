@@ -154,9 +154,10 @@ taxonomies: {
 - **Indexed by default**, like a listing. `noindex: true` on the binding keeps every archive of that taxonomy out of search engines and the sitemap; the term's own SEO switch does it for one term. A later page's title gets " - Page 2", as listing pages do.
 - **The segment is the type's.** `category` cannot be the slug of an entry of that type: `/blog/category` would read as the start of an archive address.
 - **Languages.** Another language's archives are under its prefix, with its own term slugs: `/de/blog/category/theater`. The segment is shared by every language. Terms linked with a translation key link their archives in the language switcher and `hreflang`.
-- **In the editor**, an archive address has no document to edit: the inspector names the term and opens its taxonomy, where its title, description and SEO are edited.
+- **The archive template.** Every taxonomy has one: `content/taxonomies/<id>/_archive.json` (per language under `content/<code>/…`), with sections and SEO shared by the archives of all its terms. It is opened in the editor from any term's archive address. Its sections are drawn under the list, on page 1 only; its SEO gives the shared settings (social image, and `noindex` for every archive of the taxonomy), while the title and description are always the term's. A taxonomy whose template was never saved has no sections on its archives.
+- **Before anything is filed under a term**, its archive shows in the editor and `astro dev` with an empty list, so it can be set up. A build leaves it out (404) until a published entry uses the term.
 
-The starter draws an archive like a listing page: the term's title as the heading, its description under it, the entries as cards and the page numbers. A theme reads it from the route:
+The starter draws an archive like a listing page: the term's title as the heading, its description under it, the entries as cards, the page numbers, then the template's sections. A theme reads it from the route:
 
 ```astro
 ---
@@ -173,7 +174,7 @@ const { route } = Astro.props
 )}
 ```
 
-An archive route has `kind: 'archive'`, `type`, `taxonomy`, `term`, `ancestors` (the parents, top first, each with its archive address), `path`, `page` (the term as a page, for the layout's title and SEO), `entries` and `pagination`, the same as a listing's. Every listed entry carries its `terms`, so a card can show its categories. `archivePath(type, segment, termPath(terms, slug), page)` builds an address; `termPath` gives a term's keys from the top term down.
+An archive route has `kind: 'archive'`, `type`, `taxonomy`, `term`, `description` (the term's), `ancestors` (the parents, top first, each with its archive address), `path`, `page` (the term as a page, for the layout's title and SEO), `entries` and `pagination`, the same as a listing's. Every listed entry carries its `terms`, so a card can show its categories. `archivePath(type, segment, termPath(terms, slug), page)` builds an address; `termPath` gives a term's keys from the top term down.
 
 ### Updating a site made before 1.28
 

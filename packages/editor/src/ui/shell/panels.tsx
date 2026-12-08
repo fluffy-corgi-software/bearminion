@@ -45,8 +45,8 @@ export function SectionPanel({ catalog }: { catalog: Catalog }) {
   )
 }
 
-/** What the open document can be called in the inspector: a page (home and 404 included), an entry, a single, a listing page. */
-function documentKind(ref: { type: string; kind: 'entry' | 'single' | 'listing' }) {
+/** What the open document can be called in the inspector: a page (home and 404 included), an entry, a single, a listing page, an archive template. */
+function documentKind(ref: { type: string; kind: 'entry' | 'single' | 'listing' | 'archive' }) {
   return ref.kind === 'entry' ? (ref.type === 'pages' ? 'page' : 'entry') : ref.kind
 }
 
@@ -75,8 +75,22 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
     }
     return <p class="bm-note">This address is not a content document. Site settings are still editable.</p>
   }
+  const archiveOf = ref.kind === 'archive' ? doc.taxonomies.value.find((item) => item.id === ref.taxonomy) : undefined
+  const archiveTerm = archiveOf && doc.terms.value[archiveOf.id]?.find((item) => item.slug === page.slug)
   return (
     <>
+      {archiveOf && (
+        <div class="bm-stack" data-archive-note>
+          <p class="bm-note">
+            The archive of <strong>{archiveTerm?.title ?? page.slug}</strong>. Its title, description and SEO words are the term's. The
+            sections and settings below are the {archiveOf.label.toLowerCase()} archive template: every term's archive shows them, under its
+            list.
+          </p>
+          <button type="button" class="bm-tertiary" onClick={() => ui.openView(taxonomyView(archiveOf.id))}>
+            Edit {archiveOf.label.toLowerCase()}
+          </button>
+        </div>
+      )}
       <PageForm
         page={page}
         labels={catalog.sectionLabels}
@@ -88,8 +102,8 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
         canRename={doc.renameRule.value.allowed}
         fixedReason={doc.renameRule.value.reason}
         kind={documentKind(ref)}
-        address={ref.kind === 'listing' ? location.pathname : (doc.href.value ?? undefined)}
-        fields={ref.kind === 'listing' ? null : (doc.typeInfo.value?.fields ?? null)}
+        address={ref.kind === 'listing' || ref.kind === 'archive' ? location.pathname : (doc.href.value ?? undefined)}
+        fields={ref.kind === 'listing' || ref.kind === 'archive' ? null : (doc.typeInfo.value?.fields ?? null)}
         images={doc.images.value}
         onUploaded={doc.addImage}
         onDeleted={doc.dropImage}

@@ -536,6 +536,27 @@ describe('taxonomies', () => {
     const deleted = await api('DELETE', '/taxonomies/tags/terms/premiere')
     expect(deleted.body).toMatchObject({ error: 'term_in_use', count: 1, pendingNotCounted: true })
   })
+
+  it('opens and saves a taxonomy’s archive template from a term’s archive address, direct and in PR mode', async () => {
+    const template = {
+      title: 'Categories archive',
+      description: 'All of them.',
+      seo: { title: 'C', description: '', noindex: false, nofollow: false },
+      sections: [],
+    }
+    const direct = await signedIn()
+    const opened = await direct.api('GET', `/document?path=${encodeURIComponent('/blog/category/culture')}`)
+    expect(opened.body).toMatchObject({ kind: 'archive', taxonomy: 'categories', slug: 'culture' })
+    expect((await direct.api('POST', '/save', { page: { archive: 'categories', document: template } })).status).toBe(200)
+    expect(JSON.parse(direct.github.text('content/taxonomies/categories/_archive.json') ?? '{}')).toMatchObject({
+      description: 'All of them.',
+    })
+    expect((await direct.api('GET', '/taxonomies/categories/terms')).body.terms).toHaveLength(1)
+    const pr = await signedIn({ mode: 'pr' })
+    expect((await pr.api('POST', '/save', { page: { archive: 'categories', document: template } })).status).toBe(200)
+    expect(pr.github.text('content/taxonomies/categories/_archive.json')).toBeUndefined()
+    expect(pr.github.text('content/taxonomies/categories/_archive.json', 'bearminion/edits')).toBeDefined()
+  })
 })
 
 describe('live preview', () => {

@@ -107,8 +107,10 @@ export interface TermInUse {
 export interface DocumentAt<TDocument = unknown> {
   /** Id of the content type. The home and 404 pages answer as `pages`. */
   type: string
-  kind: 'entry' | 'single' | 'listing'
-  /** The entry's slug, the single's address segment, or the listing's slug. */
+  kind: 'entry' | 'single' | 'listing' | 'archive'
+  /** An archive: the taxonomy whose archive template `document` is. `type` is the type whose entries it lists. */
+  taxonomy?: string
+  /** The entry's slug, the single's address segment, the listing's slug, or an archive's term. */
   slug: string
   /** The page number, for a listing. */
   page?: number

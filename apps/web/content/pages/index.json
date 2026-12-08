@@ -423,7 +423,7 @@
             "items": [
               "Categories and tags: npx bearminion add taxonomy categories --to blog. Editors add the terms, posts are filed from their Page tab.",
               "A term in use is not deleted or renamed. The editor names the posts that use it instead of leaving them pointing at nothing.",
-              "Optional archive pages at the term's full path, /blog/category/culture/theatre, paginated and indexed. Sites without taxonomies build byte for byte as before."
+              "Optional archive pages at the term's full path, /blog/category/culture/theatre, with one template of sections per taxonomy. Sites without taxonomies or listing pages build byte for byte as before."
             ],
             "link": {
               "href": "https://github.com/langehelp-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1280",

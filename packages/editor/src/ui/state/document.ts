@@ -48,6 +48,7 @@ export function createDocumentStore() {
     const { type, kind } = ref.value
     if (kind === 'single') return `singles/${type}.json`
     if (kind === 'listing') return `${type}/_listing.json`
+    if (kind === 'archive') return `taxonomies/${ref.value.taxonomy ?? type}/_archive.json`
     const file = pages.value.find((item) => item.slug === slug && (item.type ?? 'pages') === type)?.file ?? `${slug}.json`
     return `${type}/${file}`
   })
@@ -58,12 +59,13 @@ export function createDocumentStore() {
   const draftId = computed(() => {
     const { type, kind } = ref.value
     if (type === 'pages') return savedSlug.value
+    if (kind === 'archive') return `~archive~${ref.value.taxonomy ?? type}`
     return `${type}~${kind === 'listing' ? '_listing' : kind === 'single' ? '_single' : savedSlug.value}`
   })
   /** The address of the saved document, or null for a listing, whose pages each have their own. */
   const href = computed(() => {
     const { type, kind } = ref.value
-    if (kind === 'listing') return null
+    if (kind === 'listing' || kind === 'archive') return null
     if (type === 'pages') return localeHref(pageHref(savedSlug.value))
     const path = typeInfo.value?.path
     if (path === undefined) return null
@@ -75,7 +77,9 @@ export function createDocumentStore() {
    */
   const linkKey = computed(() => (ref.value.type === 'pages' ? currentSlug.value : (href.value ?? currentSlug.value)))
   /** The section types this document may hold, or null for all. A listing page may show any section. */
-  const allowedSections = computed(() => (ref.value.kind === 'listing' ? null : (typeInfo.value?.sections ?? null)))
+  const allowedSections = computed(() =>
+    ref.value.kind === 'listing' || ref.value.kind === 'archive' ? null : (typeInfo.value?.sections ?? null),
+  )
   /** Whether the open document may get a new slug, and why not when it may not. */
   const renameRule = computed((): { allowed: boolean; reason?: string } => {
     const { type, kind } = ref.value

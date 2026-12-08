@@ -52,24 +52,19 @@ if (live) {
 }
 if (!site || !route) throw new Error(`No content for ${Astro.url.pathname}.`)
 const page = route.page
+// A listing page, or a term's archive (route.ancestors are its parents, for breadcrumbs): its title and description,
+// the entries, the page numbers, then the page's own sections (first page only).
 ---
 
 <Base site={site} page={page} alternates={alternates}>
-  <SectionList sections={page.sections as Section[]} motion={site.theme.motion} />
   {
-    route.kind === 'listing' && (
+    route.kind === 'page' ? (
+      <SectionList sections={page.sections as Section[]} motion={site.theme.motion} />
+    ) : (
       <>
-        <EntryList entries={route.entries} heading={page.sections.length === 0 ? page.title : undefined} lang={site.lang ?? 'en'} />
+        <EntryList entries={route.entries} heading={page.title} intro={route.description} lang={site.lang ?? 'en'} />
         <Pagination pagination={route.pagination} lang={site.lang ?? 'en'} />
-      </>
-    )
-  }
-  {
-    // A term's archive: the entries filed under a category or tag. Its parents (route.ancestors) are there for breadcrumbs.
-    route.kind === 'archive' && (
-      <>
-        <EntryList entries={route.entries} heading={page.title} intro={route.term.description} lang={site.lang ?? 'en'} />
-        <Pagination pagination={route.pagination} lang={site.lang ?? 'en'} />
+        <SectionList sections={page.sections as Section[]} motion={site.theme.motion} />
       </>
     )
   }

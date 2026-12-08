@@ -381,3 +381,43 @@ describe('an entry’s terms', () => {
     expect(read(context, 'de/blog/eroeffnung.json')).not.toHaveProperty('terms')
   })
 })
+
+describe('the archive template of a taxonomy', () => {
+  const at = (context: EditorContext, pathname: string) => call(context, 'GET', `/document?path=${encodeURIComponent(pathname)}`)
+
+  it('opens on a term’s archive address, as a default until it is saved', async () => {
+    const context = seed()
+    const opened = await at(context, '/blog/category/culture/theatre')
+    expect(opened.status).toBe(200)
+    expect(opened.body).toMatchObject({
+      type: 'blog',
+      kind: 'archive',
+      taxonomy: 'categories',
+      slug: 'theatre',
+      page: 1,
+      document: { title: 'Categories archive', sections: [] },
+    })
+  })
+
+  it('saves through /save beside the terms, and is never read as a term', async () => {
+    const context = seed()
+    const document = { title: 'Categories archive', description: 'Every category.', seo: seo('Categories archive'), sections: [] }
+    const saved = await call(context, 'POST', '/save', { page: { archive: 'categories', document } })
+    expect(saved.status).toBe(200)
+    expect(read(context, 'taxonomies/categories/_archive.json')).toMatchObject({
+      title: 'Categories archive',
+      description: 'Every category.',
+    })
+    const terms = await call(context, 'GET', '/taxonomies/categories/terms')
+    expect((terms.body.terms as { slug: string }[]).map((term) => term.slug)).toEqual(['culture', 'music', 'theatre'])
+    expect((await call(context, 'GET', '/taxonomies/categories/archive')).body).toMatchObject({ description: 'Every category.' })
+    expect((await call(context, 'POST', '/save', { page: { archive: 'nope', document } })).status).toBe(404)
+  })
+
+  it('takes no terms, like any one-of-a-kind document', async () => {
+    const context = seed()
+    const document = { title: 'Tags archive', seo: seo('Tags archive'), sections: [], terms: { tags: ['premiere'] } }
+    const saved = await call(context, 'PUT', '/taxonomies/tags/archive', document)
+    expect(saved.status).toBe(400)
+  })
+})

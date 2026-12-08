@@ -124,4 +124,13 @@ describe('taxonomies in the editor UI', () => {
     await expect.poll(() => site.readJson('content/blog/opening.json').terms).toEqual({ categories: ['theatre'] })
     await page.close()
   }, 60_000)
+
+  it('opens the taxonomy’s archive template on a term’s archive page', async () => {
+    const page = await browser.newPage()
+    await openClean(page, origin, '/blog/category/culture')
+    await page.getByRole('tab', { name: 'Page', exact: true }).click()
+    await expect.poll(() => page.locator('[data-archive-note]').textContent()).toContain('The archive of Culture')
+    await expect.poll(() => page.locator('.bm-group').first().textContent()).toContain('Archive template')
+    await page.close()
+  }, 60_000)
 })

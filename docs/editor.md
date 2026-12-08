@@ -198,7 +198,7 @@ A content listing, Media and the settings screens cover the page and the inspect
 - Hover a row for **Edit**, **Duplicate** (a draft copy called “… (copy)” at `<slug>-copy`), **View** (the page in a new tab) and **Delete**. Select rows with their checkboxes to delete several. The home and 404 pages, singles, listing pages and the open document are never deleted, and a type that turns deleting off has no Delete at all. Deleting asks first and removes the file at once, not on the next save.
 - Ten rows a page.
 
-A listing page and a single are marked `listing` and `single`: their content is edited like any page, but their address is set in the content model. Unsaved drafts, undo steps and saved versions are kept per document, so the page `contact` and the post `contact` never mix.
+A listing page and a single are marked `listing` and `single`: their content is edited like any page, but their address is set in the content model. A listing page also has a **Description**, shown under its title above the list; its sections come under the list. On a term's archive address the editor opens the taxonomy's **archive template**: its sections (under the list) and shared SEO apply to every term's archive, while the title and description are the term's, edited under Taxonomies. See [Taxonomies](taxonomies.md). Unsaved drafts, undo steps and saved versions are kept per document, so the page `contact` and the post `contact` never mix.
 
 #### Taxonomies
 

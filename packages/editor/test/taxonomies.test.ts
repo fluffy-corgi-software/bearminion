@@ -250,6 +250,17 @@ describe('loadContent with taxonomies', () => {
     expect(content.entries.blog?.[0]?.terms).toEqual({ categories: ['theatre'] })
   })
 
+  it('reads a taxonomy’s archive template beside its terms, never as a term', () => {
+    const dir = site()
+    fs.writeFileSync(
+      path.join(dir, 'taxonomies/categories/_archive.json'),
+      JSON.stringify({ title: 'Categories archive', seo: seo('Categories'), sections: [] }),
+    )
+    const content = loadContent(dir, model)
+    expect(content.terms?.categories?.map((term) => term.slug)).toEqual(['culture', 'theatre'])
+    expect(content.archives).toEqual({ categories: { title: 'Categories archive', seo: seo('Categories'), sections: [] } })
+  })
+
   it('has no terms key for a model without taxonomies', () => {
     expect(
       'terms' in

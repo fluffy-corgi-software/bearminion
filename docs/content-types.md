@@ -115,7 +115,7 @@ The home page and the 404 page are singles that every site has. They stay in `co
 `listing: {}` turns it on. `slug` is its address (default: the first segment of `path`, so `/blog`), and `perPage` is how many entries one page shows (1 to 100, default 10).
 
 - Page 1 is at `/blog`, later pages at `/blog/page/2`, `/blog/page/3`.
-- The listing has a document of its own, `content/<id>/_listing.json`: a title, SEO and sections, edited in the editor like a page. The sections are shown above the list on page 1 only.
+- The listing has a document of its own, `content/<id>/_listing.json`: a title, an optional description, SEO and sections, edited in the editor like a page. The page shows the title, the description under it (nothing when it is empty), the list, the page numbers, and then the sections, on page 1 only. **Changed in 1.28:** the sections used to come above the list and hide the title; a listing with a hero section shows it under the list once `[...slug].astro` is updated (`npx bearminion add taxonomy --files-only`, or any `add` that updates the route file).
 - Each page has its own title ("Blog - Page 2") and its own canonical address, and is in the sitemap unless the listing is set to noindex.
 - A type with no entries still has page 1, with an empty state.
 

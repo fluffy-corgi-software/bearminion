@@ -28,7 +28,15 @@ import { createPageSchema, createTolerantPageSchema, type Page } from './page.js
 import type { SectionOf } from './section-schema.js'
 import { SCHEMA_VERSION_KEY, createMigrator, type ContentMigrator, type DocumentKind } from './migrate.js'
 import type { SiteDefinition, SiteOf } from './site.js'
-import { TaxonomiesError, createTermSchema, resolveTaxonomies, termAncestors, type Term } from './taxonomies.js'
+import {
+  ARCHIVE_MIGRATION_TYPE,
+  TaxonomiesError,
+  archiveKey,
+  createTermSchema,
+  resolveTaxonomies,
+  termAncestors,
+  type Term,
+} from './taxonomies.js'
 
 export interface LoadOptions {
   /** Upgrades files written under an older `schemaVersion`. `loadContent` builds it from the model. */
@@ -50,6 +58,8 @@ export interface LocaleContent<TModel extends ContentModel = ContentModel> {
   entries: Record<string, Entry[]>
   /** The listing page document of each type that has one saved, by type id. */
   listings: Record<string, ListingDocument>
+  /** The archive template of each declared taxonomy that has one saved, by taxonomy id. Absent without taxonomies. */
+  archives?: Record<string, ListingDocument>
   /** The document of each declared single that has been saved, by type id. */
   singles: Record<string, Entry>
   /** The terms of each declared taxonomy, by taxonomy id, in file name order. Absent when the model declares none. */
@@ -137,6 +147,7 @@ function loadLocale<TModel extends ContentModel>(
     singles[type.id] = parseFile(file, createEntrySchema(model.sections, type, { tolerateOrphans }), migrator, 'page', type.id)
   }
   const terms = loadTerms(contentDir, model, migrator)
+  const archives = terms ? loadArchives(contentDir, model, migrator, tolerateOrphans) : undefined
   return {
     site,
     pages: loadPages<TModel['sections']>(contentDir, model.sections, {
@@ -150,7 +161,30 @@ function loadLocale<TModel extends ContentModel>(
     listings,
     singles,
     ...(terms ? { terms } : {}),
+    ...(archives ? { archives } : {}),
   }
+}
+
+/** The archive template of each declared taxonomy, where one was saved. */
+function loadArchives(
+  contentDir: string,
+  model: ContentModel,
+  migrator: ContentMigrator,
+  tolerateOrphans: boolean,
+): Record<string, ListingDocument> {
+  const result: Record<string, ListingDocument> = {}
+  for (const taxonomy of resolveTaxonomies(model).list) {
+    const file = path.join(contentDir, archiveKey(taxonomy))
+    if (!fs.existsSync(file)) continue
+    result[taxonomy.id] = parseFile(
+      file,
+      createListingSchema(model.sections, { tolerateOrphans }),
+      migrator,
+      'page',
+      ARCHIVE_MIGRATION_TYPE,
+    )
+  }
+  return result
 }
 
 /**
@@ -164,7 +198,8 @@ function loadTerms(contentDir: string, model: ContentModel, migrator: ContentMig
   for (const taxonomy of taxonomies.list) {
     const dir = path.join(contentDir, taxonomy.dir)
     // A taxonomy nobody has added a term to yet has no folder. That is an empty taxonomy, not an error.
-    const files = jsonFiles(dir, { missing: 'empty' })
+    // `_archive.json` beside the terms is the taxonomy's archive template, not a term.
+    const files = jsonFiles(dir, { missing: 'empty' }).filter((name) => !name.startsWith('_'))
     const schema = createTermSchema(taxonomy)
     const terms = uniqueSlugs(
       dir,
