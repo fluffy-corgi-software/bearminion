@@ -18,9 +18,11 @@ interface Props {
   chrome?: boolean
   /** The page in the site's other languages: `hreflang` links, and the language switcher when the site shows it. */
   alternates?: Alternate[]
+  /** Structured data the route adds after the page's own, such as breadcrumbs. */
+  jsonLd?: Record<string, unknown>[]
 }
 
-const { site, page, chrome = true, alternates = [] } = Astro.props
+const { site, page, chrome = true, alternates = [], jsonLd = [] } = Astro.props
 const t = translator(site.lang ?? 'en')
 // Site settings › Language switcher. Off hides it only: the pages of every language are still built and indexed.
 const languages = site.languageSwitcher === true ? alternates : []
@@ -48,7 +50,7 @@ const sharedDomain = consentDomain(process.env)
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <Seo site={site} page={page} pathname={Astro.url.pathname} alternates={alternates} />
+    <Seo site={site} page={page} pathname={Astro.url.pathname} alternates={alternates} jsonLd={jsonLd} />
     <meta name="theme-color" content={themeColor} />
     {gated && <script is:inline set:html={consentDefaultScript(sharedDomain)} />}
     {headNow && <Fragment set:html={analytics?.head} />}

@@ -5,6 +5,7 @@ import {
   LISTINGS_COLLECTION,
   LOCALE_SITES_COLLECTION,
   SINGLES_COLLECTION,
+  entryContext,
   findRoute,
   localeCollection,
   localizeSite,
@@ -16,6 +17,7 @@ import {
   withoutOrphanSections,
   type ContentModel,
   type Entry,
+  type EntryContext,
   type ListingDocument,
   type Route,
   type RouteOptions,
@@ -125,4 +127,9 @@ export async function getRoutes(): Promise<Route[]> {
 /** What the address `pathname` shows, or undefined when nothing lives there. */
 export async function getRoute(pathname: string): Promise<Route | undefined> {
   return findRoute(contentModel, await getContent(), pathname, await routeOptions())
+}
+
+/** An entry's link back to its listing, its previous and next entries and its terms; undefined for anything else. */
+export async function getEntryContext(route: Route): Promise<EntryContext | undefined> {
+  return entryContext(contentModel, await getContent(), route, await routeOptions())
 }

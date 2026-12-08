@@ -322,6 +322,109 @@ export function archiveRoute(
   }
 }
 
+/** A term an entry is filed under, as its page shows it: a link to the term's archive when the binding has one. */
+export interface EntryTerm {
+  taxonomy: string
+  /** The taxonomy's label: `Categories`. */
+  label: string
+  slug: string
+  title: string
+  /** The term's archive (page 1), or null when the binding has no archive pages. */
+  path: string | null
+  /** The term's parents, top first, each with its archive or null. */
+  parents: { slug: string; title: string; path: string | null }[]
+}
+
+/** What an entry's page shows around its sections, from its type and the other documents. */
+export interface EntryContext {
+  /** The type's listing page, for a link back to it: its address and title. Null when the type has no listing. */
+  listing: { path: string; title: string } | null
+  /** The entries before and after it in the listing's order (for a blog sorted newest first: the newer and the older post). */
+  previous?: ListedEntry
+  next?: ListedEntry
+  /** Its terms, in the order the type binds its taxonomies, then the order the entry names them. */
+  terms: EntryTerm[]
+}
+
+/** What {@link entryContextOf} needs, however the documents were read. */
+export interface EntryContextInput {
+  type: MultiType
+  /** The taxonomies' labels, by id. */
+  labels: ReadonlyMap<string, string>
+  /** What {@link listedEntries} returned for the type, in the entry's locale. */
+  listed: readonly Entry[]
+  terms: Readonly<Record<string, readonly Term[]>>
+  listing: ListingDocument | undefined
+  entry: Entry
+  at: (path: string) => string
+}
+
+/** {@link entryContext} from documents already read: what a store-backed reader and the build share. */
+export function entryContextOf(input: EntryContextInput): EntryContext {
+  const { type, labels, listed, terms, listing, entry, at } = input
+  const index = listed.findIndex((item) => item.slug === entry.slug)
+  const previous = index > 0 ? listed[index - 1] : undefined
+  const next = index !== -1 ? listed[index + 1] : undefined
+  const linked: EntryTerm[] = []
+  for (const binding of type.taxonomies) {
+    const own = terms[binding.taxonomy] ?? []
+    const bySlug = new Map(own.map((term) => [term.slug, term] as const))
+    const archive = (keys: readonly string[]) =>
+      binding.archive !== null && type.listing ? at(archivePath(type, binding.archive, keys)) : null
+    for (const slug of entry.terms?.[binding.taxonomy] ?? []) {
+      const term = bySlug.get(slug)
+      // A slug that is not a term (a hand-edited file) is reported by the build; the page leaves it out.
+      if (!term) continue
+      const path = termPath(own, slug)
+      linked.push({
+        taxonomy: binding.taxonomy,
+        label: labels.get(binding.taxonomy) ?? binding.taxonomy,
+        slug,
+        title: term.title,
+        path: archive(path),
+        parents: path.slice(0, -1).map((key, depth) => ({
+          slug: key,
+          title: bySlug.get(key)?.title ?? key,
+          path: archive(path.slice(0, depth + 1)),
+        })),
+      })
+    }
+  }
+  return {
+    listing: type.listing ? { path: at(listingPath(type)), title: (listing ?? emptyListing(type)).title } : null,
+    ...(previous ? { previous: listItem(type, previous, at) } : {}),
+    ...(next ? { next: listItem(type, next, at) } : {}),
+    terms: linked,
+  }
+}
+
+/**
+ * The link back to the listing, the previous and next entries, and the terms with their archives of the entry `route`
+ * shows. Undefined for anything but an entry of a declared multi type (pages, singles, listings and archives have none).
+ * `options` are the ones the routes were made with.
+ */
+export function entryContext(model: RoutesModel, content: SiteContent, route: Route, options: RouteOptions = {}): EntryContext | undefined {
+  if (route.kind !== 'page') return undefined
+  const types = resolveTypes(model)
+  const type = types.get(route.type)
+  if (type?.kind !== 'multi' || type === types.pages) return undefined
+  const locales = resolveLocales(model)
+  const other = locales && route.locale !== undefined && route.locale !== locales.default ? route.locale : null
+  const own = other === null ? content : content.localized?.[other]
+  if (!own) return undefined
+  const at = other !== null && locales ? (path: string) => localePath(locales, other, path) : (path: string) => path
+  const labels = new Map(resolveTaxonomies(model).list.map((taxonomy) => [taxonomy.id, taxonomy.label] as const))
+  return entryContextOf({
+    type,
+    labels,
+    listed: listedEntries(type, own.entries?.[type.id] ?? [], other === null ? options : { ...options, locale: other }),
+    terms: own.terms ?? {},
+    listing: own.listings?.[type.id],
+    entry: route.page,
+    at,
+  })
+}
+
 /**
  * Every address of the site with what it shows: the home page, the 404 page (at `/404`), declared singles, pages,
  * and for each declared type its listing pages and its entries. With locales, then the same for every other locale

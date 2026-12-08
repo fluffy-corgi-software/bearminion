@@ -10,9 +10,11 @@ interface Props {
   pathname: string
   /** The page in the site's other languages. Only translations that are published become `hreflang` links. */
   alternates?: Alternate[]
+  /** Blocks the route adds after the page's own, such as an entry's breadcrumbs. */
+  jsonLd?: Record<string, unknown>[]
 }
 
-const { site, page, pathname, alternates = [] } = Astro.props
+const { site, page, pathname, alternates = [], jsonLd = [] } = Astro.props
 
 function resolveAgainstSite(value: string): string {
   if (/^https?:\/\//i.test(value)) return value
@@ -52,7 +54,7 @@ const webPage = {
   ...(hasJsonLdId(siteBlocks, ids.organization) ? { publisher: { '@id': ids.organization } } : {}),
 }
 // A page's own JSON-LD replaces only the generated WebPage. Blocks with the same @id are emitted once, the page's first.
-const blocks = mergeJsonLd(siteBlocks, page.seo.jsonLd ?? [webPage])
+const blocks = mergeJsonLd(siteBlocks, [...(page.seo.jsonLd ?? [webPage]), ...jsonLd])
 const hreflang = hreflangLinks(alternates).map((link) => ({ hreflang: link.hreflang, href: new URL(link.path, site.url).href }))
 ---
 

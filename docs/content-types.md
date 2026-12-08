@@ -119,7 +119,9 @@ The home page and the 404 page are singles that every site has. They stay in `co
 - Each page has its own title ("Blog - Page 2") and its own canonical address, and is in the sitemap unless the listing is set to noindex.
 - A type with no entries still has page 1, with an empty state.
 
-The starter draws the list with two files that are yours: `src/components/organisms/EntryList.astro` (a card per entry: the title, plus `date`, `excerpt` and `cover` when the type has fields by those names) and `Pagination.astro`. A type with other fields: change `EntryList.astro`.
+The starter draws the list with two files that are yours: `src/components/organisms/EntryList.astro` (the first entry of page 1 as a large tile, then a row per entry: the title, plus `date`, `excerpt` and `cover` when the type has fields by those names) and `Pagination.astro`. A type with other fields: change `EntryList.astro`.
+
+An entry's own page gets two more, also yours: `EntryHeader.astro` above its sections (a link back to the listing, the date, the title, the excerpt, the cover, and the categories and tags it is filed under, each a link to its archive) and `EntryNav.astro` under them (the previous and the next entry in the listing's order). The route reads them with `entryContext(contentModel, content, route)` in a build and `getEntryContext(route)` in the hosted editor, and adds a `BreadcrumbList` to the page's JSON-LD. Pages, singles and listing pages get neither. Sites made before 1.28 get these files with `npx bearminion add taxonomy --files-only` (or any `add` that updates `[...slug].astro`).
 
 ## Addresses that are taken
 

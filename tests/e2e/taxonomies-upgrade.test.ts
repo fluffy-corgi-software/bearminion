@@ -63,12 +63,15 @@ afterAll(() => {
 
 describe.skipIf(!tagged)('upgrading a 1.27.1 site to taxonomies', () => {
   it('builds the same pages before and after the files are updated', () => {
+    // The new entry and archive components bring their own utility classes, so the stylesheet (and its hashed name)
+    // grows; every page is otherwise the same.
+    const hashed = (text: string) => text.replace(/(_astro\/[A-Za-z0-9_-]+)\.[A-Za-z0-9_-]{8}\.css/g, '$1.css')
     const before = files(build())
     const added = bearminion('add', 'taxonomy', '--files-only', '--yes')
     expect(added).toContain('Adding taxonomies')
     const after = files(build())
-    expect([...after.keys()].sort()).toEqual([...before.keys()].sort())
-    for (const [file, text] of before) if (file.endsWith('.html')) expect(after.get(file), file).toBe(text)
+    expect([...after.keys()].map(hashed).sort()).toEqual([...before.keys()].map(hashed).sort())
+    for (const [file, text] of before) if (file.endsWith('.html')) expect(hashed(after.get(file) ?? ''), file).toBe(hashed(text))
   }, 300_000)
 
   it('declares a taxonomy with archives, and builds a term’s archive', () => {

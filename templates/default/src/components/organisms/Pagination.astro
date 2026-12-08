@@ -2,7 +2,10 @@
 import type { Pagination } from 'bearminion'
 import { translator } from '../../lib/i18n'
 
-/** The page numbers under a listing. Nothing is drawn while the listing fits on one page. */
+/**
+ * Under a listing or an archive: "Page X of Y" on the left; Previous, the page numbers and Next on the right. Nothing
+ * is drawn while the list fits on one page. More than seven pages collapse to `1 … 4 5 6 … 12`.
+ */
 interface Props {
   pagination: Pagination
   /** The page's language, for the labels. */
@@ -11,46 +14,73 @@ interface Props {
 
 const { pagination, lang = 'en' } = Astro.props
 const t = translator(lang)
-const step = 'inline-flex h-10 min-w-10 items-center justify-center rounded-full px-3 font-mono text-sm ring-line transition-colors'
-const link = `${step} bg-surface hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent`
+const { page, pages } = pagination
+
+type Item = { kind: 'page'; page: number; path: string; current: boolean } | { kind: 'gap'; key: string }
+const shown = (n: number) => pages <= 7 || n === 1 || n === pages || Math.abs(n - page) <= 1
+const items: Item[] = []
+for (const link of pagination.links) {
+  if (shown(link.page)) items.push({ kind: 'page', ...link })
+  else if (items.at(-1)?.kind !== 'gap') items.push({ kind: 'gap', key: `gap-${link.page}` })
+}
+
+const pill =
+  'inline-flex h-11 items-center rounded-full px-4 font-sans text-[0.9375rem] font-semibold ring-[color-mix(in_oklch,var(--fg)_14%,transparent)] ring-1 ring-inset transition-colors'
+const circle = 'inline-grid size-11 place-items-center rounded-full font-mono text-[0.8125rem] transition-colors'
+const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
 ---
 
 {
-  pagination.pages > 1 && (
-    <nav aria-label={t('pagination.label')} data-pagination class="mx-auto max-w-[80rem] px-[clamp(1.25rem,4cqi,3rem)] pb-16">
-      <ul class="flex flex-wrap items-center justify-center gap-2">
+  pages > 1 && (
+    <nav
+      aria-label={t('pagination.label')}
+      data-pagination
+      class="mx-auto flex max-w-[76rem] flex-wrap items-center justify-between gap-4 px-[clamp(1.25rem,4cqi,4rem)] pb-[clamp(4rem,8cqi,7rem)]"
+    >
+      <p class="font-mono text-[0.75rem] text-muted">{t('pagination.status', { page, pages })}</p>
+      <ul class="flex flex-wrap items-center gap-1.5">
         <li>
           {pagination.previous ? (
-            <a href={pagination.previous} rel="prev" class={link}>
-              {t('pagination.previous')}
+            <a href={pagination.previous} rel="prev" class={`${pill} ${focus} hover:bg-[color-mix(in_oklch,var(--fg)_6%,transparent)]`}>
+              ← {t('pagination.previous')}
             </a>
           ) : (
-            <span aria-disabled="true" class={`${step} text-muted opacity-50`}>
-              {t('pagination.previous')}
+            <span aria-disabled="true" class={`${pill} opacity-35`}>
+              ← {t('pagination.previous')}
             </span>
           )}
         </li>
-        {pagination.links.map((item) => (
-          <li>
-            {item.current ? (
-              <span aria-current="page" class={`${step} bg-fg text-bg`}>
-                {item.page}
-              </span>
-            ) : (
-              <a href={item.path} aria-label={t('pagination.page', { page: item.page })} class={link}>
-                {item.page}
-              </a>
-            )}
-          </li>
-        ))}
+        {items.map((item) =>
+          item.kind === 'gap' ? (
+            <li aria-hidden="true" class="px-1 font-mono text-[0.8125rem] text-muted">
+              …
+            </li>
+          ) : (
+            <li>
+              {item.current ? (
+                <span aria-current="page" class={`${circle} bg-fg text-bg`}>
+                  {item.page}
+                </span>
+              ) : (
+                <a
+                  href={item.path}
+                  aria-label={t('pagination.page', { page: item.page })}
+                  class={`${circle} ${focus} hover:ring-1 hover:ring-[color-mix(in_oklch,var(--fg)_20%,transparent)] hover:ring-inset`}
+                >
+                  {item.page}
+                </a>
+              )}
+            </li>
+          ),
+        )}
         <li>
           {pagination.next ? (
-            <a href={pagination.next} rel="next" class={link}>
-              {t('pagination.next')}
+            <a href={pagination.next} rel="next" class={`${pill} ${focus} hover:bg-[color-mix(in_oklch,var(--fg)_6%,transparent)]`}>
+              {t('pagination.next')} →
             </a>
           ) : (
-            <span aria-disabled="true" class={`${step} text-muted opacity-50`}>
-              {t('pagination.next')}
+            <span aria-disabled="true" class={`${pill} opacity-35`}>
+              {t('pagination.next')} →
             </span>
           )}
         </li>

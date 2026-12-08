@@ -19,8 +19,10 @@ import { localeStore } from './locale-context.js'
 import { localePath, localizeSite, resolveLocales } from './locales.js'
 import {
   type Alternate,
+  type EntryContext,
   type Route,
   archivePath,
+  entryContextOf,
   archiveRoute,
   emptySingle,
   listedEntries,
@@ -71,6 +73,12 @@ export interface StoreContent {
    * build checks them. Throws when `taxonomy` is not declared.
    */
   getTerms(taxonomy: string, locale?: string): Promise<Term[]>
+  /**
+   * The link back to the listing, the previous and next entries and the terms (with their archives) of the entry `route`
+   * shows, read from the store with drafts, like {@link StoreContent.getRoute}. Undefined for anything but an entry of a
+   * declared multi type. See `entryContext`.
+   */
+  getEntryContext(route: Route): Promise<EntryContext | undefined>
 }
 
 export interface StoreContentOptions {
@@ -111,6 +119,29 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
     },
     getPage: (slug) => main.getPage(slug),
     getTerms: (taxonomy, locale) => readerOf(locale).getTerms(taxonomy),
+    async getEntryContext(route) {
+      if (route.kind !== 'page') return undefined
+      const types = resolveTypes(model)
+      const type = types.get(route.type)
+      if (type?.kind !== 'multi' || type === types.pages) return undefined
+      const reader = readerOf(route.locale)
+      const taxonomies = resolveTaxonomies(model)
+      const [entries, listing, locale, termLists] = await Promise.all([
+        reader.entriesOf(type),
+        type.listing ? reader.listingOf(type) : undefined,
+        reader.siteLang(),
+        Promise.all(type.taxonomies.map((binding) => reader.getTerms(binding.taxonomy))),
+      ])
+      return entryContextOf({
+        type,
+        labels: new Map(taxonomies.list.map((taxonomy) => [taxonomy.id, taxonomy.label] as const)),
+        listed: listedEntries(type, entries, { locale, drafts: true }),
+        terms: Object.fromEntries(type.taxonomies.map((binding, index) => [binding.taxonomy, termLists[index] ?? []])),
+        listing,
+        entry: route.page,
+        at: (path) => at(route.locale, path),
+      })
+    },
     async getRoute(pathname) {
       const { code, rest } = split(pathname)
       const route = await readerOf(code).getRoute(rest)
@@ -257,6 +288,10 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
     exists: (key: string) => store.exists(key),
     entriesOf,
     getTerms,
+    siteLang,
+    /** A type's listing page document, or undefined while it was never saved. */
+    listingOf: (type: MultiType) =>
+      document<ListingDocument>(listingKey(type), createListingSchema(model.sections, orphans), LISTING_MIGRATION_TYPE),
     /** A file as it is, parsed, or undefined: a locale's site overrides carry no schema version to migrate. */
     async readRaw(key: string): Promise<unknown> {
       const text = await store.read(key)

@@ -157,7 +157,7 @@ taxonomies: {
 - **The archive template.** Every taxonomy has one: `content/taxonomies/<id>/_archive.json` (per language under `content/<code>/…`), with sections and SEO shared by the archives of all its terms. It is opened in the editor from any term's archive address. Its sections are drawn under the list, on page 1 only; its SEO gives the shared settings (social image, and `noindex` for every archive of the taxonomy), while the title and description are always the term's. A taxonomy whose template was never saved has no sections on its archives.
 - **Before anything is filed under a term**, its archive shows in the editor and `astro dev` with an empty list, so it can be set up. A build leaves it out (404) until a published entry uses the term.
 
-The starter draws an archive like a listing page: the term's title as the heading, its description under it, the entries as cards, the page numbers, then the template's sections. A theme reads it from the route:
+The starter draws an archive like a listing page: the term's title as the heading, its description under it, the entries, the page numbers, then the template's sections. An entry's page shows its terms in its header, each a link to its archive (a category under others as its path, Culture › Theatre), and its JSON-LD carries breadcrumbs: an archive's are its parent terms. Taxonomies without archive pages show their terms without a link; change `EntryHeader.astro` to hide them. A theme reads it from the route:
 
 ```astro
 ---

@@ -118,7 +118,9 @@ describe('taxonomies in the dev server and the build', () => {
     expect((await api('POST', '/save', { page: { archive: 'categories', document: template } })).status).toBe(200)
     // The dev server picks up the new term and template once Astro has reloaded its collections.
     await expect.poll(async () => (await fetch(`${origin}/blog/category/dance`)).status, { timeout: 15_000 }).toBe(200)
-    await expect.poll(async () => (await (await fetch(`${origin}/blog/category/dance`)).text()).includes('Keep reading'), { timeout: 15_000 }).toBe(true)
+    await expect
+      .poll(async () => (await (await fetch(`${origin}/blog/category/dance`)).text()).includes('Keep reading'), { timeout: 15_000 })
+      .toBe(true)
     const html = await (await fetch(`${origin}/blog/category/dance`)).text()
     expect(html).toContain('Dance')
     // The title and list come first, the template's sections after them.

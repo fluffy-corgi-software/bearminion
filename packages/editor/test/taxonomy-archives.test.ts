@@ -10,6 +10,7 @@ import { missingRoutesMessage, staleRouteFile } from '../src/route-check.js'
 import {
   archiveEntries,
   archivePath,
+  entryContext,
   matchPath,
   routeAlternates,
   siteRoutes,
@@ -321,5 +322,74 @@ describe('the route file check', () => {
     expect(staleRouteFile({ ...model, site: siteDefinition }, root("getRoute route.kind === 'archive'"))).toBeUndefined()
     const noArchives = { ...model, site: siteDefinition, types: { blog: multi({ listing: {}, taxonomies: { tags: {} } }) } }
     expect(staleRouteFile(noArchives, root("getRoute route.kind === 'listing'"))).toBeUndefined()
+  })
+})
+
+describe('an entry’s context', () => {
+  const routeOf = (routes: Route[], path: string) => {
+    const found = routes.find((route) => route.path === path)
+    if (!found) throw new Error(path)
+    return found
+  }
+
+  it('links back to the listing, to the previous and next entries, and to its terms’ archives with their parents', () => {
+    const routes = siteRoutes(model, content)
+    const context = entryContext(model, content, routeOf(routes, '/blog/c'))
+    expect(context?.listing).toEqual({ path: '/blog', title: 'Blog' })
+    // Newest first: d is before c, b after it.
+    expect([context?.previous?.slug, context?.next?.slug]).toEqual(['d', 'b'])
+    expect(context?.terms).toEqual([
+      {
+        taxonomy: 'categories',
+        label: 'Categories',
+        slug: 'opera',
+        title: 'Opera',
+        path: '/blog/category/culture/theatre/opera',
+        parents: [
+          { slug: 'culture', title: 'Culture', path: '/blog/category/culture' },
+          { slug: 'theatre', title: 'Theatre', path: '/blog/category/culture/theatre' },
+        ],
+      },
+    ])
+    const b = entryContext(model, content, routeOf(routes, '/blog/b'))
+    expect(b?.terms.map((term) => [term.taxonomy, term.slug, term.path])).toEqual([
+      ['categories', 'theatre', '/blog/category/culture/theatre'],
+      ['tags', 'premiere', '/blog/tag/premiere'],
+    ])
+  })
+
+  it('has no archive links where the binding has no archive, and nothing for pages', () => {
+    const routes = siteRoutes(model, content)
+    expect(entryContext(model, content, routeOf(routes, '/news/n'))?.terms).toEqual([
+      { taxonomy: 'categories', label: 'Categories', slug: 'sport', title: 'Sport', path: null, parents: [] },
+    ])
+    expect(entryContext(model, content, routeOf(routes, '/'))).toBeUndefined()
+    expect(entryContext(model, content, routeOf(routes, '/blog'))).toBeUndefined()
+  })
+
+  it('is read the same way from the repository by the hosted editor', async () => {
+    const files: Record<string, string> = {
+      'content/site.json': stableStringify({
+        name: 'Demo',
+        url: 'https://demo.example',
+        lang: 'en',
+        seo: {},
+        header: { links: [] },
+        footer: { columns: [] },
+      }),
+    }
+    for (const term of categories) files[`content/taxonomies/categories/${term.slug}.json`] = stableStringify(term)
+    for (const entry of content.entries?.blog ?? []) files[`content/blog/${entry.slug}.json`] = stableStringify(entry)
+    const github = new FakeGithub({ files })
+    const reader = createStoreContent(
+      { ...model, site: siteDefinition },
+      githubStore({ repo: 'acme/site', token: 't', fetch: github.fetch }),
+    )
+    const route = await reader.getRoute('/blog/c')
+    if (!route) throw new Error('no route')
+    const context = await reader.getEntryContext(route)
+    // The editor sees drafts: `draft` (newest) is before d, so c's neighbours are the same as in a build.
+    expect([context?.previous?.slug, context?.next?.slug]).toEqual(['d', 'b'])
+    expect(context?.terms[0]?.path).toBe('/blog/category/culture/theatre/opera')
   })
 })

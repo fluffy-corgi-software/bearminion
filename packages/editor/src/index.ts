@@ -127,6 +127,8 @@ export type {
 } from './taxonomies.js'
 export {
   archiveEntries,
+  entryContext,
+  entryContextOf,
   archivePath,
   archiveRoute,
   findRoute,
@@ -139,6 +141,9 @@ export {
 export type {
   Alternate,
   ArchiveOptions,
+  EntryContext,
+  EntryContextInput,
+  EntryTerm,
   ArchiveRoute,
   ListedEntry,
   ListingRoute,

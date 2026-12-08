@@ -6,6 +6,13 @@
   "pagination.next": "Next",
   "pagination.page": "Page {page}",
   "entries.empty": "Nothing here yet.",
+  "entries.latest": "Latest",
+  "entries.read": "Read more",
+  "pagination.status": "Page {page} of {pages}",
+  "entry.previous": "Previous",
+  "entry.next": "Next",
+  "entry.keepReading": "Keep reading",
+  "breadcrumb.home": "Home",
   "footer.backToTop": "Back to top ↑",
   "menu.showLinks": "Show links under {label}"
 }
