@@ -103,6 +103,8 @@ function server(opened: unknown) {
       ],
     },
     '/types/notes/entries': { entries: [] },
+    '/types/blog/entries/second': { ...entry, slug: 'second', title: 'Second', fields: { ...entry.fields, draft: false } },
+    '/pages/contact': { slug: 'contact', title: 'Contact', seo, sections: [], status: 'draft' },
   }
   vi.stubGlobal(
     'fetch',
@@ -168,17 +170,57 @@ describe('the Pages tab on a site with content types', () => {
     expect(rows(0)).toEqual([
       { title: 'Home', href: '/', badges: ['home'], deletable: false },
       { title: 'Not found', href: '/404', badges: ['system'], deletable: false },
-      { title: 'Contact', href: '/contact', badges: [], deletable: true },
-      { title: 'About', href: '/about', badges: ['single'], deletable: false },
+      { title: 'Contact', href: '/contact/', badges: [], deletable: true },
+      { title: 'About', href: '/about/', badges: ['single'], deletable: false },
     ])
     // Blog turns deleting off; its listing page is a row of its own, which is never deleted.
     expect(rows(1)).toEqual([
-      { title: 'Blog: listing page', href: '/blog', badges: ['listing'], deletable: false },
-      { title: 'Second', href: '/blog/second', badges: [], deletable: false },
-      { title: 'First', href: '/blog/first', badges: ['editing'], deletable: false },
+      { title: 'Blog: listing page', href: '/blog/', badges: ['listing'], deletable: false },
+      { title: 'Second', href: '/blog/second/', badges: [], deletable: false },
+      { title: 'First', href: '/blog/first/', badges: ['editing'], deletable: false },
     ])
     expect(rows(2)).toEqual([])
     expect(container.querySelectorAll('.bm-listing')[2]?.textContent).toContain('No entries here yet.')
+  })
+
+  it('publishes and unpublishes the selected entries, each in its own way of storing it, and leaves the open one', async () => {
+    await open('/blog/first', { type: 'blog', kind: 'entry', slug: 'first', document: entry })
+    const listing = (index: number) => container.querySelectorAll('.bm-listing')[index] as HTMLElement
+    const tick = (index: number, title: string) => {
+      const box = listing(index).querySelector<HTMLInputElement>(`input[aria-label="Select ${title}"]`)
+      box?.click()
+    }
+    const bar = (index: number, name: string) =>
+      [...listing(index).querySelectorAll<HTMLButtonElement>('.bm-bulk button')].find((button) => button.textContent?.trim() === name)
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+    // Blog keeps the status in its own draft field; First is open in the editor and is left to it.
+    tick(1, 'Second')
+    tick(1, 'First')
+    await settle()
+    expect(bar(1, 'Publish')?.disabled).toBe(true)
+    bar(1, 'Unpublish')?.click()
+    await vi.waitFor(() => expect(sent.some((call) => call.method === 'PUT')).toBe(true))
+    expect(sent.filter((call) => call.method === 'PUT')).toEqual([
+      {
+        url: '/types/blog/entries/second',
+        method: 'PUT',
+        body: expect.objectContaining({ slug: 'second', fields: expect.objectContaining({ draft: true }) }),
+      },
+    ])
+
+    // The open entry is named in a notice, not changed behind the editor's back.
+    expect(editor.ui.toasts.list.value.map((toast) => toast.title)).toContain(
+      'First is open in the editor: change its status on its Page tab.',
+    )
+
+    // A page stores it as its status.
+    sent.length = 0
+    tick(0, 'Contact')
+    await settle()
+    bar(0, 'Unpublish')?.click()
+    await vi.waitFor(() => expect(sent.some((call) => call.method === 'PUT')).toBe(true))
+    expect(sent[0]).toEqual({ url: '/pages/contact', method: 'PUT', body: expect.objectContaining({ slug: 'contact', status: 'draft' }) })
   })
 
   it('edits the fields of the open entry with a control per field', async () => {

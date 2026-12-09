@@ -1168,7 +1168,7 @@ async function runAddForm(root: string, names: string[], values: Values, io: Io)
     )
   if (glue !== undefined && !glue.verified)
     log(
-      `The ${glue.name} glue has not been tried on a real deploy yet. Send one message from the deployed site and tell us how it went: https://github.com/langehelp-software/bearminion/issues`,
+      `The ${glue.name} glue has not been tried on a real deploy yet. Send one message from the deployed site and tell us how it went: https://github.com/fluffy-corgi-software/bearminion/issues`,
     )
   if (glue === undefined) {
     log(

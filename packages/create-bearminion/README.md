@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/langehelp-software/bearminion/main/.github/assets/banner.png" alt="BearMinion: a git-based CMS for Astro. Click to edit. Commit to publish." width="100%" />
+  <img src="https://raw.githubusercontent.com/fluffy-corgi-software/bearminion/main/.github/assets/banner.png" alt="BearMinion: a git-based CMS for Astro. Click to edit. Commit to publish." width="100%" />
 </p>
 
 <p align="center">
@@ -9,8 +9,8 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/create-bearminion"><img src="https://img.shields.io/npm/v/create-bearminion?color=169717" alt="npm version" /></a>
-  <a href="https://github.com/langehelp-software/bearminion/actions/workflows/ci.yml"><img src="https://github.com/langehelp-software/bearminion/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/langehelp-software/bearminion/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-169717" alt="MIT license" /></a>
+  <a href="https://github.com/fluffy-corgi-software/bearminion/actions/workflows/ci.yml"><img src="https://github.com/fluffy-corgi-software/bearminion/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/fluffy-corgi-software/bearminion/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-169717" alt="MIT license" /></a>
 </p>
 
 ## Quick start
@@ -33,7 +33,7 @@ Open the address it prints: the editor opens around the page. Click any text to 
 `pnpm create bearminion`, `yarn create bearminion` and `bun create bearminion` work the same way and install with that package manager.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/langehelp-software/bearminion/main/.github/assets/editor.png" alt="The BearMinion editor: the navigation, the page with a section toolbar on the hero, and the inspector" width="100%" />
+  <img src="https://raw.githubusercontent.com/fluffy-corgi-software/bearminion/main/.github/assets/editor.png" alt="The BearMinion editor: the navigation, the page with a section toolbar on the hero, and the inspector" width="100%" />
 </p>
 
 ## Options
@@ -56,15 +56,15 @@ Inside an existing git repository, the site is added as a folder and no new repo
 
 ## What you get
 
-The [default BearMinion template](https://github.com/langehelp-software/bearminion/tree/main/templates/default): an Astro and Tailwind site with nine section types (five more, Contact included, are one `npx bearminion add` away), the [`bearminion`](https://www.npmjs.com/package/bearminion) editor at the same version as this package, and content as JSON files you own and commit. The template ships inside this package, so it works offline and always matches its editor.
+The [default BearMinion template](https://github.com/fluffy-corgi-software/bearminion/tree/main/templates/default): an Astro and Tailwind site with nine section types (five more, Contact included, are one `npx bearminion add` away), the [`bearminion`](https://www.npmjs.com/package/bearminion) editor at the same version as this package, and content as JSON files you own and commit. The template ships inside this package, so it works offline and always matches its editor.
 
 ## Learn more
 
 - [bearminion.com](https://bearminion.com), with a demo of the editor
 - [Getting started](https://docs.bearminion.com/getting-started/): create, edit and put your site online
 - [Documentation](https://docs.bearminion.com)
-- [BearMinion on GitHub](https://github.com/langehelp-software/bearminion)
+- [BearMinion on GitHub](https://github.com/fluffy-corgi-software/bearminion)
 
 ## License
 
-[MIT](https://github.com/langehelp-software/bearminion/blob/main/LICENSE) © Jakub Lange
+[MIT](https://github.com/fluffy-corgi-software/bearminion/blob/main/LICENSE) © Jakub Lange

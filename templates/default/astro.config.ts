@@ -64,6 +64,9 @@ const formCheck: AstroIntegration = {
 
 export default defineConfig({
   site: content.site.url,
+  // How a page is written, and so its address: 'directory' gives `/about/`, 'file' gives `/about`. Links, the canonical
+  // URL, hreflang, breadcrumbs and sitemap.xml all take that form, whichever one a link in the content was typed in.
+  build: { format: 'directory' },
   integrations: [
     bearminion({
       contentDir,

@@ -7,7 +7,7 @@ import { createMigrator } from '../src/migrate.js'
 import { API_PREFIX } from '../src/model.js'
 import type { EditorContext } from '../src/options.js'
 import type { Registry } from '../src/registry/types.js'
-import { buildSiteStatus, isNewerVersion, sectionState } from '../src/site-status.js'
+import { buildSiteStatus, isNewerVersion, releaseCatalog, sectionState, setReleaseSections } from '../src/site-status.js'
 import { localSiteStatus } from '../src/site-status-local.js'
 import { createFileStore } from '../src/store.js'
 import { defaultTheme } from '../src/theme.js'
@@ -60,8 +60,29 @@ describe('site status', () => {
 
   it('knows only what is installed without a catalog', () => {
     const status = buildSiteStatus({ version: '1.2.3', mode: 'hosted', sections: { logoStrip: section('logoStrip', 'Logo strip') } })
+    expect(status.releaseKnown).toBe(false)
     expect(status.sections).toEqual([
       { dir: 'logo-strip', type: 'logoStrip', label: 'Logo strip', description: 'Logo strip section', installed: true },
+    ])
+  })
+
+  it('lists what is not installed in a hosted editor whose build read the release’s sections', () => {
+    setReleaseSections(Object.values(catalog.items).map(({ dir, type, label, description }) => ({ dir, type, label, description })))
+    const read = releaseCatalog()
+    expect(read).toBeDefined()
+    const status = buildSiteStatus({
+      version: '1.2.3',
+      mode: 'hosted',
+      sections: { faq: section('faq', 'FAQ'), pricingTable: section('pricingTable', 'Pricing table') },
+      ...(read ? { catalog: read } : {}),
+    })
+    expect(status.releaseKnown).toBe(true)
+    // No files to compare: a release section has no state, one of the site's own is still told apart.
+    expect(status.sections.map((item) => [item.dir, item.installed, item.state])).toEqual([
+      ['faq', true, undefined],
+      ['pricing-table', true, 'custom'],
+      ['hero', false, undefined],
+      ['logo-strip', false, undefined],
     ])
   })
 

@@ -3,7 +3,7 @@ title: Taxonomies
 description: "File entries under categories and tags: declare a taxonomy, bind it to content types, how terms and an entry's terms are stored, hierarchy, and what the build checks."
 ---
 
-A taxonomy is a list of terms that entries are filed under: categories, tags, topics, regions. You declare it once and bind it to the content types that use it. Editors manage the terms themselves; an entry stores only the keys of its terms, so renaming a term never touches an entry.
+A taxonomy is a list of terms that entries are filed under: categories, tags, topics, regions. You declare it once and bind it to the content types that use it. Editors manage the terms themselves; an entry stores only the slugs of its terms, so renaming a term never touches an entry.
 
 Two kinds:
 
@@ -105,7 +105,7 @@ content/
 
 A taxonomy without terms has no folder yet. That is an empty taxonomy, not an error.
 
-**Parents.** A parent must be a term of the same taxonomy, and the chain of parents must end: a term inside its own child is refused, with the terms of the loop named. A hierarchical taxonomy has **at most three levels** (Culture > Theatre > Opera), and its terms cannot take the key `page`, the stem of an archive's page numbers. Keys are unique in the whole taxonomy, not per level, so an entry names a term by its key alone.
+**Parents.** A parent must be a term of the same taxonomy, and the chain of parents must end: a term inside its own child is refused, with the terms of the loop named. A hierarchical taxonomy has **at most three levels** (Culture > Theatre > Opera), and its terms cannot take the slug `page`, the stem of an archive's page numbers. Slugs are unique in the whole taxonomy, not per level, so an entry names a term by its slug alone.
 
 ## An entry's terms
 
@@ -154,7 +154,8 @@ taxonomies: {
 - **Indexed by default**, like a listing. `noindex: true` on the binding keeps every archive of that taxonomy out of search engines and the sitemap; the term's own SEO switch does it for one term. A later page's title gets " - Page 2", as listing pages do.
 - **The segment is the type's.** `category` cannot be the slug of an entry of that type: `/blog/category` would read as the start of an archive address.
 - **Languages.** Another language's archives are under its prefix, with its own term slugs: `/de/blog/category/theater`. The segment is shared by every language. Terms linked with a translation key link their archives in the language switcher and `hreflang`.
-- **The archive template.** Every taxonomy has one: `content/taxonomies/<id>/_archive.json` (per language under `content/<code>/…`), with sections and SEO shared by the archives of all its terms. It is opened in the editor from any term's archive address. Its sections are drawn under the list, on page 1 only; its SEO gives the shared settings (social image, and `noindex` for every archive of the taxonomy), while the title and description are always the term's. A taxonomy whose template was never saved has no sections on its archives.
+- **The archive template.** Every taxonomy has one: `content/taxonomies/<id>/_archive.json` (per language under `content/<code>/…`), with sections and SEO shared by the archives of all its terms. Its sections are edited on any term's archive page (the Page tab's **Shared sections**) and drawn under the list, on page 1 only; its SEO, set in Settings → SEO under **Archive SEO**, gives the shared settings (title and description patterns such as `{title} – articles`, social image, JSON-LD, and `noindex` and `nofollow` for every archive of the taxonomy); a term's own SEO title and description win over the patterns, and the canonical is always each archive's own. A taxonomy whose template was never saved has no sections on its archives.
+- **Indexing.** `noindex` and `nofollow` are on when the binding, the template or the term sets them.
 - **Before anything is filed under a term**, its archive shows in the editor and `astro dev` with an empty list, so it can be set up. A build leaves it out (404) until a published entry uses the term.
 
 The starter draws an archive like a listing page: the term's title as the heading, its description under it, the entries, the page numbers, then the template's sections. An entry's page shows its terms in its header, each a link to its archive (a category under others as its path, Culture › Theatre), and its JSON-LD carries breadcrumbs: an archive's are its parent terms. Taxonomies without archive pages show their terms without a link; change `EntryHeader.astro` to hide them. A theme reads it from the route:
@@ -184,10 +185,10 @@ Archives need the 1.28 versions of the site's route and list files: `src/pages/[
 
 Through the editor API (see [the dev API](dev-api.md)), locally and in the [hosted editor](hosted-editor.md) alike:
 
-- **Terms** are created, edited, re-keyed and deleted per taxonomy. Changing a term's title or description never touches an entry.
+- **Terms** are created, edited, given a new slug and deleted per taxonomy. Changing a term's title or description never touches an entry.
 - **Tags from an entry.** In a flat taxonomy, a term can also be typed in an entry's picker: it is written with the entry, in the same save (one commit, one pull request). Hierarchical taxonomies are added to only on their own screen.
-- **A term in use is never deleted, re-keyed or moved to another parent.** The editor answers with how many pages and entries use it (for a move, it or a term below it) and names them, so you can file them under another term first. A term with terms under it is not deleted or re-keyed either.
-- **SEO and translation key.** Where the taxonomy has archive pages, the term dialog has an SEO title, a meta description and a switch that hides the term's archive from search engines and the sitemap. On a site with more than one language it has the translation key that pairs the term with its translations.
+- **A term in use is never deleted, given a new slug or moved to another parent.** The editor answers with how many pages and entries use it (for a move, it or a term below it) and names them, so you can file them under another term first. A term with terms under it is not deleted or given a new slug either.
+- **SEO and translations.** A term with an archive page is edited on it (its Page tab); one without, and a new term, on a screen of its own. Where the taxonomy has archive pages the term has every SEO setting a page has, for all of the term's archive pages: SEO title, description (empty: the term's description), canonical, OG image, noindex, nofollow and JSON-LD. What the term sets wins over the archive template. On a site with more than one language it has the Translations card that pages have: the term in each other language, add a translation, link one that exists, or unlink. The card writes the `translation` key both terms share; on the term's archive page the card is under the sections, as on every page. The API is `/translations` with `taxonomy` and `slug` in place of `type`.
 - **An entry's terms are checked when it is saved:** the taxonomy must be bound to its type, each slug must be a term, and a binding without `multiple` takes one. `required` is checked when the entry is published, so a new entry can start as a draft without a term. Terms an entry already had are kept as they are, so an entry written before a config change still saves.
 - Home, 404, singles and listing pages are documents of their own and are not filed under taxonomies.
 - **Pull-request mode** (hosted editor, `mode: 'pr'`): each term gets its own pull request, `bearminion/term/<taxonomy>/<slug>` (another language: `bearminion/term/<code>/<taxonomy>/<slug>`). The count of entries using a term covers what is merged; edits still waiting in open pull requests are not counted, and the editor says so. A term created this way is not listed, and cannot be picked in an entry, until its pull request is merged: the lists read the base branch, as the page list does.

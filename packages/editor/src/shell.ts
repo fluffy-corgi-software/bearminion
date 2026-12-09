@@ -59,13 +59,29 @@ export function listingView(type: string): View {
   return `listing:${type}`
 }
 
-export function taxonomyView(taxonomy: string): View {
-  return `taxonomy:${taxonomy}`
+/** A taxonomy's terms, or with `term` one term's screen: its slug, or `NEW_TERM` for a term not saved yet. */
+export function taxonomyView(taxonomy: string, term?: string): View {
+  return term === undefined ? `taxonomy:${taxonomy}` : `taxonomy:${taxonomy}/${term}`
 }
 
-/** The taxonomy a terms view shows, or null when the view is not one. */
+/** The `term` of {@link taxonomyView} for New term: `+` is never a slug. */
+export const NEW_TERM = '+'
+
+/** The taxonomy a terms view (or a term's screen) shows, or null when the view is not one. */
 export function taxonomyOf(view: View): string | null {
-  return view.startsWith('taxonomy:') ? view.slice('taxonomy:'.length) : null
+  return view.startsWith('taxonomy:') ? (view.slice('taxonomy:'.length).split('/')[0] ?? null) : null
+}
+
+/** The term a term's screen shows (`NEW_TERM` for a new one), or null on a taxonomy's list and every other view. */
+export function termOf(view: View): string | null {
+  if (!view.startsWith('taxonomy:')) return null
+  return view.slice('taxonomy:'.length).split('/')[1] ?? null
+}
+
+/** The navigation item a view belongs to: a term's screen belongs to its taxonomy. */
+export function baseView(view: View): View {
+  const taxonomy = taxonomyOf(view)
+  return taxonomy === null ? view : taxonomyView(taxonomy)
 }
 
 /** The content type a listing view shows, or null when the view is not a listing. */
@@ -79,6 +95,7 @@ export function parseView(value: string | null): View {
   if (value === 'canvas' || value === 'media' || value === 'history' || value === 'status') return value
   if ((SETTINGS_VIEWS as readonly string[]).includes(value)) return value as SettingsView
   if (/^(?:listing|taxonomy):[a-z0-9][a-z0-9-]*$/.test(value)) return value as View
+  if (/^taxonomy:[a-z0-9][a-z0-9-]*\/(?:[a-z0-9][a-z0-9-]*|\+)$/.test(value)) return value as View
   return 'canvas'
 }
 

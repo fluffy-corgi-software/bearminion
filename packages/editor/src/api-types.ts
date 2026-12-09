@@ -40,6 +40,8 @@ export interface PageListItem extends ListMeta {
   path?: string
   /** The key the page shares with its translations. */
   translation?: string
+  /** On a site in more than one language, the page's translation in each other language (its title), or null. */
+  translations?: Record<string, string | null>
 }
 
 /** One type in `GET /types`. */
@@ -63,6 +65,17 @@ export interface ContentTypeInfo {
   delete?: boolean
   /** Multi types only: the taxonomies the type binds, in the order the type declares them. */
   taxonomies?: TaxonomyBindingInfo[]
+  /** Multi types on a site with locales: its addresses in each other language, which may be translated. */
+  locales?: Record<string, LocalizedTypeInfo>
+}
+
+/** A multi type's addresses in one other language: `locales` in `GET /types`. */
+export interface LocalizedTypeInfo {
+  /** `/de/beitraege/{slug}`. */
+  path: string
+  listing: { slug: string; path: string } | null
+  /** The archive segment of each taxonomy that has archives here, by taxonomy id. */
+  archives: Record<string, string>
 }
 
 /** How a type uses a taxonomy: `taxonomies` of a multi type in `GET /types`. */
@@ -90,9 +103,20 @@ export interface TermInfo {
   description?: string
   parent?: string
   translation?: string
-  seo?: { title: string; description: string; noindex?: boolean; nofollow?: boolean }
+  /** Every SEO field a page has, for the term's archive pages. */
+  seo?: {
+    title: string
+    description: string
+    noindex?: boolean
+    nofollow?: boolean
+    ogImage?: string
+    canonical?: string
+    jsonLd?: Record<string, unknown>[]
+  }
   /** Pages and entries of this language that name the term. */
   used?: number
+  /** On a site in more than one language, the term's translation in each other language, or null where it has none. */
+  translations?: Record<string, string | null>
 }
 
 /** `409 term_in_use`: who still names the term. */
@@ -137,6 +161,8 @@ export interface EntryListItem extends ListMeta {
   anchors: string[]
   /** The key the entry shares with its translations. */
   translation?: string
+  /** On a site in more than one language, the entry's translation in each other language (its title), or null. */
+  translations?: Record<string, string | null>
 }
 
 /** The site's languages, in `GET /schema`. Absent for a site in one language. */
@@ -161,12 +187,18 @@ export interface TranslationRow {
   draft: boolean
 }
 
-/** `GET /translations?type=&slug=`: the document in every language, and the unlinked entries it could link to. */
+/**
+ * `GET /translations?type=&slug=` (or `?taxonomy=&slug=` for a term): the document in every language, and the unlinked
+ * entries or terms it could link to.
+ */
 export interface TranslationsInfo {
-  type: string
+  /** The content type asked about. Absent for a term. */
+  type?: string
+  /** The taxonomy of the term asked about. */
+  taxonomy?: string
   key: string | null
   locales: TranslationRow[]
-  /** Per other locale, its entries of the type that no translation claims yet. Empty for singles. */
+  /** Per other locale, its entries of the type (or terms of the taxonomy) that no translation claims yet. Empty for singles. */
   candidates: Record<string, { slug: string; title: string }[]>
 }
 

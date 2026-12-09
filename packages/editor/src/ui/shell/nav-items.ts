@@ -1,5 +1,5 @@
 import type { ContentTypeInfo, TaxonomyInfo } from '../../api-types.js'
-import { listingType, listingView, taxonomyView, type View } from '../../shell.js'
+import { baseView, listingType, listingView, taxonomyView, type View } from '../../shell.js'
 import type { IconName } from '../icons.js'
 import type { DocumentRef, PageSummary } from '../types.js'
 
@@ -87,14 +87,16 @@ export function listedType(ref: DocumentRef): string {
 
 /** The item that is current: the open full-screen view, or on the canvas the content type of the open document. */
 export function isCurrentItem(item: NavItem, view: View, ref: DocumentRef): boolean {
-  if (view !== 'canvas') return item.view === view
+  if (view !== 'canvas') return item.view === baseView(view)
+  // A term's archive is where its term is edited: its taxonomy is current, not the content type it lists.
+  if (ref.kind === 'archive' && ref.taxonomy) return item.view === taxonomyView(ref.taxonomy)
   return listingType(item.view) === listedType(ref)
 }
 
 /** "Settings / Design" in the top bar: the group a view belongs to and its own name. */
 export function viewTitle(groups: readonly NavGroup[], view: View): { group: string; label: string } {
   for (const group of groups) {
-    const item = group.items.find((candidate) => candidate.view === view)
+    const item = group.items.find((candidate) => candidate.view === baseView(view))
     if (item) return { group: group.label, label: item.label }
   }
   return { group: '', label: '' }

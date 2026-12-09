@@ -964,7 +964,10 @@ describe('POST /save', () => {
     it('tells the editor which operations are locked, and defaults to allowing both', async () => {
       const context = seed()
       const open = await call(context, 'GET', `${API_PREFIX}/schema`)
-      expect(((await open.json()) as { pageRules: unknown }).pageRules).toEqual({ rename: true, delete: true })
+      const schema = (await open.json()) as { pageRules: unknown; slashPolicy: unknown }
+      expect(schema.pageRules).toEqual({ rename: true, delete: true })
+      // And the form of the site's addresses, so the lists and search previews show them as published.
+      expect(schema.slashPolicy).toBe('always')
 
       const closed = await call({ ...context, pageRules: { rename: false, delete: false } }, 'GET', `${API_PREFIX}/schema`)
       expect(((await closed.json()) as { pageRules: unknown }).pageRules).toEqual({ rename: false, delete: false })

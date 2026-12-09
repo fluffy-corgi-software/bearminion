@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { handleEditorRequest } from '../src/api.js'
 import { alternatesAt } from '../src/store-content.js'
-import { multi, resolveTypes } from '../src/content-types.js'
+import { multi, resolveTypes, resolveTypesIn } from '../src/content-types.js'
 import { defineLocales, resolveLocales } from '../src/locales.js'
 import { createMigrator } from '../src/migrate.js'
 import { API_PREFIX, type EditorContext } from '../src/options.js'
@@ -115,8 +115,8 @@ describe('the editor API in another locale', () => {
     const response = await handleEditorRequest(request, context, { remoteAddress: '127.0.0.1', renderSitePreview })
     expect(response?.status).toBe(200)
     expect(seen[0]).toEqual([
-      { locale: 'en', path: '/about', linked: true, current: true, default: true },
-      { locale: 'de', path: '/de', linked: false, current: false, default: false },
+      { locale: 'en', path: '/about/', linked: true, current: true, default: true },
+      { locale: 'de', path: '/de/', linked: false, current: false, default: false },
     ])
   })
 
@@ -298,6 +298,57 @@ describe('translations', () => {
     expect(response.status).toBe(201)
     expect(await data(response)).toMatchObject({ path: '/de/blog/hallo' })
     expect(stored(context, 'de/blog/hallo.json')).toMatchObject({ translation: 'hello', fields: { date: '2026-11-30' } })
+  })
+
+  it('lists each page and entry with its translation in every other language, for the lists', async () => {
+    const context = seed()
+    await call(context, 'POST', '/translations/link', { slug: 'about', locale: 'de', other: 'nur-de' })
+    const { pages } = await data<{ pages: { slug: string; translations?: Record<string, string | null> }[] }>(
+      await call(context, 'GET', '/pages'),
+    )
+    const of = (slug: string) => pages.find((item) => item.slug === slug)?.translations
+    expect(of('about')).toEqual({ de: 'Nur Deutsch' })
+    // The home page is the home page in every language, without a key.
+    expect(of('index')).toEqual({ de: expect.any(String) })
+    const german = await data<{ pages: { slug: string; translations?: Record<string, string | null> }[] }>(
+      await call(context, 'GET', '/pages?locale=de'),
+    )
+    expect(german.pages.find((item) => item.slug === 'nur-de')?.translations).toEqual({ en: 'About' })
+    write(context, 'blog/hello.json', { ...page('hello', 'Hello'), fields: { date: '2026-11-30' } })
+    const { entries } = await data<{ entries: { slug: string; translations?: Record<string, string | null> }[] }>(
+      await call(context, 'GET', '/types/blog/entries'),
+    )
+    expect(entries.find((item) => item.slug === 'hello')?.translations).toEqual({ de: null })
+    const single = await data<{ pages: object[] }>(await call(seed(false), 'GET', '/pages'))
+    expect(single.pages[0]).not.toHaveProperty('translations')
+  })
+
+  it('opens and links entries at the addresses their language gives them', async () => {
+    const context = seed()
+    const translated = {
+      blog: multi({ fields: z.object({ date: z.iso.date() }), listing: {}, locales: { de: { path: '/beitraege/{slug}' } } }),
+    }
+    const rules = { rename: true, delete: true }
+    const local: EditorContext = {
+      ...context,
+      types: resolveTypes({ types: translated, sections: sectionRegistry }, rules),
+      typesIn: (code) => resolveTypesIn({ types: translated, sections: sectionRegistry }, code, rules),
+    }
+    write(local, 'blog/hello.json', { ...page('hello', 'Hello'), fields: { date: '2026-11-30' } })
+    const created = await call(local, 'POST', '/translations', { type: 'blog', slug: 'hello', locale: 'de', newSlug: 'hallo' })
+    expect(await data(created)).toMatchObject({ path: '/de/beitraege/hallo' })
+    const opened = await call(local, 'GET', `/document?locale=de&path=${encodeURIComponent('/de/beitraege/hallo')}`)
+    expect(await data(opened)).toMatchObject({ type: 'blog', kind: 'entry', slug: 'hallo' })
+    expect((await call(local, 'GET', `/document?locale=de&path=${encodeURIComponent('/de/blog/hallo')}`)).status).toBe(404)
+    const info = await data<{ locales: { locale: string; path: string | null }[] }>(
+      await call(local, 'GET', '/translations?type=blog&slug=hello'),
+    )
+    expect(info.locales.map((row) => [row.locale, row.path])).toEqual([
+      ['en', '/blog/hello'],
+      ['de', '/de/beitraege/hallo'],
+    ])
+    const { entries } = await data<{ entries: { path: string }[] }>(await call(local, 'GET', '/types/blog/entries?locale=de'))
+    expect(entries[0]?.path).toBe('/de/beitraege/hallo')
   })
 
   it('has no translations on a site in one language', async () => {

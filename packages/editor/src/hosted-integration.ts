@@ -3,6 +3,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { AstroIntegration } from 'astro'
 import { TEMPLATE_DOCS, staleTemplateProblems } from './hosted-template-check.js'
+import { slashPolicy } from './public-path.js'
+import type { ReleaseSection } from './site-status.js'
 
 const VIRTUAL_ID = 'virtual:bearminion/editor'
 const RESOLVED_ID = `\0${VIRTUAL_ID}`
@@ -25,6 +27,19 @@ export interface HostedEditorIntegrationOptions {
 }
 
 const DEFAULT_PREVIEW_MODULE = 'src/lib/render-preview.ts'
+
+/** The registry `bearminion add` copies from, shipped next to `dist/` (and next to `src/` in this repository). */
+const REGISTRY_FILE = fileURLToPath(new URL('../registry/default/registry.json', import.meta.url))
+
+/** The release's sections from the registry, without their files. Empty when it cannot be read. */
+function releaseSections(): ReleaseSection[] {
+  try {
+    const registry = JSON.parse(fs.readFileSync(REGISTRY_FILE, 'utf8')) as { items?: Record<string, ReleaseSection> }
+    return Object.values(registry.items ?? {}).map(({ dir, type, label, description }) => ({ dir, type, label, description }))
+  } catch {
+    return []
+  }
+}
 
 /** The absolute path of the preview module, or `null` when the site has none. A module named by hand must exist. */
 function resolvePreviewModule(root: string, option: string | false | undefined): string | null {
@@ -86,6 +101,10 @@ export function bearminionHostedEditor(options: HostedEditorIntegrationOptions):
                     ? [
                         `export { default as editor } from ${JSON.stringify(editorModule)}`,
                         `export const signIn = ${JSON.stringify(signIn)}`,
+                        // The public site's form of addresses: the editor's server draws links the way the site's build does.
+                        `export const slashPolicy = ${JSON.stringify(slashPolicy(config))}`,
+                        // The release's sections, for Site status: the server has no registry file to read.
+                        `export const releaseSections = ${JSON.stringify(releaseSections())}`,
                         // Loaded on the first preview request, so a page load never pays for the renderer.
                         previewModule
                           ? `export const preview = () => import(${JSON.stringify(previewModule)}).then((module) => module.default)`

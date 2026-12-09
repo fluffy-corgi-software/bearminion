@@ -50,5 +50,7 @@ export function localeStore(store: ContentStore, code: string): ContentStore {
 
 /** The context of the editor API in `code`, a locale other than the default. Keeps the default's context for the shared files. */
 export function localeContext(context: EditorContext, code: string): EditorContext {
-  return { ...context, store: localeStore(context.store, code), locale: code, defaultContext: context }
+  // Its own addresses where the content model translates them (`/pl/wpisy/...`), the default's otherwise.
+  const types = context.typesIn?.(code) ?? context.types
+  return { ...context, store: localeStore(context.store, code), locale: code, defaultContext: context, ...(types ? { types } : {}) }
 }

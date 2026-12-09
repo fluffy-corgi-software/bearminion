@@ -106,6 +106,7 @@ export function TopBar({ groups }: { groups: NavGroup[] }) {
   const { doc, ui, undo, session, chrome } = editor
   const view = ui.view.value
   const dialog = ui.dialog.value?.kind
+  const screenDirty = ui.screenSave.value?.dirty ?? false
   const changes = useComputed(() => (doc.dirty.value ? unsavedFiles(doc).reduce((sum, file) => sum + file.entries.length, 0) : 0)).value
   const git = ui.gitState.value
   const toggle = (kind: 'history' | 'changes') => {
@@ -188,8 +189,12 @@ export function TopBar({ groups }: { groups: NavGroup[] }) {
           <Icon name="eye" size={16} />
           <span class="bm-preview-text">Preview</span>
         </button>
-        <SavePill dirty={doc.dirty.value} changes={changes} open={dialog === 'changes'} onReview={() => toggle('changes')} />
-        <SaveButton dirty={doc.dirty.value} stage={ui.saveStage.value} onSave={() => void session.saveAndGo(null)} />
+        {screenDirty ? (
+          <SavePill dirty changes={0} open={false} />
+        ) : (
+          <SavePill dirty={doc.dirty.value} changes={changes} open={dialog === 'changes'} onReview={() => toggle('changes')} />
+        )}
+        <SaveButton dirty={screenDirty || doc.dirty.value} stage={ui.saveStage.value} onSave={() => void session.saveAndGo(null)} />
       </div>
     </header>
   )

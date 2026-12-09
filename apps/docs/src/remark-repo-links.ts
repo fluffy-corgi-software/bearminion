@@ -6,7 +6,7 @@ export interface RepoLinksOptions {
   repoRoot: string
   /** Absolute path of the folder whose Markdown files are the site's pages (`docs/`). */
   docsDir: string
-  /** The repository on GitHub, such as `https://github.com/langehelp-software/bearminion`. */
+  /** The repository on GitHub, such as `https://github.com/fluffy-corgi-software/bearminion`. */
   github: string
   /** The branch GitHub links point at. */
   branch?: string

@@ -1,5 +1,12 @@
-import { editor, preview, signIn } from 'virtual:bearminion/editor'
+import { editor, preview, releaseSections, signIn, slashPolicy } from 'virtual:bearminion/editor'
 import { type HostedMiddleware, createHostedMiddleware } from './hosted-middleware.js'
+import { setSlashPolicy } from './public-path.js'
+import { setReleaseSections } from './site-status.js'
+
+// Links the editor's server draws take the form of the public site's addresses, read from its config at build time.
+setSlashPolicy(slashPolicy)
+// Site status lists the release's sections the site does not have yet, read from the registry at build time.
+if (releaseSections.length > 0) setReleaseSections(releaseSections)
 
 /*
  * The middleware `bearminionHostedEditor` registers. The site's editor module (see the integration's `module` option) may

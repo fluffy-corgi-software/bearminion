@@ -7,11 +7,11 @@
   "homepage": "https://bearminion.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/langehelp-software/bearminion.git",
+    "url": "git+https://github.com/fluffy-corgi-software/bearminion.git",
     "directory": "packages/editor"
   },
   "bugs": {
-    "url": "https://github.com/langehelp-software/bearminion/issues"
+    "url": "https://github.com/fluffy-corgi-software/bearminion/issues"
   },
   "keywords": [
     "astro",

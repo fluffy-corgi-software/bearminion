@@ -101,6 +101,10 @@ export const getEntries = (type: string) => request<{ entries: EntryListItem[] }
 /** Where the entries of a type are created and deleted. Pages keep their own route. */
 const entriesPath = (type: string) => (type === 'pages' ? '/pages' : `/types/${segment(type)}/entries`)
 export const createEntry = (type: string, body: CreatePageRequest) => request<PageDraft>(entriesPath(type), sendJson('POST', body))
+/** One entry (or page) as stored, and the whole of it written back: what a change of status from a list goes through. */
+export const getEntry = (type: string, slug: string) => request<PageDraft>(`${entriesPath(type)}/${segment(slug)}`)
+export const putEntry = (type: string, slug: string, page: PageDraft) =>
+  request<PageDraft>(`${entriesPath(type)}/${segment(slug)}`, sendJson('PUT', page))
 export const deleteEntry = (type: string, slug: string) =>
   request<{ deleted: true; slug: string }>(`${entriesPath(type)}/${segment(slug)}`, { method: 'DELETE' })
 
@@ -132,26 +136,42 @@ export function uploadVideo(file: File) {
   return request<UploadedVideo>('/videos', { method: 'POST', body })
 }
 
-/** The open document in every language: `type` and, for an entry, its `slug` in the locale being edited. */
-export const getTranslations = (type: string, slug?: string) =>
-  request<TranslationsInfo>(`/translations?type=${segment(type)}${slug === undefined ? '' : `&slug=${segment(slug)}`}`)
-/** Copy the document to `locale` as a draft, linked to it. Answers where the copy is. */
-export const createTranslation = (body: { type: string; slug?: string; locale: string; newSlug?: string; title?: string }) =>
-  request<{ locale: string; slug: string; path: string }>('/translations', sendJson('POST', body))
-/** Link the entry to `other`, an entry of the same type in `locale`. */
-export const linkTranslation = (body: { type: string; slug: string; locale: string; other: string }) =>
+/**
+ * What `/translations` is about: a document of a content type (`type`, and for an entry its `slug`), or a term of a
+ * taxonomy (`taxonomy` and `slug`), in the locale being edited.
+ */
+export type TranslationQuery = { type: string; slug?: string } | { taxonomy: string; slug: string }
+
+const translationParams = (query: TranslationQuery) =>
+  'taxonomy' in query
+    ? `taxonomy=${segment(query.taxonomy)}&slug=${segment(query.slug)}`
+    : `type=${segment(query.type)}${query.slug === undefined ? '' : `&slug=${segment(query.slug)}`}`
+
+/** The document or term in every language. */
+export const getTranslations = (query: TranslationQuery) => request<TranslationsInfo>(`/translations?${translationParams(query)}`)
+/** Copy the document or term to `locale`, linked to it: a document as a draft. Answers where the copy is (null: a term without archive pages). */
+export const createTranslation = (body: TranslationQuery & { locale: string; newSlug?: string; title?: string }) =>
+  request<{ locale: string; slug: string; path: string | null }>('/translations', sendJson('POST', body))
+/** Link the entry or term to `other`, one of the same kind in `locale`. */
+export const linkTranslation = (body: TranslationQuery & { slug: string; locale: string; other: string }) =>
   request<{ key: string }>('/translations/link', sendJson('POST', body))
-/** Take the entry out of its translation set. The others stay linked to each other. */
-export const unlinkTranslation = (body: { type: string; slug: string }) =>
+/**
+ * Take the entry or term `slug` out of its translation set: the open one, or with `locale` one of its translations
+ * there. The others stay linked to each other.
+ */
+export const unlinkTranslation = (body: TranslationQuery & { slug: string; locale?: string }) =>
   request<{ unlinked: string }>('/translations/unlink', sendJson('POST', body))
 
 /** The site's taxonomies and the types that bind them. */
 export const getTaxonomies = () => request<{ taxonomies: TaxonomyInfo[] }>('/taxonomies')
 const termsPath = (taxonomy: string) => `/taxonomies/${segment(taxonomy)}/terms`
 /** The terms of a taxonomy in the language being edited, each with how many entries use it. */
+/** A taxonomy's archive template, as stored or its default: what every archive of its terms shares. */
+export const getArchiveTemplate = (taxonomy: string) => request<PageDraft>(`/taxonomies/${segment(taxonomy)}/archive`)
+export const putArchiveTemplate = (taxonomy: string, page: PageDraft) =>
+  request<PageDraft>(`/taxonomies/${segment(taxonomy)}/archive`, sendJson('PUT', page))
 export const getTerms = (taxonomy: string) => request<{ terms: TermInfo[]; pendingNotCounted?: boolean }>(termsPath(taxonomy))
-export const createTerm = (taxonomy: string, body: { slug: string; title: string; description?: string; parent?: string }) =>
-  request<TermInfo>(termsPath(taxonomy), sendJson('POST', body))
+export const createTerm = (taxonomy: string, body: Omit<TermInfo, 'used'>) => request<TermInfo>(termsPath(taxonomy), sendJson('POST', body))
 export const saveTerm = (taxonomy: string, term: TermInfo) => {
   const { used: _used, ...stored } = term
   return request<TermInfo>(`${termsPath(taxonomy)}/${segment(term.slug)}`, sendJson('PUT', stored))

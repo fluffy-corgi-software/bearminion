@@ -95,6 +95,7 @@ That is the whole setup. There is no route file to add: the starter's one route 
 | `rename` | Allow changing an entry's slug | `true` |
 | `delete` | Allow deleting entries | `true` |
 | `taxonomies` | The [taxonomies](taxonomies.md) the entries are filed under, each with how this type uses it | None |
+| `locales` | The type's addresses in another [language](locales.md#translated-addresses) | The same segments as the site's language |
 
 An entry is a page with `fields` added: the same title, SEO and sections, in `content/<id>/<slug>.json`.
 
@@ -106,7 +107,7 @@ An entry is a page with `fields` added: the same title, SEO and sections, in `co
 
 ## One document at a fixed address: `single()`
 
-`single({ path: '/about' })` is one document that always exists at one address. Editors change its content; nobody can rename or delete it. It takes `label`, `fields` and `sections` like a type with entries, and is stored in `content/singles/<id>.json`. Until it is saved once it shows its label and no sections.
+`single({ path: '/about' })` is one document that always exists at one address. Editors change its content; nobody can rename or delete it. It takes `label`, `fields`, `sections` and `locales` like a type with entries, and is stored in `content/singles/<id>.json`. Until it is saved once it shows its label and no sections.
 
 The home page and the 404 page are singles that every site has. They stay in `content/pages/index.json` and `content/pages/404.json`.
 
@@ -122,6 +123,12 @@ The home page and the 404 page are singles that every site has. They stay in `co
 The starter draws the list with two files that are yours: `src/components/organisms/EntryList.astro` (the first entry of page 1 as a large tile, then a row per entry: the title, plus `date`, `excerpt` and `cover` when the type has fields by those names) and `Pagination.astro`. A type with other fields: change `EntryList.astro`.
 
 An entry's own page gets two more, also yours: `EntryHeader.astro` above its sections (a link back to the listing, the date, the title, the excerpt, the cover, and the categories and tags it is filed under, each a link to its archive) and `EntryNav.astro` under them (the previous and the next entry in the listing's order). The route reads them with `entryContext(contentModel, content, route)` in a build and `getEntryContext(route)` in the hosted editor, and adds a `BreadcrumbList` to the page's JSON-LD. Pages, singles and listing pages get neither. Sites made before 1.28 get these files with `npx bearminion add taxonomy --files-only` (or any `add` that updates `[...slug].astro`).
+
+### Trailing slashes
+
+A site's addresses take one form, chosen with `build.format` in `astro.config.ts`: `'directory'` (Astro's default) writes `about/index.html`, so the page is `/about/`; `'file'` writes `about.html`, so it is `/about`. `trailingSlash: 'always'` or `'never'` sets the form too, but then Astro's dev server answers the other form with a 404, and with `'always'` that includes the Contact form's `/api/contact`: leave it at `'ignore'` and choose with `build.format`.
+
+Everything the site draws follows that form: list items and page numbers (`route.entries`, `route.pagination`), an archive's parents (`route.ancestors`), an entry's listing, previous, next and terms (`entryContext`), the language switcher (`routeAlternates`), `hreflang` (`hreflangLinks`), `sitemap.xml`, and in the starter the canonical URL, the breadcrumbs and every link typed in the editor. A link typed as `/about` or `/about/` is drawn in the site's form, so it costs no redirect; the content keeps what was typed. A theme does the same with `publicPath(href)` from `bearminion`, and `renderRichText(text, { href: publicPath })` for links in text. Links to other sites, anchors (`/#faq`), files (`/menu.pdf`) and the not-found page (`/404`, written as `404.html` in both forms) are left as they are. The editor shows addresses in the same form: a list's URL column and the SEO card's search result. `route.path` has no trailing slash in either form: it is how a route is looked up.
 
 ## Addresses that are taken
 

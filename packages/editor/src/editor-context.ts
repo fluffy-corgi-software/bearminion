@@ -39,6 +39,8 @@ export interface EditorContext {
   git: boolean
   /** The site's content types. Absent means only the built-in ones: the home page, the 404 page and `pages`. */
   types?: ResolvedTypes
+  /** The content types with the addresses of another locale, where the model gives them: what that locale's context uses. */
+  typesIn?: (locale: string) => ResolvedTypes
   /** The site's taxonomies and the types that bind them. Absent means none. */
   taxonomies?: ResolvedTaxonomies
   /** The site's languages. Absent or null for a site in one language. */

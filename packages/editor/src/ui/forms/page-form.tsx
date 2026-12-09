@@ -34,7 +34,7 @@ export function PageForm({
   onRemoveSection,
   onAddSection,
   terms,
-  archiveWords,
+  intro,
 }: {
   page: PageDraft
   labels: Record<string, string>
@@ -69,7 +69,8 @@ export function PageForm({
    * An archive's search words: the term's, not the template's. The SEO card previews these; Edit SEO still edits what
    * every archive shares (social image, indexing).
    */
-  archiveWords?: { title: string; seo: { title: string; description: string } }
+  /** Shown under the heading, before the fields: what this document is (an archive's note). */
+  intro?: ComponentChildren
 }) {
   const [sectionDrag, setSectionDrag] = useState<{ from: number; over: number; mode: 'before' | 'after' } | null>(null)
   // Only a page can be the home page or a system page: an entry called `index` is just an entry.
@@ -86,9 +87,13 @@ export function PageForm({
   return (
     <>
       <div class="bm-stack">
-        <p class="bm-group">
-          {heading} · {page.title}
-        </p>
+        {/* An archive's heading is its term's, on the term's cards above this form. */}
+        {kind !== 'archive' && (
+          <p class="bm-group">
+            {heading} · {page.title}
+          </p>
+        )}
+        {intro}
         {kind !== 'archive' && (
           <Field label="Title" path="title" value={page.title} onChange={(value) => onChange({ ...page, title: value })} />
         )}
@@ -152,26 +157,6 @@ export function PageForm({
             </p>
           </div>
         )}
-        <label class="bm-switch-row">
-          <span class="bm-switch-text">
-            <span class="bm-switch-title">Show in search engines</span>
-            <span class="bm-hint">
-              {isSystem
-                ? 'The 404 page always stays out of search results.'
-                : page.seo.noindex === true
-                  ? 'Marked noindex and left out of the sitemap.'
-                  : 'Indexed and listed in the sitemap.'}
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            data-editor-field="seo.noindex"
-            checked={!isSystem && page.seo.noindex !== true}
-            disabled={isSystem}
-            onChange={(event) => onChange({ ...page, seo: { ...page.seo, noindex: !event.currentTarget.checked } })}
-          />
-        </label>
       </div>
       {typeFields.length > 0 && (
         <TypeFieldsForm
@@ -184,25 +169,25 @@ export function PageForm({
         />
       )}
       {terms}
-      <div class="bm-stack">
-        <p class="bm-group">SEO</p>
-        <SeoCard
-          page={archiveWords ? { ...page, title: archiveWords.title, seo: { ...page.seo, ...archiveWords.seo } } : page}
-          note={
-            archiveWords
-              ? 'The title and description are the term\u2019s: change them in its taxonomy. Edit SEO sets what every archive shares, like the social image and indexing.'
-              : undefined
-          }
-          siteName={siteName}
-          siteUrl={siteUrl}
-          siteOgImage={siteOgImage}
-          system={isSystem}
-          address={address}
-          onEdit={onEditSeo}
-        />
-      </div>
+      {/* An archive's SEO is its term's, on the term's cards; what every archive shares is set from the taxonomy's list. */}
+      {kind !== 'archive' && (
+        <div class="bm-stack">
+          <p class="bm-group">SEO</p>
+          <SeoCard
+            page={page}
+            siteName={siteName}
+            siteUrl={siteUrl}
+            siteOgImage={siteOgImage}
+            system={isSystem}
+            address={address}
+            onEdit={onEditSeo}
+          />
+        </div>
+      )}
       <div class="bm-stack bm-stack-tight">
-        <p class="bm-group">Sections · {page.sections.length}</p>
+        <p class="bm-group">
+          {kind === 'archive' ? 'Shared sections' : 'Sections'} · {page.sections.length}
+        </p>
         <ol class="bm-outline-list">
           {page.sections.map((section, index) => {
             const label = labels[section.type] ?? section.type

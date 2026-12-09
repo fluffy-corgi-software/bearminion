@@ -6,8 +6,8 @@
       "id": "hero",
       "props": {
         "badge": {
-          "href": "https://github.com/langehelp-software/bearminion/releases",
-          "tag": "BearMinion 1.28",
+          "href": "https://github.com/fluffy-corgi-software/bearminion/releases",
+          "tag": "BearMinion 1.29",
           "text": "Section spacing: None, Half or Full"
         },
         "button": false,
@@ -34,7 +34,7 @@
           "label": "Wake the minion"
         },
         "secondary": {
-          "href": "https://github.com/langehelp-software/bearminion",
+          "href": "https://github.com/fluffy-corgi-software/bearminion",
           "label": "View on GitHub",
           "style": "tertiary"
         },
@@ -407,7 +407,7 @@
         "eyebrow": "Changelog",
         "heading": "The minion doesn't nap much.",
         "link": {
-          "href": "https://github.com/langehelp-software/bearminion/releases",
+          "href": "https://github.com/fluffy-corgi-software/bearminion/releases",
           "label": "All releases on GitHub"
         },
         "marks": [
@@ -421,12 +421,25 @@
         "releases": [
           {
             "items": [
+              "Choose /about/ or /about once, with build.format in astro.config.ts. Links, the canonical URL, hreflang, breadcrumbs and the sitemap all follow it.",
+              "Each language can have its own addresses: /de/beitraege/hallo instead of /de/blog/hallo, with hreflang, the switcher and the sitemap following.",
+              "SEO patterns like {title} – articles for every category archive, and categories get linked translations."
+            ],
+            "link": {
+              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1290",
+              "label": "Read more on GitHub"
+            },
+            "title": "One form of address, translated paths, SEO patterns",
+            "version": "1.29"
+          },
+          {
+            "items": [
               "Categories and tags: npx bearminion add taxonomy categories --to blog. Editors add the terms, posts are filed from their Page tab.",
               "A term in use is not deleted or renamed. The editor names the posts that use it instead of leaving them pointing at nothing.",
               "Optional archive pages at the term's full path, /blog/category/culture/theatre, with one template of sections per taxonomy. Sites without taxonomies or listing pages build byte for byte as before."
             ],
             "link": {
-              "href": "https://github.com/langehelp-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1280",
+              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1280",
               "label": "Read more on GitHub"
             },
             "title": "Categories and tags",
@@ -439,24 +452,11 @@
               "A language switcher, off until you turn it on, so you can publish a language before you show it."
             ],
             "link": {
-              "href": "https://github.com/langehelp-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1270",
+              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1270",
               "label": "Read more on GitHub"
             },
             "title": "Languages",
             "version": "1.27"
-          },
-          {
-            "items": [
-              "History has two tabs: this tab's undo steps, and the repository's commits, compared field by field and restored as a new commit.",
-              "Site status in the editor: your bearminion, your sections against the release, and the command to add what is missing.",
-              "A full-screen mobile menu, one switch under Navigation."
-            ],
-            "link": {
-              "href": "https://github.com/langehelp-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1260",
-              "label": "Read more on GitHub"
-            },
-            "title": "Two kinds of history",
-            "version": "1.26"
           }
         ]
       },
@@ -599,13 +599,13 @@
       "props": {
         "body": "Here's where we're heading. If something you need isn't on the list, or you'd order it differently, tell us. The roadmap moves with the people using it.",
         "bugLink": {
-          "href": "https://github.com/langehelp-software/bearminion/issues/new",
+          "href": "https://github.com/fluffy-corgi-software/bearminion/issues/new",
           "label": "Found a bug? Open an issue instead"
         },
         "channels": [
           {
             "description": "Public, on GitHub. Best for feature ideas.",
-            "href": "https://github.com/langehelp-software/bearminion/discussions/categories/ideas",
+            "href": "https://github.com/fluffy-corgi-software/bearminion/discussions/categories/ideas",
             "icon": "chat",
             "title": "Start a discussion",
             "variant": "primary"
@@ -629,7 +629,7 @@
           }
         ],
         "pitch": {
-          "href": "https://github.com/langehelp-software/bearminion/discussions/new?category=ideas",
+          "href": "https://github.com/fluffy-corgi-software/bearminion/discussions/new?category=ideas",
           "label": "Pitch it on GitHub"
         },
         "pitchStatus": "Your idea",
@@ -740,13 +740,13 @@
         "publisher": {
           "@id": "https://bearminion.com/#organization"
         },
-        "releaseNotes": "https://github.com/langehelp-software/bearminion/releases",
+        "releaseNotes": "https://github.com/fluffy-corgi-software/bearminion/releases",
         "sameAs": [
-          "https://github.com/langehelp-software/bearminion",
+          "https://github.com/fluffy-corgi-software/bearminion",
           "https://www.npmjs.com/package/bearminion"
         ],
         "softwareRequirements": "Node.js 22.12 or later, Astro 7.3 or later",
-        "softwareVersion": "1.28.0",
+        "softwareVersion": "1.29.0",
         "url": "https://bearminion.com/"
       }
     ],

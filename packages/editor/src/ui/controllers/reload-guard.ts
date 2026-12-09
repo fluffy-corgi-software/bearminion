@@ -40,7 +40,7 @@ export function attachReloadGuard({ doc, ui, session }: Editor): Dispose {
 
   const onClick = (event: MouseEvent) => {
     const url = leavingLink(event)
-    if (!url || !doc.dirty.peek()) return
+    if (!url || !(doc.dirty.peek() || ui.screenSave.peek()?.dirty)) return
     event.preventDefault()
     event.stopPropagation()
     session.requestLeave(url.href)
@@ -52,7 +52,7 @@ export function attachReloadGuard({ doc, ui, session }: Editor): Dispose {
     if (isForeignSave(event.newValue, tabId(), Date.now())) ui.toasts.warning('Another tab saved this page.', { key: 'foreign-save' })
   }
   const onBeforeUnload = (event: BeforeUnloadEvent) => {
-    if (!doc.dirty.peek() || session.isLeaving()) return
+    if (!(doc.dirty.peek() || ui.screenSave.peek()?.dirty) || session.isLeaving()) return
     event.preventDefault()
     event.returnValue = ''
   }

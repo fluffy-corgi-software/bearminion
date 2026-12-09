@@ -1,5 +1,5 @@
 ---
-import type { SiteConsent } from 'bearminion'
+import { publicPath, type SiteConsent } from 'bearminion'
 import { consentCopy } from '../../lib/consent'
 import { button } from '../atoms/button'
 import Typography from '../atoms/Typography.astro'
@@ -35,7 +35,7 @@ const icon = Astro.props.consent?.reopen === 'icon'
         copy.policyHref && (
           <>
             {' '}
-            <a href={copy.policyHref} class="underline underline-offset-4 hover:text-fg">
+            <a href={publicPath(copy.policyHref)} class="underline underline-offset-4 hover:text-fg">
               {copy.policyLabel}
             </a>
           </>

@@ -66,6 +66,21 @@ export interface TypeOptions {
    * `{ categories: { required: true, archive: 'category' }, tags: { multiple: true } }`. Default: none.
    */
   taxonomies?: Record<string, TaxonomyBinding>
+  /**
+   * Addresses in other languages, by locale code: `{ pl: { path: '/wpisy/{slug}', archives: { categories: 'kategoria' } } }`.
+   * What a locale leaves out stays as the default language has it.
+   */
+  locales?: Record<string, TypeLocaleOptions>
+}
+
+/** A type's addresses in one other language. */
+export interface TypeLocaleOptions {
+  /** Where an entry is served in this language: `/wpisy/{slug}`. */
+  path?: string
+  /** The listing page's slug in this language, when the type's listing has a slug of its own. */
+  listing?: { slug?: string }
+  /** The archive segment of each taxonomy bound with `archive`, by taxonomy id: `{ categories: 'kategoria' }`. */
+  archives?: Record<string, string>
 }
 
 /** A type with exactly one document at a fixed address, such as an About page nobody may rename or delete. */
@@ -79,6 +94,8 @@ export interface SingleOptions {
   fields?: z.ZodObject
   /** The section types the document may use. Default: every section the site defines. */
   sections?: readonly string[]
+  /** The address in other languages, by locale code: `{ pl: { path: '/o-nas' } }`. */
+  locales?: Record<string, { path?: string }>
 }
 
 /** The `types` key of a content model: type options by id. */
@@ -180,8 +197,8 @@ const RESERVED_IDS = new Set([
 ])
 /** Root addresses a type or a listing cannot take. */
 const RESERVED_SEGMENTS = new Set([HOME_SLUG, NOT_FOUND_SLUG])
-const SINGLE_KEYS = new Set(['kind', 'path', 'label', 'fields', 'sections'])
-const OPTION_KEYS = new Set(['kind', 'path', 'label', 'fields', 'sections', 'sort', 'listing', 'rename', 'delete', 'taxonomies'])
+const SINGLE_KEYS = new Set(['kind', 'path', 'label', 'fields', 'sections', 'locales'])
+const OPTION_KEYS = new Set(['kind', 'path', 'label', 'fields', 'sections', 'sort', 'listing', 'rename', 'delete', 'taxonomies', 'locales'])
 const SORTABLE = new Set(['string', 'number', 'boolean', 'enum', 'date'])
 const WRAPPERS = new Set(['default', 'prefault', 'readonly', 'catch', 'nonoptional'])
 
@@ -267,13 +284,85 @@ function checkSingle(where: string, options: SingleOptions): string {
       throw new TypesError(`${where}: a single is one document, so it has nothing to file under taxonomies. Bind them to a multi type.`)
     }
     if (!SINGLE_KEYS.has(key)) {
-      throw new TypesError(`${where} has an unknown option "${key}". A single takes: path, label, fields, sections.`)
+      throw new TypesError(`${where} has an unknown option "${key}". A single takes: path, label, fields, sections, locales.`)
     }
   }
   const match = typeof options.path === 'string' ? SINGLE_PATH.exec(options.path) : null
   if (!match) throw new TypesError(`${where}: path must be one segment, like "/about", got "${String(options.path)}".`)
+  checkLocaleShape(where, options.locales, new Set(['path']))
   checkShared(where, options)
   return match[1] as string
+}
+
+const LOCALE_KEYS = new Set(['path', 'listing', 'archives'])
+
+/** `locales` of a type: an object by locale code, each with only the keys a locale may change. */
+function checkLocaleShape(where: string, locales: unknown, keys: ReadonlySet<string>): void {
+  if (locales === undefined) return
+  if (typeof locales !== 'object' || locales === null || Array.isArray(locales)) {
+    throw new TypesError(`${where}: locales must be an object by locale code, like { pl: { path: '/wpisy/{slug}' } }.`)
+  }
+  for (const [code, options] of Object.entries(locales)) {
+    if (typeof options !== 'object' || options === null) throw new TypesError(`${where}: locales.${code} must be an object.`)
+    for (const key of Object.keys(options)) {
+      if (!keys.has(key)) throw new TypesError(`${where}: unknown option locales.${code}.${key}. Known: ${[...keys].join(', ')}.`)
+    }
+  }
+}
+
+/** The locale codes a model's types give addresses for, so the locales can check them. */
+export function typeLocaleCodes(model: TypesInput): string[] {
+  const codes = new Set<string>()
+  for (const options of Object.values(model.types ?? {})) {
+    for (const code of Object.keys((options as { locales?: object }).locales ?? {})) codes.add(code)
+  }
+  return [...codes]
+}
+
+const localized = new WeakMap<ContentTypes, Map<string, ResolvedTypes>>()
+
+/**
+ * The types with their addresses in `locale`: each type's `locales[locale]` laid over its options, then resolved and
+ * checked like the default (no two types on one address in that language either). The default's for the default
+ * locale, no locale, or a model that translates no address.
+ */
+export function resolveTypesIn(
+  model: TypesInput,
+  locale: string | null | undefined,
+  pageRules?: { rename: boolean; delete: boolean },
+): ResolvedTypes {
+  const input = model.types
+  if (!locale || !input || !typeLocaleCodes(model).includes(locale)) return resolveTypes(model, pageRules)
+  const types = Object.fromEntries(Object.entries(input).map(([id, options]) => [id, localizeOptions(options, locale)])) as ContentTypes
+  // The editor's own page rules make a fresh result, as resolveTypes does; the build's are cached per locale.
+  if (pageRules !== undefined) return resolveTypes({ ...model, types }, pageRules)
+  let byLocale = localized.get(input)
+  if (!byLocale) {
+    byLocale = new Map()
+    localized.set(input, byLocale)
+  }
+  const cached = byLocale.get(locale)
+  if (cached) return cached
+  const result = resolveTypes({ ...model, types })
+  byLocale.set(locale, result)
+  return result
+}
+
+function localizeOptions(options: TypeOptions | SingleOptions, locale: string): TypeOptions | SingleOptions {
+  const { locales, ...rest } = options as TypeOptions & { locales?: Record<string, TypeLocaleOptions> }
+  const own = locales?.[locale]
+  if (!own) return rest as TypeOptions | SingleOptions
+  const next: TypeOptions = { ...(rest as TypeOptions), ...(own.path ? { path: own.path } : {}) }
+  if (own.listing?.slug !== undefined && next.listing) next.listing = { ...next.listing, slug: own.listing.slug }
+  if (own.archives && next.taxonomies) {
+    next.taxonomies = Object.fromEntries(
+      Object.entries(next.taxonomies).map(([id, binding]) => [
+        id,
+        own.archives?.[id] ? { ...binding, archive: own.archives[id] } : binding,
+      ]),
+    )
+  }
+  return next
 }
 
 /** Declares the site's types. Checks every type and that no two share an address. */
@@ -292,6 +381,7 @@ function checkOptions(where: string, options: TypeOptions): void {
     if (options[key] !== undefined && typeof options[key] !== 'boolean') throw new TypesError(`${where}: ${key} must be true or false.`)
   }
   checkShared(where, options)
+  checkLocaleShape(where, options.locales, LOCALE_KEYS)
   const listing = options.listing
   if (listing !== undefined && listing !== false) {
     if (typeof listing !== 'object' || listing === null) throw new TypesError(`${where}: listing must be false or { slug, perPage }.`)

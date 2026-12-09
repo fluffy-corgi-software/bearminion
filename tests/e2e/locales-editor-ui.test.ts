@@ -42,6 +42,8 @@ afterAll(async () => {
   site?.remove()
 })
 
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Editor' })
+
 async function pageTab(page: Page) {
   await page.getByRole('tab', { name: 'Page', exact: true }).click()
   return page.locator('[data-translations]')
@@ -75,6 +77,23 @@ describe('locales in the editor UI', () => {
     // The two now share a key: the open page's slug, since neither had one.
     await expect.poll(() => site.readJson('content/de/pages/nur-deutsch.json').translation).toBe('nur-deutsch')
     expect(site.readJson('content/pages/preview.json').translation).toBe('nur-deutsch')
+    // The English row now has an Unlink of its own, which unlinks the English page.
+    await missing.getByRole('button', { name: /^Unlink / }).click()
+    await expect.poll(() => site.readJson('content/pages/preview.json').translation).toBeUndefined()
+    expect(site.readJson('content/de/pages/nur-deutsch.json').translation).toBe('nur-deutsch')
+    await page.close()
+  }, 60_000)
+
+  it('says in the pages list which pages are translated into each other language', async () => {
+    const page = await browser.newPage()
+    await openClean(page, origin, '/about')
+    await nav(page).getByRole('button', { name: 'Pages', exact: true }).click()
+    const list = page.locator('.bm-listing').first()
+    await expect.poll(() => list.getByRole('columnheader', { name: 'Translations' }).count()).toBe(1)
+    const about = list.locator('tr', { hasText: 'About' }).locator('[data-translations-cell] [data-locale="de"]')
+    await expect.poll(() => about.getAttribute('title')).toBe('Deutsch: Über uns')
+    const preview = list.locator('tr', { hasText: 'Preview' }).locator('[data-translations-cell] [data-locale="de"]')
+    expect(await preview.textContent()).toBe('None')
     await page.close()
   }, 60_000)
 

@@ -70,34 +70,118 @@ describe('taxonomies in the editor UI', () => {
     const group = nav(page).getByRole('group', { name: 'Taxonomies' })
     await group.getByRole('button', { name: 'Tags' }).click()
     const screen = page.getByRole('main', { name: 'Tags' })
+    // Tags have no archive pages: the heading says so, and a term has no View.
+    await expect.poll(() => screen.locator('[data-archives]').getAttribute('data-archives')).toBe('off')
     await expect.poll(async () => screen.locator('[data-term="premiere"]').textContent()).toContain('Used by 1 entry')
     await screen.getByRole('button', { name: 'New term' }).click()
-    const dialog = page.getByRole('dialog', { name: 'New term' })
-    await dialog.getByRole('textbox', { name: 'Title' }).fill('Family days')
-    await dialog.getByRole('button', { name: 'Add term' }).click()
+    // The term opens as a screen of its own, like the site settings, and stays open once added.
+    const form = page.getByRole('region', { name: 'New term in Tags' })
+    await form.getByRole('textbox', { name: 'Title' }).fill('Family days')
+    // The term is saved with the editor's Save, like a page or the site settings.
+    await expect.poll(() => page.locator('.bm-pill').textContent()).toContain('Unsaved')
+    await page.locator('.bm-save').click()
     await expect.poll(() => site.readJson('content/taxonomies/tags/family-days.json')?.title).toBe('Family days')
+    const added = page.getByRole('region', { name: 'Edit term · Family days' })
+    await added.getByRole('button', { name: 'Tags' }).click()
     await expect.poll(async () => screen.locator('[data-term="family-days"]').textContent()).toContain('Not used')
     await page.close()
   }, 60_000)
 
-  it('edits a term’s SEO where the taxonomy has archive pages', async () => {
+  it('edits a term with an archive on its archive page, every SEO setting included', async () => {
     const page = await browser.newPage()
     await openClean(page, origin, '/')
     await nav(page).getByRole('group', { name: 'Taxonomies' }).getByRole('button', { name: 'Categories' }).click()
     const row = page.getByRole('main', { name: 'Categories' }).locator('[data-term="theatre"]')
     await row.hover()
+    // Edit opens the term's archive page, where its cards are on the Page tab, and the taxonomy stays current in the nav.
+    const opened = page.waitForEvent('load', { timeout: 15_000 })
     await row.getByRole('button', { name: 'Edit' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Edit term' })
-    const seoGroup = dialog.getByRole('group', { name: 'Search engines' })
-    await seoGroup.getByRole('textbox', { name: 'Meta description' }).fill('Plays and stage.')
-    await seoGroup.getByRole('checkbox', { name: /Hide the archive pages/ }).check()
-    await dialog.getByRole('button', { name: 'Save term' }).click()
+    await opened
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'), null, { timeout: 30_000 })
+    expect(new URL(page.url()).pathname).toBe('/blog/category/culture/theatre/')
+    expect(await nav(page).locator('[aria-current="page"]').textContent()).toContain('Categories')
+    await page.getByRole('tab', { name: 'Page', exact: true }).click()
+    const form = page.getByRole('region', { name: 'Edit term · Theatre' })
+    // The search result shows the archive's address and, until the SEO says otherwise, the term's words.
+    // The address in the form the site publishes: the starter writes pages as folders, so with a trailing slash.
+    await expect.poll(() => form.locator('.bm-serp-url').textContent()).toContain('blog/category/culture/theatre/')
+    // SEO is edited in the same dialog as a page's, and Apply hands it to the term's screen, which saves it.
+    await form.locator('[data-term-seo]').getByRole('button', { name: 'Edit SEO' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Edit SEO' })
+    await expect.poll(() => dialog.locator('.bm-serp-url').textContent()).toContain('blog/category/culture/theatre')
+    const search = dialog.locator('[data-seo="search"]')
+    await search.getByRole('textbox', { name: 'Description' }).fill('Plays and stage.')
+    await search.getByRole('textbox', { name: 'Canonical' }).fill('/theatre-guide')
+    await dialog
+      .locator('[data-seo="indexing"]')
+      .getByRole('switch', { name: /^noindex/ })
+      .check()
+    await dialog.locator('[data-seo="structured-data"] textarea').fill('{"@context":"https://schema.org","@type":"CollectionPage"}')
+    await dialog.getByRole('button', { name: 'Apply' }).click()
+    await expect.poll(() => form.locator('.bm-seo-badge').allTextContents()).toEqual(['noindex', 'canonical', 'JSON-LD · 1'])
+    expect(site.readJson('content/taxonomies/categories/theatre.json')?.seo).toBeUndefined()
+    // Leaving through the navigation with changes asks first; Cancel stays on the term.
+    await nav(page).getByRole('button', { name: 'Tags' }).click()
+    const discard = page.getByRole('alertdialog', { name: 'Discard changes' })
+    await discard.getByRole('button', { name: 'Cancel' }).click()
+    await expect.poll(() => form.count()).toBe(1)
+    // The dev server reloads the editor once the file is written; read the list after that reload.
+    const reloaded = page.waitForEvent('load', { timeout: 15_000 }).catch(() => undefined)
+    await page.keyboard.press('Control+s')
     await expect
       .poll(() => site.readJson('content/taxonomies/categories/theatre.json')?.seo)
-      .toEqual({ title: 'Theatre', description: 'Plays and stage.', noindex: true, nofollow: false })
+      .toEqual({
+        title: 'Theatre',
+        description: 'Plays and stage.',
+        canonical: '/theatre-guide',
+        noindex: true,
+        nofollow: false,
+        jsonLd: [{ '@context': 'https://schema.org', '@type': 'CollectionPage' }],
+      })
     expect(site.readJson('content/taxonomies/categories/theatre.json')?.parent).toBe('culture')
+    // Saved, the screen is clean again and the top bar says so.
+    await expect.poll(() => page.locator('.bm-pill').textContent()).toContain('Saved')
+    // The list tells a term with its own SEO from one that takes it from its words, and shows noindex.
+    await reloaded
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'), null, { timeout: 30_000 })
+    await nav(page).getByRole('button', { name: 'Categories' }).click()
+    const list = page.getByRole('main', { name: 'Categories' })
+    // The heading says the terms have archive pages; each row's View opens its term's.
+    expect(await list.locator('[data-archives]').getAttribute('data-archives')).toBe('on')
+    await list.locator('[data-term="theatre"]').hover()
+    expect(await list.locator('[data-term="theatre"]').getByRole('link', { name: 'View' }).getAttribute('href')).toBe(
+      '/blog/category/culture/theatre/',
+    )
+    await expect.poll(() => list.locator('[data-term="theatre"] [data-term-seo-state]').getAttribute('data-term-seo-state')).toBe('custom')
+    expect(await list.locator('[data-term="theatre"] [data-term-seo-state]').textContent()).toContain('noindex')
+    expect(await list.locator('[data-term="culture"] [data-term-seo-state]').getAttribute('data-term-seo-state')).toBe('auto')
+    // What every archive shares is a site setting: Settings → SEO, a row per taxonomy with archives, written at once.
+    expect(await list.getByRole('button', { name: 'Archive SEO' }).count()).toBe(0)
+    await nav(page).getByRole('button', { name: 'SEO', exact: true }).click()
+    const archives = page.locator('[data-archive-seo]')
+    expect(await archives.locator('[data-taxonomy]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-taxonomy')))).toEqual([
+      'categories',
+    ])
+    await archives.getByRole('button', { name: 'Edit the Categories archive SEO' }).click()
+    const shared = page.getByRole('dialog', { name: 'Edit SEO' })
+    expect(await shared.locator('[data-seo="search"]').count()).toBe(0)
+    await shared
+      .locator('[data-seo="indexing"]')
+      .getByRole('switch', { name: /^nofollow/ })
+      .check()
+    await shared.getByRole('textbox', { name: /^Title pattern/ }).fill('{title} – articles')
+    await shared.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect
+      .poll(
+        () => (site.readJson('content/taxonomies/categories/_archive.json') as { seo?: { nofollow?: boolean } } | undefined)?.seo?.nofollow,
+      )
+      .toBe(true)
+    await expect.poll(() => archives.locator('[data-taxonomy="categories"]').textContent()).toContain('nofollow')
+    expect((site.readJson('content/taxonomies/categories/_archive.json') as { seo: { title: string } }).seo.title).toBe(
+      '{title} – articles',
+    )
     await page.close()
-  }, 60_000)
+  }, 90_000)
 
   it('refuses to delete a term in use and names the entry', async () => {
     const page = await browser.newPage()
@@ -154,14 +238,53 @@ describe('taxonomies in the editor UI', () => {
     await page.close()
   }, 60_000)
 
+  it('deletes the selected terms at once, and keeps and names a term an entry uses', async () => {
+    site.writeJson('content/taxonomies/tags/spare-one.json', { slug: 'spare-one', title: 'Spare one', schemaVersion: 3 })
+    site.writeJson('content/taxonomies/tags/spare-two.json', { slug: 'spare-two', title: 'Spare two', schemaVersion: 3 })
+    const page = await browser.newPage()
+    await openClean(page, origin, '/')
+    await nav(page).getByRole('group', { name: 'Taxonomies' }).getByRole('button', { name: 'Tags' }).click()
+    const list = page.getByRole('main', { name: 'Tags' })
+    await expect.poll(() => list.locator('[data-term="spare-two"]').count()).toBe(1)
+    // Open air is on Opening since the test before.
+    for (const name of ['Spare one', 'Spare two', 'Open air']) await list.getByRole('checkbox', { name: `Select ${name}` }).check()
+    const bar = list.getByRole('region', { name: 'Selection' })
+    expect(await bar.textContent()).toContain('3 selected')
+    await bar.getByRole('button', { name: 'Delete' }).click()
+    const confirm = page.getByRole('alertdialog', { name: 'Delete 2 terms' })
+    expect(await confirm.textContent()).toContain('Kept: Open air (used by 1 entry)')
+    await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect.poll(() => list.locator('[data-term="spare-one"], [data-term="spare-two"]').count()).toBe(0)
+    expect(fs.existsSync(path.join(site.root, 'content/taxonomies/tags/spare-one.json'))).toBe(false)
+    expect(fs.existsSync(path.join(site.root, 'content/taxonomies/tags/open-air.json'))).toBe(true)
+    expect(await list.getByRole('region', { name: 'Selection' }).count()).toBe(0)
+    await page.close()
+  }, 60_000)
+
   it('opens the taxonomy’s archive template on a term’s archive page', async () => {
     const page = await browser.newPage()
     await openClean(page, origin, '/blog/category/culture')
     await page.getByRole('tab', { name: 'Page', exact: true }).click()
-    await expect.poll(() => page.locator('[data-archive-note]').textContent()).toContain('The archive of Culture')
-    await expect.poll(() => page.locator('.bm-group').first().textContent()).toContain('Archive template')
-    // The search result shows the term's words, as the build gives them, not the template's.
+    // The archive's own cards come first, then the sections every archive shares; no template heading, note or shared SEO.
+    const term = page.locator('[data-term-frame="panel"]')
+    await expect.poll(() => term.locator('.bm-group').first().textContent()).toContain('Archive · Culture')
+    expect(await term.getByRole('textbox', { name: 'Title' }).inputValue()).toBe('Culture')
+    const groups = await page.locator('.bm-group').allTextContents()
+    expect(groups.some((group) => group.includes('Archive template') || group.includes('Shared SEO'))).toBe(false)
+    expect(groups.findIndex((group) => group.includes('Shared sections'))).toBeGreaterThan(
+      groups.findIndex((group) => group.includes('Archive ·')),
+    )
+    expect(await page.locator('[data-archive-note]').count()).toBe(0)
+    // One search result, the term's, as the build makes it.
+    expect(await page.locator('.bm-serp-title').count()).toBe(1)
     await expect.poll(() => page.locator('.bm-serp-title').textContent()).toMatch(/^Culture/)
+    // Saving the term from here writes its file, with the editor's Save.
+    await term.getByRole('textbox', { name: 'Description' }).fill('Plays and concerts.')
+    await expect.poll(() => page.locator('.bm-pill').textContent()).toContain('Unsaved')
+    const reloaded = page.waitForEvent('load', { timeout: 15_000 }).catch(() => undefined)
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => site.readJson('content/taxonomies/categories/culture.json')?.description).toBe('Plays and concerts.')
+    await reloaded
     await page.close()
   }, 60_000)
 })

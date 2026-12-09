@@ -32,6 +32,7 @@ function AlertHead({
   title,
   body,
   note,
+  extra,
   onClose,
 }: {
   tone: 'warn' | 'danger' | 'neutral'
@@ -39,6 +40,8 @@ function AlertHead({
   title: string
   body: ComponentChildren
   note?: string
+  /** Block content under the body, such as a list: the body itself is a paragraph. */
+  extra?: ComponentChildren
   onClose: () => void
 }) {
   return (
@@ -49,6 +52,7 @@ function AlertHead({
       <div class="bm-alert-copy">
         <h2 class="bm-dialog-title">{title}</h2>
         <p class="bm-alert-body">{body}</p>
+        {extra}
         {note && <p class="bm-alert-note">{note}</p>}
       </div>
       <DialogClose onClose={onClose} />
@@ -95,6 +99,45 @@ export function ConfirmDialog({
         </button>
         <button type="button" class="bm-tertiary" onClick={onCancel}>
           Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Something the person has to know, not decide: the same alert as {@link ConfirmDialog}, with one button that closes it. */
+export function NoticeDialog({
+  label,
+  body,
+  extra,
+  note,
+  tone,
+  icon,
+  onClose,
+}: {
+  label: string
+  body: ComponentChildren
+  extra?: ComponentChildren
+  note?: string
+  tone: 'warn' | 'danger' | 'neutral'
+  icon: IconName
+  onClose: () => void
+}) {
+  const root = useRef<HTMLDivElement>(null)
+  useDialogFocus(root)
+  return (
+    <div
+      class="bm-dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-label={label}
+      ref={root}
+      style="top:24%;left:50%;transform:translateX(-50%);"
+    >
+      <AlertHead tone={tone} icon={icon} title={label} body={body} note={note} extra={extra} onClose={onClose} />
+      <div class="bm-actions">
+        <button type="button" class="bm-primary" onClick={onClose}>
+          OK
         </button>
       </div>
     </div>

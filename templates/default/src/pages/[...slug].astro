@@ -1,5 +1,5 @@
 ---
-import { routeAlternates, type Alternate, type Route } from 'bearminion'
+import { publicPath, routeAlternates, type Alternate, type Route } from 'bearminion'
 import EntryHeader from '../components/organisms/EntryHeader.astro'
 import EntryList from '../components/organisms/EntryList.astro'
 import EntryNav from '../components/organisms/EntryNav.astro'
@@ -64,12 +64,12 @@ const t = translator(lang)
 const absolute = (path: string) => new URL(path, site.url).href
 const trail: { name: string; path: string }[] =
   context?.listing
-    ? [{ name: t('breadcrumb.home'), path: '/' }, { name: context.listing.title, path: context.listing.path }, { name: page.title, path: route.path }]
+    ? [{ name: t('breadcrumb.home'), path: '/' }, { name: context.listing.title, path: context.listing.path }, { name: page.title, path: publicPath(route.path) }]
     : route.kind === 'archive'
       ? [
           { name: t('breadcrumb.home'), path: '/' },
           ...route.ancestors.map((parent) => ({ name: parent.title, path: parent.path })),
-          { name: route.term.title, path: route.path },
+          { name: route.term.title, path: publicPath(route.path) },
         ]
       : []
 const jsonLd =

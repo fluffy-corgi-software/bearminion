@@ -91,7 +91,7 @@ describe('content types in the editor and the build', () => {
     await until('/blog/first', (_, status) => status === 200, 'entry')
     const first = await until('/blog', (text) => text.includes('/blog/page/3'), 'three listing pages')
     // Newest first: the moved `first` (April) leads.
-    expect(first).toContain('href="/blog/first"')
+    expect(first).toContain('href="/blog/first/"')
     expect((await html('/blog/page/2')).status).toBe(200)
   })
 

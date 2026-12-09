@@ -92,7 +92,7 @@ describe('locales in the editor', () => {
     const settings = await api('GET', '/site')
     expect((await api('PUT', '/site', { ...settings.body, languageSwitcher: true })).status).toBe(200)
     const after = await until('/about', (text) => text.includes('data-language-switcher'), 'switcher')
-    expect(switcherLinks(after)).toEqual(['href="/about" hreflang="en"', 'href="/de/uber-uns" hreflang="de"'])
+    expect(switcherLinks(after)).toEqual(['href="/about/" hreflang="en"', 'href="/de/uber-uns/" hreflang="de"'])
   })
 
   it('sends a page that is only in German to the English home page', async () => {
@@ -110,8 +110,8 @@ describe('locales in the editor', () => {
     expect((await api('POST', '/translations/unlink?locale=de', { slug: 'uber-uns' })).status).toBe(200)
     const linked = await api('POST', '/translations/link', { slug: 'about', locale: 'de', other: 'nur-deutsch' })
     expect(linked.status).toBe(200)
-    const about = await until('/about', (text) => text.includes('href="/de/nur-deutsch" hreflang="de"'), 'relinked')
-    expect(about).toContain('href="/de/nur-deutsch" hreflang="de"')
+    const about = await until('/about', (text) => text.includes('href="/de/nur-deutsch/" hreflang="de"'), 'relinked')
+    expect(about).toContain('href="/de/nur-deutsch/" hreflang="de"')
     const { body } = await api('GET', '/translations?type=pages&slug=about')
     expect((body.locales as { locale: string; slug: string }[]).map((row) => [row.locale, row.slug])).toEqual([
       ['en', 'about'],

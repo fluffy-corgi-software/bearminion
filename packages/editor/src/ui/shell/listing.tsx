@@ -14,7 +14,9 @@ import {
   sortRows,
   statusCounts,
 } from '../../shell.js'
-import { createEntry, deleteEntry } from '../api-client.js'
+import { publicPath } from '../../public-path.js'
+import { TranslationCell } from './languages.js'
+import { createEntry, deleteEntry, getEntry, putEntry } from '../api-client.js'
 import { ConfirmDialog, DialogClose } from '../dialogs/dialog.js'
 import { documentHref, NewDocumentForm } from '../forms/pages-form.js'
 import { hasDraftField } from '../forms/type-fields-form.js'
@@ -120,11 +122,14 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
     if (new URL(path, location.href).pathname !== location.pathname) session.requestLeave(path)
   }
 
+  /** From the latest selection, not the one this render saw: two quick ticks both count. */
   function toggle(key: string) {
-    const next = new Set(selected)
-    if (next.has(key)) next.delete(key)
-    else next.add(key)
-    setSelected(next)
+    setSelected((previous) => {
+      const next = new Set(previous)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
   }
 
   async function duplicate(item: PageSummary) {
@@ -151,6 +156,50 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
       ui.toasts.error(failed.length === 1 ? 'Could not delete one item.' : `Could not delete ${failed.length} items.`, { lines: failed })
     await session.load()
   }
+
+  /** Entries a status change can reach: not the home or 404 page, a single or a listing, which are always published. */
+  const statusable = (row: ListingRow) => !row.fixed && !row.home && !row.system
+  const selectedRows = rows.filter((row) => selected.has(row.key) && statusable(row))
+  // The open document changes in the editor, where the change is saved with the rest of it.
+  const openRows = selectedRows.filter((row) => row.editing)
+  const toPublish = selectedRows.filter((row) => !row.editing && row.status === 'draft')
+  const toDraft = selectedRows.filter((row) => !row.editing && row.status === 'published')
+
+  /** Publishes or unpublishes the selected entries one by one: each is read as stored, its status set, and written back. */
+  async function setStatus(list: readonly ListingRow[], draft: boolean) {
+    const failed: string[] = []
+    for (const row of list) {
+      const item = byKey.get((row as ListingRow & { key: string }).key)
+      if (!item) continue
+      const entryType = item.type ?? 'pages'
+      const read = await getEntry(entryType, item.slug)
+      if (!read.ok) {
+        failed.push(`${item.title}: ${read.message}`)
+        continue
+      }
+      const stored = read.value
+      const { status: _status, ...rest } = stored
+      // Published is stored as no status at all; a type with its own draft field keeps it there.
+      const next = draftField ? { ...stored, fields: { ...stored.fields, draft } } : draft ? { ...rest, status: 'draft' as const } : rest
+      const written = await putEntry(entryType, item.slug, next)
+      if (!written.ok) failed.push(`${item.title}: ${written.message}`)
+    }
+    setSelected(new Set())
+    const done = list.length - failed.length
+    if (done > 0)
+      ui.toasts.info(`${draft ? 'Unpublished' : 'Published'} ${done === 1 ? `1 ${noun}` : `${done} ${pagesType ? 'pages' : 'entries'}`}.`)
+    if (openRows.length > 0)
+      ui.toasts.info(`${openRows.map((row) => row.title).join(', ')} is open in the editor: change its status on its Page tab.`)
+    if (failed.length > 0)
+      ui.toasts.error(failed.length === 1 ? 'Could not change one status.' : `Could not change ${failed.length} statuses.`, {
+        lines: failed,
+      })
+    await session.load()
+  }
+
+  const locales = doc.catalog.value?.locales
+  // The other languages, a column of where each document is translated.
+  const others = locales && locales.list.length > 1 ? locales.list.filter((code) => code !== locales.current) : []
 
   const sortBy = (key: ListingSortKey) => {
     setSort((previous) =>
@@ -234,6 +283,34 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
           </button>
           <button
             type="button"
+            disabled={toPublish.length === 0}
+            title={
+              toPublish.length === 0
+                ? openRows.length > 0
+                  ? 'Open in the editor: change its status on its Page tab'
+                  : 'None of the selected is a draft'
+                : undefined
+            }
+            onClick={() => void setStatus(toPublish, false)}
+          >
+            Publish
+          </button>
+          <button
+            type="button"
+            disabled={toDraft.length === 0}
+            title={
+              toDraft.length === 0
+                ? openRows.length > 0
+                  ? 'Open in the editor: change its status on its Page tab'
+                  : 'None of the selected is published, or it is always published'
+                : undefined
+            }
+            onClick={() => void setStatus(toDraft, true)}
+          >
+            Unpublish
+          </button>
+          <button
+            type="button"
             class="bm-bulk-delete"
             disabled={selectedItems.length === 0}
             title={selectedItems.length === 0 ? 'None of the selected can be deleted' : undefined}
@@ -245,7 +322,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
         </div>
       )}
       <div class="bm-table-wrap">
-        <table class="bm-table" aria-label={label}>
+        <table class={others.length > 0 ? 'bm-table bm-table-langs' : 'bm-table'} aria-label={label}>
           <colgroup>
             <col class="bm-col-check" />
             <col class="bm-col-title" />
@@ -253,6 +330,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
             <col class="bm-col-status" />
             <col class="bm-col-indexed" />
             <col class="bm-col-time" />
+            {others.length > 0 && <col class="bm-col-translations" />}
           </colgroup>
           <thead>
             <tr class="bm-tr bm-thead">
@@ -288,12 +366,18 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
                   </th>
                 )
               })}
+              {others.length > 0 && (
+                <th scope="col" class="bm-td">
+                  {/* Not sortable, but labelled like the sortable headers beside it. */}
+                  <span class="bm-th">Translations</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {current.rows.length === 0 && (
               <tr>
-                <td colSpan={6} class="bm-table-empty">
+                <td colSpan={6 + (others.length > 0 ? 1 : 0)} class="bm-table-empty">
                   {query ? `Nothing matches “${query}”.` : `No ${pagesType ? 'pages' : 'entries'} here yet.`}
                 </td>
               </tr>
@@ -338,7 +422,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
                         </>
                       )}
                       <span aria-hidden="true">|</span>
-                      <a href={row.path} target="_blank" rel="noopener">
+                      <a href={publicPath(row.path)} target="_blank" rel="noopener">
                         View
                       </a>
                       {deletable(row) && (
@@ -351,7 +435,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
                       )}
                     </span>
                   </td>
-                  <td class="bm-td bm-td-url">{row.path}</td>
+                  <td class="bm-td bm-td-url">{publicPath(row.path)}</td>
                   <td class="bm-td">
                     <span class={`bm-status bm-status-${row.status}`}>
                       <span class="bm-dot" aria-hidden="true" />
@@ -362,6 +446,11 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
                   <td class="bm-td bm-td-time" title={row.updatedAt ? new Date(row.updatedAt).toLocaleString() : undefined}>
                     {relativeTime(row.updatedAt) || '—'}
                   </td>
+                  {others.length > 0 && (
+                    <td class="bm-td" data-translations-cell>
+                      <TranslationCell translations={byKey.get(row.key)?.translations} others={others} />
+                    </td>
+                  )}
                 </tr>
               )
             })}
@@ -401,7 +490,6 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
       </footer>
       {pending && (
         <div
-          class="bm-modal"
           onKeyDown={(event) => {
             if (event.key === 'Escape') setPending(null)
           }}

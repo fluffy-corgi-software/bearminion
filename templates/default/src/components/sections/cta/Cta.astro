@@ -1,5 +1,6 @@
 ---
 import type { Section } from '../definitions'
+import { publicPath } from 'bearminion'
 import { renderRichText } from 'bearminion/rich-text'
 import Button from '../../atoms/Button.astro'
 import { buttonLinkProps, buttonVariant, onAccentClass } from '../../../lib/link-attrs'
@@ -17,7 +18,7 @@ const { section, index, motion = true } = Astro.props
 const props = section.props
 const field = (path: string) => `sections.${index}.props.${path}`
 const reveal = section.motion ?? motion
-const bodyHtml = props.body ? renderRichText(props.body) : ''
+const bodyHtml = props.body ? renderRichText(props.body, { href: publicPath }) : ''
 const hasActions = Boolean(props.primary || props.secondary)
 // The band is an accent surface: the default primary there is the inverted button, the secondary an outline.
 const bandPrimary = props.primary ? buttonVariant(props.primary, 'strong', true) : 'strong'

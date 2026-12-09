@@ -4,6 +4,7 @@ import type { CountRule } from '../draft.js'
 import type { OptionalContent } from '../section-optional.js'
 import type { FieldChoices, FieldIcons, ShowWhen } from '../field-rules.js'
 import type { Wireframe } from '../wireframe.js'
+import type { SlashPolicy } from '../public-path.js'
 
 export interface Option {
   name: string
@@ -37,6 +38,8 @@ export interface Catalog {
   sectionForms?: Record<string, string>
   /** Which page operations the site allows. Absent on an older API: everything is allowed. */
   pageRules?: { rename: boolean; delete: boolean }
+  /** Whether the site's addresses end in a slash, from its Astro config. Absent on an older API: they do. */
+  slashPolicy?: SlashPolicy
   sectionLabels: Record<string, string>
   /** One line per type for the Add section picker, from each section's definition. */
   sectionDescriptions?: Record<string, string>
@@ -79,6 +82,8 @@ export interface PageSummary extends ListMeta {
   fixed?: 'single' | 'listing'
   /** What the list of a sorted type is ordered by, as text. */
   sortValue?: string
+  /** On a site in more than one language, the translation in each other language (its title), or null. */
+  translations?: Record<string, string | null>
 }
 
 /** Which document the editor has open. The home and 404 pages are entries of `pages`. */

@@ -629,7 +629,8 @@ button {
   font-size: 14px;
   line-height: 1.5;
 }
-.bm-dialog button,
+/* `:where` keeps the specificity of `.bm-dialog button`, so the rules for a dialog's own buttons still win. */
+.bm-dialog button:where(:not(.bm-slot)),
 .bm-popover .bm-actions button,
 .bm-banner button {
   min-height: 38px;
@@ -640,7 +641,7 @@ button {
   font-size: 14px;
   font-weight: 400;
 }
-.bm-dialog button:hover:not(:disabled),
+.bm-dialog button:where(:not(.bm-slot)):hover:not(:disabled),
 .bm-popover .bm-actions button:hover:not(:disabled) {
   background: var(--fill-hover);
 }
@@ -1394,7 +1395,8 @@ button.bm-pill-btn:focus-visible {
   line-height: 1.5;
   resize: vertical;
 }
-:is(.bm-panel, .bm-popover) select:not([size]) {
+:is(.bm-panel, .bm-popover) select:not([size]),
+.bm-language-picker select {
   appearance: none;
   padding-right: 32px;
   /* A caret made of gradients, not a `data:` image: a site's Content-Security-Policy can block those. */
@@ -2341,7 +2343,7 @@ details[open] > summary .bm-chevron {
   text-align: center;
   cursor: pointer;
 }
-.bm-panel .bm-slot:hover:not(:disabled),
+:is(.bm-panel, .bm-dialog) .bm-slot:hover:not(:disabled),
 .bm-dropzone:hover {
   border-color: var(--accent);
   background: var(--accent-tint);
@@ -2404,8 +2406,9 @@ details[open] > summary .bm-chevron {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The close button sits at the right edge, with or without a meta tag to push it there. */
 .bm-modal-head .bm-icon-btn {
-  margin: -6px -8px -6px 0;
+  margin: -6px -8px -6px auto;
 }
 .bm-modal .bm-tabs {
   margin: 0 20px;
@@ -4011,6 +4014,15 @@ details[open] > summary .bm-chevron {
 .bm-screen-cards > .bm-stack {
   gap: 24px;
 }
+/* A term's screen: back to its taxonomy above the title, Save and Cancel under the cards. */
+.bm-screen-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding-inline: 0;
+}
 /* Each group of a settings form is a card. A group inside a card stays a plain group. */
 .bm-screen-cards .bm-stack:is(:has(> .bm-group:first-child), :has(> .bm-group-split:first-child)) {
   padding: 20px 24px 24px;
@@ -4205,16 +4217,13 @@ details[open] > summary .bm-chevron {
 }
 .bm-table {
   width: 100%;
-  min-width: 832px;
+  min-width: 920px;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 14px;
 }
 .bm-col-check {
   width: 48px;
-}
-.bm-col-url {
-  width: 30%;
 }
 .bm-col-status {
   width: 128px;
@@ -4224,6 +4233,25 @@ details[open] > summary .bm-chevron {
 }
 .bm-col-time {
   width: 160px;
+}
+.bm-col-translations {
+  width: 136px;
+}
+/*
+ * The title keeps a fixed, wide column: the address (or a term's slug) has no width and takes what is left, so it is
+ * the one that shortens, with an ellipsis. Below the table's min-width the table scrolls sideways instead.
+ */
+.bm-col-title {
+  width: 300px;
+}
+.bm-col-parent {
+  width: 180px;
+}
+.bm-col-used {
+  width: 150px;
+}
+.bm-col-seo {
+  width: 150px;
 }
 .bm-tr {
   border-top: 1px solid var(--bm-divider);
@@ -4320,6 +4348,20 @@ tbody .bm-tr-on:hover {
 .bm-chip-amber {
   background: var(--bm-badge-amber-bg);
   color: var(--bm-badge-amber-fg);
+}
+.bm-term-seo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bm-term-langs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .bm-chip-grey {
   background: var(--bm-fill);
@@ -5603,6 +5645,24 @@ tbody .bm-tr-on:hover {
   flex-direction: column;
   gap: 4px;
 }
+.bm-status-addon-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bm-status-docs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.bm-status-docs:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
 .bm-status-addon-desc {
   font-size: 12px;
   line-height: 1.45;
@@ -5706,8 +5766,8 @@ tbody .bm-tr-on:hover {
   height: 32px;
   border: 1px solid var(--bm-border);
   border-radius: 8px;
-  background: #fff;
-  padding: 0 8px;
+  background-color: #fff;
+  padding: 0 32px 0 10px;
   font: inherit;
   font-size: 13px;
 }
@@ -5734,17 +5794,32 @@ tbody .bm-tr-on:hover {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
 }
+/* The translation's title, which opens it: a pill with room around the text on hover, not a fill that hugs it. */
 .bm-translation-open {
+  margin-block: -4px;
+  padding: 4px 10px;
   border: 0;
+  border-radius: 8px;
   background: none;
-  padding: 0;
   color: inherit;
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
 }
+:is(.bm-panel, .bm-dialog) button.bm-translation-open:hover:not(:disabled) {
+  background: var(--bm-fill);
+  color: var(--bm-ink);
+}
 .bm-translation-missing select {
   max-width: 100%;
+}
+/* Unlink sits at the end of its translation's row. */
+.bm-translation-unlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 13px;
 }
 
 /* Taxonomies: the entry's term pickers and the terms screen. */
@@ -5786,13 +5861,14 @@ tbody .bm-tr-on:hover {
   font-size: 14px;
   outline: none;
 }
-.bm-chips {
+/* A chosen term in the picker, with its remove button: not the list badges (`.bm-chip`). */
+.bm-term-chips {
   display: contents;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.bm-chip {
+.bm-term-chip {
   display: inline-flex;
   flex: 0 1 auto;
   font-family: inherit;
@@ -5805,7 +5881,7 @@ tbody .bm-tr-on:hover {
   background: color-mix(in oklch, var(--bm-link) 12%, transparent);
   font-size: 13px;
 }
-.bm-chip-remove {
+.bm-term-chip-remove {
   display: inline-grid;
   place-items: center;
   width: 20px;
@@ -5818,8 +5894,8 @@ tbody .bm-tr-on:hover {
   font: inherit;
   cursor: pointer;
 }
-.bm-chip-remove:hover,
-.bm-chip-remove:focus-visible {
+.bm-term-chip-remove:hover,
+.bm-term-chip-remove:focus-visible {
   background: color-mix(in oklch, var(--bm-link) 22%, transparent);
 }
 .bm-term-combo-list {
@@ -5893,4 +5969,36 @@ tbody .bm-tr-on:hover {
   gap: 4px;
   margin: 0;
   padding-inline-start: 18px;
+}
+
+/* Settings → SEO: a row per taxonomy with archive pages, its shared SEO's settings and Edit. */
+.bm-archive-seo-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bm-archive-seo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  border-top: 1px solid var(--bm-border);
+}
+.bm-archive-seo-row:first-child {
+  border-top: 0;
+}
+.bm-archive-seo-name {
+  flex: 1;
+  font-weight: 500;
+}
+
+.bm-table-langs {
+  min-width: 1056px;
+}
+.bm-td-slug {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

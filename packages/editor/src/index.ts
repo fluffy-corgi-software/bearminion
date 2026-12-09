@@ -155,6 +155,8 @@ export type {
   RoutesModel,
   SiteContent,
 } from './routing.js'
+export { publicPath } from './public-path.js'
+export { fillPattern } from './seo-patterns.js'
 export { API_PREFIX } from './model.js'
 export type { ContentModel, SectionRegistry } from './model.js'
 

@@ -1,10 +1,15 @@
+import { useState } from 'preact/hooks'
 import { anchorSet, getAt, suggestPageSlug } from '../../draft.js'
 import { DesignForm } from '../design-form.js'
 import { BrandLogoForm } from '../forms/brand-logo-form.js'
 import { FooterForm } from '../forms/footer-form.js'
 import { PageForm } from '../forms/page-form.js'
 import { TermsForm } from '../forms/terms-form.js'
-import { archiveAt } from '../../terms-ui.js'
+import { type ArchiveSeoFields, archiveAt, termArchivePath } from '../../terms-ui.js'
+import { publicPath } from '../../public-path.js'
+import { getTerms } from '../api-client.js'
+import { TermCards } from './taxonomy-view.js'
+import { ArchiveSeoCard } from './archive-seo.js'
 import { taxonomyView } from '../../shell.js'
 import { SectionForm } from '../forms/section-form.js'
 import { Segmented } from '../forms/segmented.js'
@@ -52,7 +57,9 @@ function documentKind(ref: { type: string; kind: 'entry' | 'single' | 'listing' 
 
 /** The inspector's Page tab: the open document's own fields, its search result and its sections. */
 export function PagePanel({ catalog }: { catalog: Catalog }) {
-  const { doc, ui, edits, sections } = useEditor()
+  const { doc, ui, edits, sections, session } = useEditor()
+  // Bumped after the term is saved here, so its cards start again from what was saved.
+  const [termSaves, setTermSaves] = useState(0)
   const page = doc.page.value
   const site = doc.site.value
   const ref = doc.ref.value
@@ -67,8 +74,8 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
             This is the archive of <strong>{term?.title ?? archive.term}</strong> in {taxonomy.label}: it lists the entries filed under it,
             and under the terms below it. Its title, description and SEO are the term's.
           </p>
-          <button type="button" class="bm-tertiary" onClick={() => ui.openView(taxonomyView(taxonomy.id))}>
-            Edit {taxonomy.label.toLowerCase()}
+          <button type="button" class="bm-tertiary" onClick={() => ui.openView(taxonomyView(taxonomy.id, term?.slug ?? archive.term))}>
+            Edit {term?.title ?? archive.term}
           </button>
         </div>
       )
@@ -77,19 +84,37 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
   }
   const archiveOf = ref.kind === 'archive' ? doc.taxonomies.value.find((item) => item.id === ref.taxonomy) : undefined
   const archiveTerm = archiveOf && doc.terms.value[archiveOf.id]?.find((item) => item.slug === page.slug)
+  async function refreshTerms(taxonomy: string) {
+    const listed = await getTerms(taxonomy)
+    if (listed.ok) doc.terms.value = { ...doc.terms.peek(), [taxonomy]: listed.value.terms }
+  }
   return (
     <>
-      {archiveOf && (
-        <div class="bm-stack" data-archive-note>
-          <p class="bm-note">
-            The archive of <strong>{archiveTerm?.title ?? page.slug}</strong>. Its title, description and SEO words are the term's. The
-            sections and settings below are the {archiveOf.label.toLowerCase()} archive template: every term's archive shows them, under its
-            list.
-          </p>
-          <button type="button" class="bm-tertiary" onClick={() => ui.openView(taxonomyView(archiveOf.id))}>
-            Edit {archiveOf.label.toLowerCase()}
-          </button>
-        </div>
+      {archiveOf && archiveTerm && (
+        <TermCards
+          key={`${archiveOf.id}|${archiveTerm.slug}|${termSaves}`}
+          frame="panel"
+          taxonomy={archiveOf}
+          terms={doc.terms.value[archiveOf.id] ?? []}
+          term={archiveTerm}
+          keysShown
+          translated={(doc.catalog.value?.locales?.list.length ?? 0) > 1}
+          templateSeo={page.seo as unknown as ArchiveSeoFields}
+          onBack={() => {}}
+          onTranslated={() => refreshTerms(archiveOf.id)}
+          onSaved={async (message, slug) => {
+            ui.toasts.info(message)
+            // A new slug is a new address: open the archive there. Otherwise the term's words reload with the page.
+            if (slug !== archiveTerm.slug) {
+              const path = termArchivePath(doc.types.value, archiveOf.id, doc.terms.peek()[archiveOf.id] ?? [], slug, archiveTerm.parent)
+              if (path) session.requestLeave(publicPath(path))
+              return
+            }
+            await refreshTerms(archiveOf.id)
+            setTermSaves((count) => count + 1)
+          }}
+          onRefused={(_term, result) => ui.toasts.error(`Could not save ${archiveTerm.title}.`, { lines: [result.message] })}
+        />
       )}
       <PageForm
         page={page}
@@ -104,17 +129,6 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
         kind={documentKind(ref)}
         address={ref.kind === 'listing' || ref.kind === 'archive' ? location.pathname : (doc.href.value ?? undefined)}
         fields={ref.kind === 'listing' || ref.kind === 'archive' ? null : (doc.typeInfo.value?.fields ?? null)}
-        archiveWords={
-          archiveOf
-            ? {
-                // As the build words an archive: the term's title, its description unless its own SEO says otherwise.
-                title: archiveTerm?.title ?? page.slug,
-                seo: archiveTerm?.seo
-                  ? { title: archiveTerm.seo.title, description: archiveTerm.seo.description }
-                  : { title: '', description: archiveTerm?.description ?? '' },
-              }
-            : undefined
-        }
         images={doc.images.value}
         onUploaded={doc.addImage}
         onDeleted={doc.dropImage}
@@ -164,7 +178,8 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
           ) : undefined
         }
       />
-      <TranslationsCard />
+      {/* Under the sections, as on every page: on an archive, its term's translations. */}
+      <TranslationsCard onTermsChanged={archiveOf ? () => refreshTerms(archiveOf.id) : undefined} />
     </>
   )
 }
@@ -201,39 +216,43 @@ export function DesignPanel({ site }: { site: SiteDraft }) {
 export function SitePanel({ site, catalog, part = 'site' }: { site: SiteDraft; catalog: Catalog; part?: 'site' | 'seo' }) {
   const { doc, edits, ui } = useEditor()
   return (
-    <SiteForm
-      part={part}
-      site={site}
-      options={catalog.siteOptions}
-      images={doc.images.value}
-      onField={edits.writeField}
-      onOptional={(path, value) => {
-        edits.writeOrClear(path, value)
-        // Clearing the last snippet leaves no empty `analytics` object in site.json.
-        if (value !== '' || !path.startsWith('analytics.')) return
-        const node = getAt(doc.site.peek(), 'analytics')
-        if (typeof node === 'object' && node !== null && Object.keys(node).length === 0) edits.writeOrClear('analytics', '')
-      }}
-      onConsentEnabled={(enabled) => {
-        // Only `false` is stored. Switching back on removes the key, and the last key takes `consent` with it.
-        edits.writeField('consent.enabled', enabled ? undefined : false)
-        const node = getAt(doc.site.peek(), 'consent')
-        if (typeof node === 'object' && node !== null && Object.keys(node).length === 0) edits.writeOrClear('consent', '')
-      }}
-      onConsentMode={(advanced) => {
-        // Only `advanced` is stored, like `enabled: false`: basic is the default.
-        edits.writeField('consent.mode', advanced ? 'advanced' : undefined)
-        const node = getAt(doc.site.peek(), 'consent')
-        if (typeof node === 'object' && node !== null && Object.keys(node).length === 0) edits.writeOrClear('consent', '')
-      }}
-      onEditConsent={() => {
-        ui.dialog.value = { kind: 'consent' }
-      }}
-      onJsonLd={(blocks) => edits.writeField('seo.jsonLd', blocks.length > 0 ? blocks : undefined)}
-      onMarks={edits.applyMarksAt}
-      onUploaded={doc.addImage}
-      onDeleted={doc.dropImage}
-    />
+    <div class="bm-stack">
+      <SiteForm
+        part={part}
+        site={site}
+        options={catalog.siteOptions}
+        images={doc.images.value}
+        onField={edits.writeField}
+        onOptional={(path, value) => {
+          edits.writeOrClear(path, value)
+          // Clearing the last snippet leaves no empty `analytics` object in site.json.
+          if (value !== '' || !path.startsWith('analytics.')) return
+          const node = getAt(doc.site.peek(), 'analytics')
+          if (typeof node === 'object' && node !== null && Object.keys(node).length === 0) edits.writeOrClear('analytics', '')
+        }}
+        onConsentEnabled={(enabled) => {
+          // Only `false` is stored. Switching back on removes the key, and the last key takes `consent` with it.
+          edits.writeField('consent.enabled', enabled ? undefined : false)
+          const node = getAt(doc.site.peek(), 'consent')
+          if (typeof node === 'object' && node !== null && Object.keys(node).length === 0) edits.writeOrClear('consent', '')
+        }}
+        onConsentMode={(advanced) => {
+          // Only `advanced` is stored, like `enabled: false`: basic is the default.
+          edits.writeField('consent.mode', advanced ? 'advanced' : undefined)
+          const node = getAt(doc.site.peek(), 'consent')
+          if (typeof node === 'object' && node !== null && Object.keys(node).length === 0) edits.writeOrClear('consent', '')
+        }}
+        onEditConsent={() => {
+          ui.dialog.value = { kind: 'consent' }
+        }}
+        onJsonLd={(blocks) => edits.writeField('seo.jsonLd', blocks.length > 0 ? blocks : undefined)}
+        onMarks={edits.applyMarksAt}
+        onUploaded={doc.addImage}
+        onDeleted={doc.dropImage}
+      />
+      {/* What every archive of a taxonomy shares sits with the site's SEO: it is a setting of the site, not of one term. */}
+      {part === 'seo' && <ArchiveSeoCard />}
+    </div>
   )
 }
 

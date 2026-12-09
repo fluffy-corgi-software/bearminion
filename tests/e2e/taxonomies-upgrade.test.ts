@@ -16,6 +16,8 @@ import { productionEnv } from './site-copy'
 const repo = path.resolve(import.meta.dirname, '../..')
 const TAG = 'bearminion@1.27.1'
 const tagged = spawnSync('git', ['rev-parse', '--verify', '--quiet', TAG], { cwd: repo }).status === 0
+// CI fetches the tags (ci.yml, `fetch-depth: 0`): there a missing tag is an error, not a quiet skip.
+if (process.env.CI && !tagged) throw new Error(`${TAG} is not in this checkout: fetch the tags to run the upgrade test.`)
 const cli = path.join(repo, 'packages/editor/dist/cli.js')
 let root = ''
 
@@ -71,7 +73,11 @@ describe.skipIf(!tagged)('upgrading a 1.27.1 site to taxonomies', () => {
     expect(added).toContain('Adding taxonomies')
     const after = files(build())
     expect([...after.keys()].map(hashed).sort()).toEqual([...before.keys()].map(hashed).sort())
-    for (const [file, text] of before) if (file.endsWith('.html')) expect(hashed(after.get(file) ?? ''), file).toBe(hashed(text))
+    // The one change the updated files make on purpose: the not-found page's canonical URL loses the slash, since the page
+    // is `404.html` and `/404/` is not an address on the site.
+    const fixed = (file: string, text: string) => (file === '404.html' ? text.replaceAll('example.com/404/"', 'example.com/404"') : text)
+    for (const [file, text] of before)
+      if (file.endsWith('.html')) expect(hashed(after.get(file) ?? ''), file).toBe(hashed(fixed(file, text)))
   }, 300_000)
 
   it('declares a taxonomy with archives, and builds a term’s archive', () => {
@@ -104,7 +110,7 @@ describe.skipIf(!tagged)('upgrading a 1.27.1 site to taxonomies', () => {
     })
     const dist = build()
     const culture = fs.readFileSync(path.join(dist, 'blog/category/culture/index.html'), 'utf8')
-    expect(culture).toContain('href="/blog/opening"')
+    expect(culture).toContain('href="/blog/opening/"')
     expect(fs.readFileSync(path.join(dist, 'blog/category/culture/theatre/index.html'), 'utf8')).toContain('Opening night')
   }, 300_000)
 })

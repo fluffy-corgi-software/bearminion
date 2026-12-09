@@ -4,6 +4,10 @@ declare module 'virtual:bearminion/editor' {
   const editor: Editor | ((context: { request: Request; locals: object }) => Editor | Promise<Editor>)
   export { editor }
   export const signIn: 'required' | 'optional'
+  /** Whether the public site's addresses end in `/`, from its Astro config. */
+  export const slashPolicy: import('./public-path.js').SlashPolicy
+  /** The release's sections, read from the registry when the editor was built. */
+  export const releaseSections: import('./site-status.js').ReleaseSection[]
   /** Loads the theme's preview renderer. `undefined` when the site has none. */
   export const preview: (() => Promise<import('./preview.js').ThemePreview>) | undefined
 }

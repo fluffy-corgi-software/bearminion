@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useRef } from 'preact/hooks'
-import { listingType, SETTINGS_VIEWS, taxonomyOf, type SettingsView, type SideView, type View } from '../../shell.js'
+import { listingType, SETTINGS_VIEWS, taxonomyOf, termOf, type SettingsView, type SideView, type View } from '../../shell.js'
 import { IssueContext, LinksContext } from '../context.js'
 import { Icon } from '../icons.js'
 import { useEditor } from '../state/editor.js'
@@ -172,7 +172,7 @@ export function FullView({ view, catalog }: { view: Exclude<View, 'canvas'>; cat
     <main class="bm-view bm-panel bm-chrome" aria-label={label}>
       <SiteContexts>
         {taxonomy !== null ? (
-          <TaxonomyView key={taxonomy} id={taxonomy} />
+          <TaxonomyView key={taxonomy} id={taxonomy} term={termOf(view)} />
         ) : type !== null ? (
           <ListingView key={type} catalog={catalog} type={type} />
         ) : view === 'media' ? (

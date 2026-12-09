@@ -95,6 +95,29 @@ A site with the [hosted editor](hosted-editor.md) needs its editor deployment bu
 
 The site's own language never moves: its files and addresses stay where they were before you added a second language, so links, bookmarks and search rankings keep working.
 
+### Translated addresses
+
+A type's entries, listing and archives keep the type's segments in every language by default: `/de/blog/hallo`. To give another language its own words, add `locales` to the type, keyed by language code:
+
+```ts
+blog: multi({
+  path: '/blog/{slug}',
+  listing: { slug: 'blog' },
+  taxonomies: { categories: { archive: 'category' } },
+  locales: {
+    de: { path: '/beitraege/{slug}', listing: { slug: 'beitraege' }, archives: { categories: 'kategorie' } },
+  },
+}),
+team: single({ path: '/team', locales: { de: { path: '/mannschaft' } } }),
+```
+
+German entries are then at `/de/beitraege/hallo`, the listing at `/de/beitraege` and the archives at `/de/beitraege/kategorie/kultur`. Each part is optional: what a language leaves out stays as the type has it. A single takes only `path`.
+
+- The code must be one of the site's other languages. The site's own language uses the type's options, so `locales.en` on an English site is refused, as is a code the site does not have.
+- The translated addresses must not clash with another type's in that language, as in the site's language.
+- Files do not move: German entries stay in `content/de/<type>/`. Only the addresses change, and the editor, the language switcher, `hreflang` and the sitemap follow them.
+- Changing a translated segment on a live site changes its published addresses. Add redirects from the old ones.
+
 ## Pages in one language or several
 
 A page does not have to exist in every language. Write a page in German only and it is published at `/de/...` and nowhere else. Leave an English page untranslated and nothing appears under `/de/` for it.
@@ -109,7 +132,7 @@ You rarely write the key by hand. In the editor, open a page and look at **Trans
 
 - **Add translation** copies the page to the other language as a draft, with the title and address you give it, and links the two.
 - **Link existing…** links the page to one that already exists in the other language.
-- **Unlink this page from its translations** takes it out of the set. The others stay linked to each other.
+- **Unlink**, on a translation's row, takes that translation out of the set. The others stay linked to each other, and the page you unlinked can be linked again later.
 
 The home page, the 404 page and singles are linked by their file: `content/de/pages/index.json` is the German home page. Listing pages of a content type are linked by type.
 

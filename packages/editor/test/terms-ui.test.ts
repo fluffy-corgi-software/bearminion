@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { TaxonomyInfo, TermInfo } from '../src/api-types.js'
-import { listingView, parseView, taxonomyOf, taxonomyView } from '../src/shell.js'
+import { NEW_TERM, baseView, listingView, parseView, taxonomyOf, taxonomyView, termOf } from '../src/shell.js'
 import {
   archiveAt,
   foldText,
   namesTerm,
   parentChoices,
   searchTerms,
+  termArchivePath,
+  termDeletePlan,
   termLabel,
   termTree,
   unknownTerms,
@@ -86,6 +88,18 @@ describe('taxonomy views', () => {
     expect(parseView('taxonomy:../x')).toBe('canvas')
   })
 
+  it('open a term’s screen, which belongs to its taxonomy in the navigation', () => {
+    const view = taxonomyView('categories', 'theatre')
+    expect(view).toBe('taxonomy:categories/theatre')
+    expect(taxonomyOf(view)).toBe('categories')
+    expect(termOf(view)).toBe('theatre')
+    expect(termOf(taxonomyView('categories'))).toBeNull()
+    expect(baseView(view)).toBe('taxonomy:categories')
+    expect(parseView(view)).toBe(view)
+    expect(parseView(taxonomyView('categories', NEW_TERM))).toBe('taxonomy:categories/+')
+    expect(parseView('taxonomy:categories/../x')).toBe('canvas')
+  })
+
   it('get a navigation group after Content, with the number of terms', () => {
     const taxonomies: TaxonomyInfo[] = [{ id: 'tags', label: 'Tags', hierarchical: false, types: [] }]
     const groups = navGroups([], [], true, taxonomies, { tags: [{}, {}] })
@@ -112,6 +126,24 @@ describe('archiveAt', () => {
     expect(archiveAt(types, '/de/blog/category/theater/page/2')).toEqual({ type: 'blog', taxonomy: 'categories', term: 'theater' })
     expect(archiveAt(types, '/blog/tag/x')).toBeNull()
     expect(archiveAt(types, '/blog/first-post')).toBeNull()
+  })
+
+  it('reads another language’s archive at the segments it translates', () => {
+    const translated = [
+      {
+        ...(types[0] as object),
+        locales: { pl: { path: '/pl/wpisy/{slug}', listing: { slug: 'wpisy', path: '/pl/wpisy' }, archives: { categories: 'kategoria' } } },
+      },
+    ] as unknown as Parameters<typeof archiveAt>[0]
+    expect(archiveAt(translated, '/pl/wpisy/kategoria/teatr/page/2')).toEqual({ type: 'blog', taxonomy: 'categories', term: 'teatr' })
+    expect(archiveAt(translated, '/pl/blog/category/teatr')).toBeNull()
+    expect(archiveAt(translated, '/de/blog/category/theater')).toEqual({ type: 'blog', taxonomy: 'categories', term: 'theater' })
+  })
+
+  it('builds the archive address of a term from its parents, with the parent being edited', () => {
+    expect(termArchivePath(types, 'categories', terms, 'opera', 'music')).toBe('/blog/category/culture/music/opera')
+    expect(termArchivePath(types, 'categories', terms, 'news')).toBe('/blog/category/news')
+    expect(termArchivePath(types, 'tags', terms, 'news')).toBeNull()
   })
 })
 
@@ -140,5 +172,30 @@ describe('the term pickers', () => {
     expect(namesTerm(terms, 'news')).toBe(true)
     expect(namesTerm(terms, ' NEWS ')).toBe(true)
     expect(namesTerm(terms, 'Newsletter')).toBe(false)
+  })
+})
+
+describe('termDeletePlan', () => {
+  const terms = [
+    { slug: 'culture', title: 'Culture', used: 0 },
+    { slug: 'theatre', title: 'Theatre', parent: 'culture', used: 0 },
+    { slug: 'opera', title: 'Opera', parent: 'theatre', used: 0 },
+    { slug: 'music', title: 'Music', used: 2 },
+    { slug: 'jazz', title: 'Jazz', used: 0 },
+  ]
+  const plan = (...slugs: string[]) => {
+    const result = termDeletePlan(terms, new Set(slugs))
+    return { delete: result.delete.map((term) => term.slug), keep: result.keep.map(({ term, reason }) => `${term.slug}: ${reason}`) }
+  }
+
+  it('deletes a branch from its deepest term up', () => {
+    expect(plan('culture', 'theatre', 'opera')).toEqual({ delete: ['opera', 'theatre', 'culture'], keep: [] })
+  })
+
+  it('keeps a term entries use, and a parent with a term under it that stays', () => {
+    expect(plan('music', 'jazz', 'culture', 'theatre')).toEqual({
+      delete: ['jazz'],
+      keep: ['theatre: Opera under it', 'culture: Theatre under it', 'music: used by 2 entries'],
+    })
   })
 })

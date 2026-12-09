@@ -1,6 +1,7 @@
 import { batch } from '@preact/signals'
 import { applyPendingEdits, type PageDraft, slugFromPath } from '../../draft.js'
 import { reloadDecision } from '../../draft-store.js'
+import { setSlashPolicy } from '../../public-path.js'
 import type { ContentTypeInfo, EntryListItem } from '../../api-types.js'
 import {
   currentLocale,
@@ -92,6 +93,7 @@ export function typeDocuments(
         ...(entry.draft ? { draft: true } : {}),
         ...(entry.noindex ? { noindex: true } : {}),
         ...(entry.updatedAt ? { updatedAt: entry.updatedAt } : {}),
+        ...(entry.translations ? { translations: entry.translations } : {}),
       })
     }
   }
@@ -162,7 +164,10 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     const slug = opened?.slug ?? slugFromPath(location.pathname)
     // A listing page's document has no slug of its own. The draft carries the listing's, so it reads like any page.
     const pageRes: { ok: true; value: PageDraft } | { ok: false } = opened
-      ? { ok: true, value: opened.kind === 'listing' || opened.kind === 'archive' ? { ...opened.document, slug } : opened.document }
+      ? {
+          ok: true,
+          value: opened.kind === 'listing' || opened.kind === 'archive' ? { ...opened.document, slug } : opened.document,
+        }
       : { ok: false }
     const queued = edits.takePending()
     const flushed = applyPendingEdits(pageRes.ok ? pageRes.value : null, siteRes.ok ? siteRes.value : null, queued)
@@ -174,6 +179,8 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     batch(() => {
       if (schemaRes.ok) {
         doc.catalog.value = schemaRes.value
+        // Addresses the editor shows (lists, search previews) take the form the site publishes.
+        setSlashPolicy(schemaRes.value.slashPolicy ?? 'always')
         const { projectId } = schemaRes.value
         // Drafts kept in the browser are per language: the German About page is not the English one.
         const locale = currentLocale()
@@ -370,6 +377,28 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   async function saveAndGo(href: string | null) {
     // A second Save (or ⌘S) while one is running would only queue a second write and a second reload.
     if (ui.saveStage.peek() !== 'idle') return
+    // A screen's own file first (a term, on its screen or on its archive's Page tab), then the page and site drafts.
+    const screen = ui.screenSave.peek()
+    if (screen?.dirty) {
+      ui.saveStage.value = 'saving'
+      // The term's write makes the dev server reload: that waits until the drafts are written too.
+      saveInFlight = true
+      try {
+        await screen.save()
+      } finally {
+        saveInFlight = false
+        ui.saveStage.value = 'idle'
+      }
+      if (ui.screenSave.peek()?.dirty) return
+      if (!doc.dirty.peek()) {
+        if (href) location.assign(href)
+        else if (reloadQueued) {
+          reloadQueued = false
+          nativeReload()
+        }
+        return
+      }
+    }
     ui.saveStage.value = 'saving'
     const outcome = await save()
     if (outcome !== 'saved') {
@@ -406,7 +435,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
 
   /** Leaving the page: go at once when clean, wait for a running save, otherwise ask. */
   function requestLeave(href: string | null) {
-    const decision = reloadDecision({ dirty: doc.dirty.peek(), saveInFlight })
+    const decision = reloadDecision({ dirty: doc.dirty.peek() || ui.screenSave.peek()?.dirty === true, saveInFlight })
     if (decision === 'defer') {
       reloadQueued = true
       return
@@ -423,6 +452,11 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
 
   /** Astro or Vite wants to reload the page, usually because content on disk changed. */
   function onContentReload() {
+    // A screen with unsaved changes of its own (a term): its Save writes a file, and that write's reload comes then.
+    if (ui.screenSave.peek()?.dirty) {
+      reloadQueued = true
+      return
+    }
     if (saveInFlight) {
       reloadQueued = true
       return

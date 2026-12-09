@@ -171,7 +171,9 @@ describe('terms', () => {
   it('take a description, SEO and a translation key, and nothing else', () => {
     const full = { slug: 'premiere', title: 'Premiere', description: 'First nights.', translation: 'premiere', seo: seo('Premieres') }
     expect(createTermSchema(tags).parse(full)).toEqual(full)
+    // Sections belong to the taxonomy's archive template, shared by every term.
     expect(createTermSchema(tags).safeParse({ slug: 'premiere', title: 'Premiere', sections: [] }).success).toBe(false)
+    expect(createTermSchema(tags).safeParse({ slug: 'premiere', title: 'Premiere', blocks: [] }).success).toBe(false)
     expect(createTermSchema(tags).safeParse({ slug: 'Premiere', title: 'Premiere' }).success).toBe(false)
   })
 

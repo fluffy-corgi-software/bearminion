@@ -14,11 +14,15 @@ interface Props {
 const { link, fieldPath, depth, pathname, pills = false } = Astro.props
 const children = link.children ?? []
 
+/** `/about` and `/about/` are the same page. A hash on the link is ignored. */
+function pagePath(value: string): string {
+  const path = value.split('#')[0] || '/'
+  return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
+}
+
 function isCurrent(href: string): boolean {
   if (href.startsWith('#')) return false
-  const path = href.split('#')[0] || '/'
-  const current = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
-  return path === current
+  return pagePath(href) === pagePath(pathname)
 }
 ---
 

@@ -12,6 +12,11 @@
 export interface RichOptions {
   /** Allow h2 and h3 as `## ` and `### ` lines. Page titles are h1, so nothing above h2 exists, and nothing below h3. */
   headings?: boolean
+  /**
+   * Rewrites each link's address as the page draws it, such as `publicPath` from `bearminion` for the site's form of
+   * addresses. The markdown keeps what was written.
+   */
+  href?: (url: string) => string
 }
 
 const HEADING_LINE = /^(#{2,3})[ \t]+(\S.*)$/
@@ -29,7 +34,7 @@ export function renderRichText(markdown: string, options: RichOptions = {}): str
         .join('\n')
     : text
   const blocks = source.split(/\n{2,}/).filter((block) => block.trim() !== '')
-  return blocks
+  const rendered = blocks
     .map((block) => {
       const heading = headings ? HEADING_LINE.exec(block.trim()) : null
       if (heading) {
@@ -40,6 +45,9 @@ export function renderRichText(markdown: string, options: RichOptions = {}): str
       return isListHtml(html) ? html : `<p>${html}</p>`
     })
     .join('')
+  const { href } = options
+  // Every link this renderer writes starts `<a href="`; text that looks like one is escaped, so it never matches.
+  return href ? rendered.replace(/<a href="([^"]*)"/g, (_, url: string) => `<a href="${escapeAttr(href(unescapeAttr(url)))}"`) : rendered
 }
 
 /**
@@ -187,6 +195,10 @@ export function escapeHtml(value: string): string {
 
 function escapeAttr(value: string): string {
   return escapeHtml(value)
+}
+
+function unescapeAttr(value: string): string {
+  return value.replaceAll('&quot;', '"').replaceAll('&gt;', '>').replaceAll('&lt;', '<').replaceAll('&amp;', '&')
 }
 
 type Mark = 'strong' | 'em' | 'code' | 'link' | 'ul' | 'ol' | 'li' | 'block' | 'h2' | 'h3'

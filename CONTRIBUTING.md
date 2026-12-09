@@ -47,6 +47,8 @@ pnpm test
 pnpm test:e2e         # needs Playwright's Chromium: run pnpm e2e:setup once (and after a Playwright upgrade)
 ```
 
+The upgrade tests in `tests/e2e/*-upgrade.test.ts` build a site from an older release's starter, so they need the release tags (`git fetch --tags`; a shallow clone skips them, CI fails without them). `release-upgrade` also downloads the previous release from npm: it builds that release's starter, with a blog, categories and a second language, once with the released package and once with this branch's, and wants the same pages, words and links.
+
 CI runs the same checks, plus `publint` and `@arethetypeswrong/cli` on the packed library, and installs a copy of the template with npm outside the monorepo. It also builds bearminion.com and the docs (the docs build fails on a broken link), checks that the site's CSS has every template class its code uses, and fails when a build changes a tracked file. A pull request that only changes `apps/web/content/`, `apps/web/src/assets/uploads/` or `apps/web/public/` runs only the site builds.
 
 - Keep pull requests focused, and add or update tests with behaviour changes. The e2e suite covers the editor UI; prefer a unit test when the logic can live outside a component.

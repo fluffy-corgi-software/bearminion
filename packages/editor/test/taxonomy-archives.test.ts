@@ -85,7 +85,7 @@ describe('archive routes', () => {
     ])
     const culture = routes[0]
     expect(culture?.entries.map((entry) => entry.slug)).toEqual(['c', 'b'])
-    expect(culture?.pagination).toMatchObject({ page: 1, pages: 2, total: 3, next: '/blog/category/culture/page/2', previous: null })
+    expect(culture?.pagination).toMatchObject({ page: 1, pages: 2, total: 3, next: '/blog/category/culture/page/2/', previous: null })
     expect(routes[1]?.entries.map((entry) => entry.slug)).toEqual(['a'])
     expect(routes[2]?.entries.map((entry) => entry.slug)).toEqual(['c', 'b'])
   })
@@ -100,8 +100,8 @@ describe('archive routes', () => {
   it('give the term as the page, with its parents for breadcrumbs', () => {
     const opera = archives(siteRoutes(model, content)).find((route) => route.term.slug === 'opera')
     expect(opera?.ancestors).toEqual([
-      { slug: 'culture', title: 'Culture', path: '/blog/category/culture' },
-      { slug: 'theatre', title: 'Theatre', path: '/blog/category/culture/theatre' },
+      { slug: 'culture', title: 'Culture', path: '/blog/category/culture/' },
+      { slug: 'theatre', title: 'Theatre', path: '/blog/category/culture/theatre/' },
     ])
     expect(opera?.page).toEqual({ slug: 'opera', title: 'Opera', seo: seo('Opera'), sections: [] })
     const culture = archives(siteRoutes(model, content))[0]
@@ -123,6 +123,20 @@ describe('archive routes', () => {
     expect(archives(siteRoutes(model, hidden)).find((route) => route.term.slug === 'sport')?.page.seo.noindex).toBe(true)
   })
 
+  it('keep the term’s description when its SEO sets a social image but leaves the description empty', () => {
+    const withSeo = {
+      ...content,
+      terms: {
+        ...content.terms,
+        categories: categories.map((term) =>
+          term.slug === 'culture' ? { ...term, seo: { ...seo('Culture'), ogImage: 'src/assets/uploads/culture.png' } } : term,
+        ),
+      },
+    }
+    const culture = archives(siteRoutes(model, withSeo)).find((route) => route.term.slug === 'culture' && route.pagination.page === 1)
+    expect(culture?.page.seo).toMatchObject({ description: 'All of it.', ogImage: 'src/assets/uploads/culture.png' })
+  })
+
   it('take the sections and shared SEO of the taxonomy’s archive template, under the list on page 1 only', () => {
     const template = {
       title: 'Categories archive',
@@ -141,6 +155,18 @@ describe('archive routes', () => {
       siteRoutes(model, { ...content, archives: { categories: { ...template, seo: { ...template.seo, noindex: true } } } }),
     )
     expect(hidden.find((route) => route.term.slug === 'sport')?.page.seo.noindex).toBe(true)
+    // Nofollow is shared the same way, even past a term whose own SEO says otherwise.
+    const unfollowed = archives(
+      siteRoutes(model, {
+        ...content,
+        archives: { categories: { ...template, seo: { ...template.seo, nofollow: true } } },
+        terms: {
+          ...content.terms,
+          categories: categories.map((term) => (term.slug === 'culture' ? { ...term, seo: { ...seo('Culture'), nofollow: false } } : term)),
+        },
+      }),
+    )
+    expect(unfollowed.find((route) => route.term.slug === 'culture')?.page.seo.nofollow).toBe(true)
   })
 
   it('show a term without entries in the editor and astro dev, never in a build', () => {
@@ -187,12 +213,12 @@ describe('archive routes', () => {
     const routes = siteRoutes(withLocales, translated)
     const german = archives(routes).find((route) => route.locale === 'de')
     expect(german?.path).toBe('/de/blog/category/sportarten')
-    expect(german?.entries[0]?.path).toBe('/de/blog/x')
+    expect(german?.entries[0]?.path).toBe('/de/blog/x/')
     const sport = archives(routes).find((route) => route.term.slug === 'sport')
     if (!sport) throw new Error('no archive')
     expect(routeAlternates(withLocales, routes, sport).map((item) => [item.locale, item.path, item.linked])).toEqual([
-      ['en', '/blog/category/sport', true],
-      ['de', '/de/blog/category/sportarten', true],
+      ['en', '/blog/category/sport/', true],
+      ['de', '/de/blog/category/sportarten/', true],
     ])
   })
 })
@@ -335,7 +361,7 @@ describe('an entry’s context', () => {
   it('links back to the listing, to the previous and next entries, and to its terms’ archives with their parents', () => {
     const routes = siteRoutes(model, content)
     const context = entryContext(model, content, routeOf(routes, '/blog/c'))
-    expect(context?.listing).toEqual({ path: '/blog', title: 'Blog' })
+    expect(context?.listing).toEqual({ path: '/blog/', title: 'Blog' })
     // Newest first: d is before c, b after it.
     expect([context?.previous?.slug, context?.next?.slug]).toEqual(['d', 'b'])
     expect(context?.terms).toEqual([
@@ -344,17 +370,17 @@ describe('an entry’s context', () => {
         label: 'Categories',
         slug: 'opera',
         title: 'Opera',
-        path: '/blog/category/culture/theatre/opera',
+        path: '/blog/category/culture/theatre/opera/',
         parents: [
-          { slug: 'culture', title: 'Culture', path: '/blog/category/culture' },
-          { slug: 'theatre', title: 'Theatre', path: '/blog/category/culture/theatre' },
+          { slug: 'culture', title: 'Culture', path: '/blog/category/culture/' },
+          { slug: 'theatre', title: 'Theatre', path: '/blog/category/culture/theatre/' },
         ],
       },
     ])
     const b = entryContext(model, content, routeOf(routes, '/blog/b'))
     expect(b?.terms.map((term) => [term.taxonomy, term.slug, term.path])).toEqual([
-      ['categories', 'theatre', '/blog/category/culture/theatre'],
-      ['tags', 'premiere', '/blog/tag/premiere'],
+      ['categories', 'theatre', '/blog/category/culture/theatre/'],
+      ['tags', 'premiere', '/blog/tag/premiere/'],
     ])
   })
 
@@ -390,6 +416,6 @@ describe('an entry’s context', () => {
     const context = await reader.getEntryContext(route)
     // The editor sees drafts: `draft` (newest) is before d, so c's neighbours are the same as in a build.
     expect([context?.previous?.slug, context?.next?.slug]).toEqual(['d', 'b'])
-    expect(context?.terms[0]?.path).toBe('/blog/category/culture/theatre/opera')
+    expect(context?.terms[0]?.path).toBe('/blog/category/culture/theatre/opera/')
   })
 })
