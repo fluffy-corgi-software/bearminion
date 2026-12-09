@@ -17,6 +17,7 @@ import type { ContentModel } from './model.js'
 import { type Page, createPageSchema, createTolerantPageSchema, slugSchema, withoutOrphanSections } from './page.js'
 import { localeStore } from './locale-context.js'
 import { localePath, localizeSite, resolveLocales } from './locales.js'
+import { publicPath } from './public-path.js'
 import {
   type Alternate,
   type EntryContext,
@@ -156,7 +157,7 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
       for (const code of locales.list) {
         const isDefault = code === locales.default
         if (code === route.locale) {
-          result.push({ locale: code, path: route.path, linked: true, current: true, default: isDefault })
+          result.push({ locale: code, path: publicPath(route.path), linked: true, current: true, default: isDefault })
           continue
         }
         const reader = readerOf(code)
@@ -180,7 +181,13 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
           const match = (await reader.entriesOf(type)).find((entry) => entry.translation === route.page.translation)
           if (match) path = at(code, entryPath(type, match.slug))
         }
-        result.push({ locale: code, path: path ?? at(code, '/'), linked: path !== undefined, current: false, default: isDefault })
+        result.push({
+          locale: code,
+          path: publicPath(path ?? at(code, '/')),
+          linked: path !== undefined,
+          current: false,
+          default: isDefault,
+        })
       }
       return result
     },

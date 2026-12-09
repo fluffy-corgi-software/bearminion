@@ -28,6 +28,14 @@ describe('renderRichText', () => {
     expect(isSafeHref('javascript:alert(1)')).toBe(false)
   })
 
+  it('draws each link through `href` when given, and leaves text that only looks like a link alone', () => {
+    const toTop = (url: string) => `${url}#top`
+    expect(renderRichText('See [us](/about?a=1&b=2) or `<a href="/x">`', { href: toTop })).toBe(
+      '<p>See <a href="/about?a=1&amp;b=2#top">us</a> or <code>&lt;a href=&quot;/x&quot;&gt;</code></p>',
+    )
+    expect(renderRichText('[Team](/team)')).toBe('<p><a href="/team">Team</a></p>')
+  })
+
   it('marks external links and leaves in-page links on the same tab', () => {
     expect(renderRichText('[docs](https://astro.build)')).toBe(
       '<p><a href="https://astro.build" target="_blank" rel="noopener noreferrer">docs</a></p>',

@@ -33,29 +33,87 @@ const FLAGS: Partial<
   custom: { label: 'Your own', tone: 'grey', attention: false },
 }
 
-/** What else `bearminion add` brings, beyond sections. Listed, not detected: the editor cannot tell reliably. */
-const ADD_ONS = [
+/* Listed, not detected: the editor cannot tell reliably whether these are set up. */
+const DOCS = 'https://docs.bearminion.com'
+
+/** What else `bearminion add` brings, beyond sections, each with the docs page that sets it up. */
+interface AddOn {
+  label: string
+  description: string
+  command: string
+  docs: string
+}
+
+const ADD_ONS: readonly AddOn[] = [
   {
     label: 'Hosted editor',
     description: 'Edit online, with GitHub sign-in. Writes the editor build and installs the Vercel adapter.',
     command: 'npx bearminion add hosted --install',
+    docs: `${DOCS}/hosted-editor/#set-it-up`,
   },
-  { label: 'Blog', description: 'A ready blog content type with a listing page.', command: 'npx bearminion add blog' },
-  { label: 'Content type', description: 'A type of your own: news, case studies, team members.', command: 'npx bearminion add type' },
-  { label: 'Form handler', description: 'Where the Contact form sends its messages.', command: 'npx bearminion add form --list' },
-] as const
+  {
+    label: 'Blog',
+    description: 'A ready blog content type with a listing page.',
+    command: 'npx bearminion add blog',
+    docs: `${DOCS}/content-types/#add-a-type`,
+  },
+  {
+    label: 'Content type',
+    description: 'A type of your own: news, case studies, team members.',
+    command: 'npx bearminion add type',
+    docs: `${DOCS}/content-types/#add-a-type`,
+  },
+  {
+    label: 'Form handler',
+    description: 'Where the Contact form sends its messages.',
+    command: 'npx bearminion add form --list',
+    docs: `${DOCS}/forms/`,
+  },
+]
 
 /** A language to show in the example command: the first of these the site does not have yet. */
 const EXAMPLE_LOCALES = ['de', 'fr', 'es', 'pl', 'it', 'en'] as const
 
 /** "Language": the site's languages, and the command that adds one more. */
-function languageAddOn(list: readonly string[] | undefined) {
+function languageAddOn(list: readonly string[] | undefined): AddOn {
   const example = EXAMPLE_LOCALES.find((code) => !list?.includes(code)) ?? 'pt-br'
   const has = list && list.length > 1 ? ` This site: ${list.map(languageName).join(', ')}.` : ''
   return {
     label: 'Language',
     description: `Another language, with its pages under /${example}/ and a switcher you turn on in Site settings. Any language code works.${has}`,
     command: `npx bearminion add locale ${example}`,
+    docs: `${DOCS}/locales/#add-a-language`,
+  }
+}
+
+/** Taxonomy names to show in the example command: the first the site does not have yet. */
+const EXAMPLE_TAXONOMIES = [
+  { id: 'categories', flags: ' --hierarchical', archive: 'category' },
+  { id: 'tags', flags: ' --multiple', archive: 'tag' },
+  { id: 'topics', flags: ' --multiple', archive: 'topic' },
+] as const
+
+/**
+ * "Taxonomy": the site's taxonomies, and a command that adds one to its first content type with a listing (or to
+ * pages, without archive pages).
+ */
+function taxonomyAddOn(
+  taxonomies: readonly { id: string; label: string }[],
+  types: readonly { id: string; kind: string; builtIn?: boolean; listing?: unknown }[],
+): AddOn {
+  const example = EXAMPLE_TAXONOMIES.find((item) => !taxonomies.some((taxonomy) => taxonomy.id === item.id)) ?? {
+    id: 'regions',
+    flags: '',
+    archive: 'region',
+  }
+  const listed = types.find((type) => type.kind === 'multi' && !type.builtIn && type.listing)
+  const target = listed ? ` --to ${listed.id} --archive ${example.archive}` : ' --to pages'
+  const has = taxonomies.length > 0 ? ` This site: ${taxonomies.map((taxonomy) => taxonomy.label).join(', ')}.` : ''
+  return {
+    label: 'Taxonomy',
+    description: `Categories, tags or any list of terms that entries are filed under, with archive pages if you want them.${has}`,
+    command: `npx bearminion add taxonomy ${example.id}${example.flags}${target}`,
+    docs: `${DOCS}/taxonomies/#quick-start`,
   }
 }
 
@@ -143,7 +201,7 @@ function StatusCard({ status, installed, missing }: { status: SiteStatus; instal
   const hosted = status.mode === 'hosted'
   const tone = hosted ? 'grey' : attention > 0 ? 'amber' : 'green'
   const line = hosted
-    ? `${installed.length} ${installed.length === 1 ? 'section' : 'sections'} installed`
+    ? `${installed.length} ${installed.length === 1 ? 'section' : 'sections'} installed${missing > 0 ? ` · ${missing} not installed` : ''}`
     : attention > 0
       ? `${attention} of ${installed.length} sections need attention${missing > 0 ? ` · ${missing} not installed` : ''}`
       : `All ${installed.length} sections up to date`
@@ -195,7 +253,14 @@ function StatusCard({ status, installed, missing }: { status: SiteStatus; instal
 /** Site status, for the developer: the version, the installed sections and what can be added, with commands to copy. */
 export function StatusView() {
   const { doc } = useEditor()
-  const addOns = [...ADD_ONS, languageAddOn(doc.catalog.value?.locales?.list)]
+  // Taxonomies go with content types: after Content type, before Form handler.
+  const typeAt = ADD_ONS.findIndex((item) => item.label === 'Content type') + 1
+  const addOns = [
+    ...ADD_ONS.slice(0, typeAt),
+    taxonomyAddOn(doc.taxonomies.value, doc.types.value),
+    ...ADD_ONS.slice(typeAt),
+    languageAddOn(doc.catalog.value?.locales?.list),
+  ]
   const [status, setStatus] = useState<SiteStatus | null | 'failed'>(null)
   useEffect(() => {
     let live = true
@@ -214,6 +279,8 @@ export function StatusView() {
     .sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)) || a.label.localeCompare(b.label))
   const missing = (ready?.sections ?? []).filter((section) => !section.installed)
   const attention = installed.filter(needsAttention).length
+  // Whether the status knows the release's sections: locally, and online when the editor's build read them.
+  const knowsRelease = ready?.releaseKnown !== false
 
   return (
     <div class="bm-listing bm-history bm-site-status">
@@ -255,11 +322,11 @@ export function StatusView() {
               </ul>
             </div>
 
-            {missing.length > 0 && (
-              <div class="bm-status-group">
-                <GroupHead title="Not installed">
-                  <span class="bm-status-hint">In this release, not in this site yet</span>
-                </GroupHead>
+            <div class="bm-status-group">
+              <GroupHead title="Not installed">
+                <span class="bm-status-hint">In this release, not in this site yet</span>
+              </GroupHead>
+              {missing.length > 0 ? (
                 <ul class="bm-status-list bm-status-list-missing">
                   {missing.map((section) => (
                     <li key={section.type} class="bm-status-row">
@@ -273,8 +340,15 @@ export function StatusView() {
                     </li>
                   ))}
                 </ul>
-              </div>
-            )}
+              ) : (
+                <p class="bm-note" data-none-missing>
+                  {knowsRelease
+                    ? 'Every section of this release is installed.'
+                    : 'The release\u2019s list of sections is not available here. Run this in the project to see what can be added:'}
+                  {!knowsRelease && <Command command="npx bearminion status" />}
+                </p>
+              )}
+            </div>
           </div>
 
           <aside class="bm-status-group bm-status-side" aria-label="More to add">
@@ -282,7 +356,13 @@ export function StatusView() {
             {addOns.map((item) => (
               <div key={item.label} class="bm-status-addon">
                 <div class="bm-status-addon-text">
-                  <span class="bm-status-name">{item.label}</span>
+                  <span class="bm-status-addon-head">
+                    <span class="bm-status-name">{item.label}</span>
+                    <a class="bm-status-docs" href={item.docs} target="_blank" rel="noreferrer" aria-label={`${item.label} in the docs`}>
+                      Docs
+                      <Icon name="external-link" size={12} />
+                    </a>
+                  </span>
                   <span class="bm-status-addon-desc">{item.description}</span>
                 </div>
                 <Command command={item.command} tone="block" />

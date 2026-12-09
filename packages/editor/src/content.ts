@@ -135,9 +135,9 @@ export function contentCollections<TModel extends ContentModel>(model: TModel, o
         base: directoryUrl(path.join(base, taxonomy.dir)),
         generateId: ({ entry, data }) => (entry === ARCHIVE_FILE ? ARCHIVE_ENTRY : String(data.slug)),
       }),
-      // A term never has sections (its schema is strict), so a file with them is the template.
+      // A term always has a slug and the template never has one: a term may have sections of its own.
       schema: z.unknown().transform((raw, ctx) => {
-        const archive = typeof raw === 'object' && raw !== null && 'sections' in raw
+        const archive = typeof raw === 'object' && raw !== null && !('slug' in raw)
         const result = (archive ? archiveSchema : termSchema).safeParse(raw)
         if (result.success) return result.data
         for (const issue of result.error.issues) ctx.issues.push({ code: 'custom', message: issue.message, path: issue.path, input: raw })

@@ -103,6 +103,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The upgrade tests build a site from an older release's starter (`git archive bearminion@1.26.0`). Without the
+          # history and tags they skip themselves, and a broken upgrade goes out unnoticed.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

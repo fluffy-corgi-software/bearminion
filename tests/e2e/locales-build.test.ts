@@ -87,14 +87,14 @@ describe('a starter site in two languages', () => {
   })
 
   it('links translations with hreflang and x-default, and leaves a page without one alone', () => {
-    const expected = ['en https://example.com/about', 'de https://example.com/de/uber-uns', 'x-default https://example.com/about']
+    const expected = ['en https://example.com/about/', 'de https://example.com/de/uber-uns/', 'x-default https://example.com/about/']
     expect(hreflang('about/index.html')).toEqual(expected)
     expect(hreflang('de/uber-uns/index.html')).toEqual(expected)
     expect(hreflang('de/nur-deutsch/index.html')).toEqual([])
   })
 
   it("points the switcher at the translation, or at the other language's home page", () => {
-    expect(html('about/index.html')).toMatch(/href="\/de\/uber-uns" hreflang="de"/)
+    expect(html('about/index.html')).toMatch(/href="\/de\/uber-uns\/" hreflang="de"/)
     expect(html('de/nur-deutsch/index.html')).toMatch(/href="\/" hreflang="en"/)
     // French has no published home page yet, so it is not offered.
     expect(html('index.html')).not.toMatch(/hreflang="fr"/)
@@ -103,7 +103,7 @@ describe('a starter site in two languages', () => {
   it('lists the alternates in the sitemap', () => {
     const sitemap = html('sitemap-0.xml')
     expect(sitemap).toContain(
-      '<loc>https://example.com/de/uber-uns/</loc><xhtml:link rel="alternate" hreflang="en" href="https://example.com/about"/>',
+      '<loc>https://example.com/de/uber-uns/</loc><xhtml:link rel="alternate" hreflang="en" href="https://example.com/about/"/>',
     )
     expect(sitemap).toContain('<loc>https://example.com/de/nur-deutsch/</loc></url>')
   })

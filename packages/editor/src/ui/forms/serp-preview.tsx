@@ -1,9 +1,13 @@
+import { publicPath } from '../../public-path.js'
 import { previewSrc } from '../image-field.js'
 import { text } from '../shared.js'
 
-/** Address as a search result shows it: no scheme, no `www.`, no trailing slash. Without a site URL, the path alone. */
+/**
+ * Address as a search result shows it: no scheme, no `www.`, and the path in the form the site publishes (with a
+ * trailing slash unless the site's addresses have none). Without a site URL, the path alone.
+ */
 export function serpUrl(siteUrl: string, slug: string): string {
-  const path = slug === 'index' ? '' : `/${slug}`
+  const path = slug === 'index' ? '' : publicPath(`/${slug}`)
   const host = siteUrl
     .trim()
     .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')

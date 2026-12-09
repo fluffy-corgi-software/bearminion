@@ -161,8 +161,8 @@ describe('terms', () => {
   it('lists the terms with how many entries use each', async () => {
     const { body } = await call(seed(), 'GET', '/taxonomies/tags/terms')
     expect(body.terms).toEqual([
-      { slug: 'family', title: 'Family', used: 1 },
-      { slug: 'premiere', title: 'Premiere', used: 2 },
+      { slug: 'family', title: 'Family', used: 1, translations: { de: null } },
+      { slug: 'premiere', title: 'Premiere', used: 2, translations: { de: null } },
     ])
     expect(body.pendingNotCounted).toBeUndefined()
   })
@@ -311,7 +311,8 @@ describe('terms', () => {
   it('keeps each language’s terms apart', async () => {
     const context = seed()
     const de = await call(context, 'GET', '/taxonomies/categories/terms?locale=de')
-    expect(de.body.terms).toEqual([{ slug: 'theater', title: 'Theater', translation: 'theatre', used: 0 }])
+    // Its key "theatre" is held by no English term: it has no translation.
+    expect(de.body.terms).toEqual([{ slug: 'theater', title: 'Theater', translation: 'theatre', used: 0, translations: { en: null } }])
     const created = await call(context, 'POST', '/taxonomies/tags/terms?locale=de', { slug: 'premiere', title: 'Premiere' })
     expect(created.status).toBe(201)
     expect(read(context, 'de/taxonomies/tags/premiere.json')).toMatchObject({ title: 'Premiere' })
@@ -472,5 +473,134 @@ describe('the archive template of a taxonomy', () => {
     const document = { title: 'Tags archive', seo: seo('Tags archive'), sections: [], terms: { tags: ['premiere'] } }
     const saved = await call(context, 'PUT', '/taxonomies/tags/archive', document)
     expect(saved.status).toBe(400)
+  })
+})
+
+describe('the translations of a term', () => {
+  it('lists the term in every language, with the unlinked terms of each other language', async () => {
+    const context = seed()
+    write(context, 'de/taxonomies/categories/musik.json', { slug: 'musik', title: 'Musik' })
+    const { status, body } = await call(context, 'GET', '/translations?taxonomy=categories&slug=music')
+    expect(status).toBe(200)
+    expect(body).toEqual({
+      taxonomy: 'categories',
+      key: null,
+      locales: [
+        { locale: 'en', current: true, linked: true, slug: 'music', title: 'Music', path: '/blog/category/music', draft: false },
+        { locale: 'de', current: false, linked: false, slug: null, title: null, path: null, draft: false },
+      ],
+      // "theater" holds the key "theatre", but no English term does: it has no translation, so it is offered too.
+      candidates: {
+        de: [
+          { slug: 'musik', title: 'Musik' },
+          { slug: 'theater', title: 'Theater' },
+        ],
+      },
+    })
+  })
+
+  it('links two terms with a key both get, and unlinks one without touching the other', async () => {
+    const context = seed()
+    write(context, 'de/taxonomies/categories/musik.json', { slug: 'musik', title: 'Musik' })
+    const linked = await call(context, 'POST', '/translations/link', {
+      taxonomy: 'categories',
+      slug: 'music',
+      locale: 'de',
+      other: 'musik',
+    })
+    expect(linked).toEqual({ status: 200, body: { key: 'music', linked: ['music', 'musik'] } })
+    expect(read(context, 'taxonomies/categories/music.json')).toMatchObject({ translation: 'music' })
+    expect(read(context, 'de/taxonomies/categories/musik.json')).toMatchObject({ translation: 'music' })
+    const rows = await call(context, 'GET', '/translations?locale=de&taxonomy=categories&slug=musik')
+    expect(
+      (rows.body.locales as { locale: string; slug: string | null; path: string | null }[]).map((row) => [row.locale, row.slug, row.path]),
+    ).toEqual([
+      ['en', 'music', '/blog/category/music'],
+      ['de', 'musik', '/de/blog/category/musik'],
+    ])
+    expect((await call(context, 'POST', '/translations/unlink?locale=de', { taxonomy: 'categories', slug: 'musik' })).status).toBe(200)
+    expect(read(context, 'de/taxonomies/categories/musik.json')).not.toHaveProperty('translation')
+    expect(read(context, 'taxonomies/categories/music.json')).toMatchObject({ translation: 'music' })
+  })
+
+  it('lists each term with its translation in every other language, for the terms list', async () => {
+    const context = seed()
+    write(context, 'de/taxonomies/categories/musik.json', { slug: 'musik', title: 'Musik' })
+    await call(context, 'POST', '/translations/link', { taxonomy: 'categories', slug: 'music', locale: 'de', other: 'musik' })
+    const translationsOf = async (query: string) => {
+      const { body } = await call(context, 'GET', `/taxonomies/categories/terms${query}`)
+      return Object.fromEntries((body.terms as { slug: string; translations?: unknown }[]).map((term) => [term.slug, term.translations]))
+    }
+    const english = await translationsOf('')
+    expect(english.music).toEqual({ de: 'Musik' })
+    // No German term holds the key of the English "theatre" (the German "theater" holds "theatre", English none).
+    expect(english.culture).toEqual({ de: null })
+    expect((await translationsOf('?locale=de')).musik).toEqual({ en: 'Music' })
+    // A site in one language lists no translations.
+    const single = { ...context, locales: undefined }
+    const { body } = await call(single, 'GET', '/taxonomies/categories/terms')
+    expect((body.terms as object[])[0]).not.toHaveProperty('translations')
+  })
+
+  it('unlinks a translation from its row, and offers a term left with a key of its own for linking again', async () => {
+    const context = seed()
+    write(context, 'de/taxonomies/categories/musik.json', { slug: 'musik', title: 'Musik' })
+    await call(context, 'POST', '/translations/link', { taxonomy: 'categories', slug: 'music', locale: 'de', other: 'musik' })
+    // From the English term's card: the German row unlinks the German term.
+    const unlinked = await call(context, 'POST', '/translations/unlink', { taxonomy: 'categories', slug: 'musik', locale: 'de' })
+    expect(unlinked).toEqual({ status: 200, body: { unlinked: 'musik' } })
+    expect(read(context, 'de/taxonomies/categories/musik.json')).not.toHaveProperty('translation')
+    expect(read(context, 'taxonomies/categories/music.json')).toMatchObject({ translation: 'music' })
+    // English "music" keeps a key no other term holds: the German card offers it again.
+    const rows = await call(context, 'GET', '/translations?locale=de&taxonomy=categories&slug=musik')
+    expect((rows.body.candidates as Record<string, { slug: string }[]>).en?.map((term) => term.slug)).toContain('music')
+    expect((await call(context, 'POST', '/translations/unlink', { taxonomy: 'categories', slug: 'musik', locale: 'fr' })).status).toBe(400)
+  })
+
+  it('adds a translation at the top level of the other language, with a key that no term there holds yet', async () => {
+    const context = seed()
+    // The German "theater" already holds the key "theatre", so the English term gets the next free one.
+    const created = await call(context, 'POST', '/translations', {
+      taxonomy: 'categories',
+      slug: 'theatre',
+      locale: 'de',
+      newSlug: 'buehne',
+      title: 'Bühne',
+    })
+    expect(created).toEqual({
+      status: 201,
+      body: { locale: 'de', slug: 'buehne', key: 'theatre-2', path: '/de/blog/category/buehne' },
+    })
+    expect(read(context, 'de/taxonomies/categories/buehne.json')).toMatchObject({
+      slug: 'buehne',
+      title: 'Bühne',
+      translation: 'theatre-2',
+    })
+    expect(read(context, 'de/taxonomies/categories/buehne.json')).not.toHaveProperty('parent')
+    expect(read(context, 'taxonomies/categories/theatre.json')).toMatchObject({ parent: 'culture', translation: 'theatre-2' })
+    const again = await call(context, 'POST', '/translations', { taxonomy: 'categories', slug: 'theatre', locale: 'de', newSlug: 'noch' })
+    expect(again.status).toBe(409)
+  })
+
+  it('refuses a link that would give a key two terms in one language, and a term that does not exist', async () => {
+    const context = seed()
+    write(context, 'de/taxonomies/categories/musik.json', { slug: 'musik', title: 'Musik' })
+    // "theater" holds the key "theatre"; linking English "music" to it would leave the key on both of them.
+    write(context, 'taxonomies/categories/culture.json', { slug: 'culture', title: 'Culture', translation: 'theatre' })
+    const clash = await call(context, 'POST', '/translations/link', {
+      taxonomy: 'categories',
+      slug: 'music',
+      locale: 'de',
+      other: 'theater',
+    })
+    expect(clash.status).toBe(409)
+    expect((await call(context, 'GET', '/translations?taxonomy=categories&slug=nope')).status).toBe(404)
+    expect((await call(context, 'GET', '/translations?taxonomy=topics&slug=music')).status).toBe(404)
+    expect((await call(context, 'GET', '/translations?taxonomy=categories&type=blog&slug=music')).status).toBe(400)
+  })
+
+  it('has no archive address for a taxonomy no type gives archives', async () => {
+    const { body } = await call(seed(), 'GET', '/translations?taxonomy=tags&slug=premiere')
+    expect((body.locales as { path: string | null }[]).map((row) => row.path)).toEqual([null, null])
   })
 })

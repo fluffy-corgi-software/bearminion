@@ -14,6 +14,8 @@ export function SeoCard({
   system,
   address,
   note,
+  compact = false,
+  editLabel = 'Edit SEO',
   onEdit,
 }: {
   page: PageDraft
@@ -26,6 +28,9 @@ export function SeoCard({
   address?: string
   /** A line under the preview, when the words shown are not the ones Edit SEO changes. */
   note?: string
+  /** No search result: the settings only, for SEO whose words come from elsewhere (an archive template's). */
+  compact?: boolean
+  editLabel?: string
   onEdit: () => void
 }) {
   const seo = page.seo
@@ -38,15 +43,17 @@ export function SeoCard({
     jsonLd > 0 ? `JSON-LD · ${jsonLd}` : '',
   ].filter(Boolean)
   return (
-    <div class="bm-seo-card">
-      <SerpPreview
-        seo={seo}
-        pageTitle={page.title}
-        slug={address === undefined ? page.slug : address === '/' ? 'index' : address.slice(1)}
-        siteName={siteName}
-        siteUrl={siteUrl}
-        image={text(seo.ogImage) || siteOgImage || undefined}
-      />
+    <div class={compact ? 'bm-seo-card bm-seo-card-compact' : 'bm-seo-card'}>
+      {!compact && (
+        <SerpPreview
+          seo={seo}
+          pageTitle={page.title}
+          slug={address === undefined ? page.slug : address === '/' ? 'index' : address.slice(1)}
+          siteName={siteName}
+          siteUrl={siteUrl}
+          image={text(seo.ogImage) || siteOgImage || undefined}
+        />
+      )}
       {note && <span class="bm-hint">{note}</span>}
       {badges.length > 0 && (
         <ul class="bm-seo-badges" aria-label="SEO settings in use">
@@ -64,7 +71,7 @@ export function SeoCard({
       ))}
       <button type="button" class="bm-tertiary bm-seo-edit" onClick={onEdit}>
         <Icon name="settings" size={14} />
-        Edit SEO
+        {editLabel}
       </button>
     </div>
   )

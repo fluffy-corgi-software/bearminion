@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/langehelp-software/bearminion/main/.github/assets/banner.png" alt="BearMinion: a git-based CMS for Astro. Click to edit. Commit to publish." width="100%" />
+  <img src="https://raw.githubusercontent.com/fluffy-corgi-software/bearminion/main/.github/assets/banner.png" alt="BearMinion: a git-based CMS for Astro. Click to edit. Commit to publish." width="100%" />
 </p>
 
 <p align="center">
@@ -9,8 +9,8 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/bearminion"><img src="https://img.shields.io/npm/v/bearminion?color=169717" alt="npm version" /></a>
-  <a href="https://github.com/langehelp-software/bearminion/actions/workflows/ci.yml"><img src="https://github.com/langehelp-software/bearminion/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/langehelp-software/bearminion/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-169717" alt="MIT license" /></a>
+  <a href="https://github.com/fluffy-corgi-software/bearminion/actions/workflows/ci.yml"><img src="https://github.com/fluffy-corgi-software/bearminion/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/fluffy-corgi-software/bearminion/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-169717" alt="MIT license" /></a>
 </p>
 
 This package is the engine behind BearMinion. You don't install it on its own: [`npm create bearminion`](https://www.npmjs.com/package/create-bearminion) makes a site with it included.
@@ -28,7 +28,7 @@ npm run dev
 It asks for the site's name and web address. Open the address `npm run dev` prints, press **Ctrl+E** (**Cmd+E** on a Mac), click any text to change it, and press **Ctrl/Cmd+S** to save. Push the folder to GitHub and import it in Vercel, Netlify or Cloudflare Pages to put it online.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/langehelp-software/bearminion/main/.github/assets/editor.png" alt="The BearMinion editor: the navigation, the page with a section toolbar on the hero, and the inspector" width="100%" />
+  <img src="https://raw.githubusercontent.com/fluffy-corgi-software/bearminion/main/.github/assets/editor.png" alt="The BearMinion editor: the navigation, the page with a section toolbar on the hero, and the inspector" width="100%" />
 </p>
 
 ## What you can change
@@ -44,17 +44,17 @@ Content is plain JSON in your project, validated on every save and kept in your 
 **Editing online is opt-in.** `npx bearminion add hosted` sets up a second deployment where people sign in with GitHub and edit in the browser. Whoever may push to the repository may edit, and every save is a commit under their name. See [Edit online](https://docs.bearminion.com/hosted-editor/).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/langehelp-software/bearminion/main/.github/assets/design.png" alt="The Design screen: color mode, brand, neutral and link colors, and a preview of every section tone in light and dark mode" width="100%" />
+  <img src="https://raw.githubusercontent.com/fluffy-corgi-software/bearminion/main/.github/assets/design.png" alt="The Design screen: color mode, brand, neutral and link colors, and a preview of every section tone in light and dark mode" width="100%" />
 </p>
 
 ## Learn more
 
 - [bearminion.com](https://bearminion.com), with a demo of the editor
 - [Documentation](https://docs.bearminion.com), including [building your own theme](https://docs.bearminion.com/themes/) on this package and the [Astro integration](https://docs.bearminion.com/integration/)
-- [Source and issues](https://github.com/langehelp-software/bearminion)
+- [Source and issues](https://github.com/fluffy-corgi-software/bearminion)
 
 Requires Astro 7 and Zod 4 (peer dependencies, already in the template).
 
 ## License
 
-[MIT](https://github.com/langehelp-software/bearminion/blob/main/LICENSE) © Jakub Lange
+[MIT](https://github.com/fluffy-corgi-software/bearminion/blob/main/LICENSE) © Jakub Lange

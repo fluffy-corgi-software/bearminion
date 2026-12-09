@@ -9,6 +9,7 @@ import { createEditorMiddleware } from './middleware.js'
 import { DEFAULT_CONTENT_DIR } from './model.js'
 import { API_PREFIX, resolveEditorContext, type BearminionOptions } from './options.js'
 import { PreviewUnavailableError, loadThemePreview, type SitePreviewHtml } from './preview.js'
+import { setSlashPolicy, slashPolicy } from './public-path.js'
 import { contentReloadPlugin, dropEarlyReloadAfterSave } from './reload.js'
 import { missingRoutes, missingRoutesMessage, staleRouteFile, taxonomyWarnings } from './route-check.js'
 import { resolveDir } from './security.js'
@@ -68,6 +69,8 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
       },
       'astro:config:done'({ config }) {
         project = { root: rootPath(config.root), static: config.output === 'static' }
+        // The addresses routes hand to links (lists, page numbers, hreflang) take the form the build writes pages in.
+        setSlashPolicy(slashPolicy(config))
       },
       'astro:build:done'({ pages, logger }) {
         // A server build draws pages on request, so there is no list of written pages to hold the types against.

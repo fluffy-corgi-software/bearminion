@@ -97,7 +97,7 @@ describe('taxonomies in the dev server and the build', () => {
     const html = await response.text()
     expect(html).toContain('Culture')
     expect(html).toContain('Plays, concerts and exhibitions.')
-    expect(html).toContain('href="/blog/opening"')
+    expect(html).toContain('href="/blog/opening/"')
     expect((await fetch(`${origin}/blog/category/nothing-here`)).status).toBe(404)
   })
 
@@ -149,10 +149,10 @@ describe('taxonomies in the dev server and the build', () => {
     // `opening` was filed under theatre (below culture) and premiere by the editor test above; `odd` under culture.
     const read = (file: string) => fs.readFileSync(path.join(site.root, 'dist', file), 'utf8')
     const culture = read('blog/category/culture/index.html')
-    expect(culture).toContain('href="/blog/opening"')
-    expect(culture).toContain('href="/blog/odd"')
+    expect(culture).toContain('href="/blog/opening/"')
+    expect(culture).toContain('href="/blog/odd/"')
     expect(culture).not.toMatch(/<meta name="robots" content="[^"]*noindex/)
-    expect(read('blog/category/culture/theatre/index.html')).toContain('href="/blog/opening"')
+    expect(read('blog/category/culture/theatre/index.html')).toContain('href="/blog/opening/"')
     expect(read('blog/tag/premiere/index.html')).toMatch(/<meta name="robots" content="[^"]*noindex/)
     // Dance has no entries: it is shown in the editor, never built.
     expect(fs.existsSync(path.join(site.root, 'dist/blog/category/dance/index.html'))).toBe(false)

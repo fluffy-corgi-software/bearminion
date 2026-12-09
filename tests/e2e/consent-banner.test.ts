@@ -102,7 +102,7 @@ describe('cookie consent on a built site', () => {
       analytics_storage: 'denied',
     })
     // The policy link is the one the site set.
-    expect(await page.locator('[data-consent-banner] a').getAttribute('href')).toBe('/privacy')
+    expect(await page.locator('[data-consent-banner] a').getAttribute('href')).toBe('/privacy/')
 
     // Reject: still nothing, and the banner stays away after a reload.
     await page.locator('[data-consent-banner] [data-consent-reject]').click()

@@ -31,10 +31,10 @@ const floating = variant === 'floating'
   data-tone={tone}
   class:list={['z-40', sticky && 'sticky top-0']}
 >
-  <div class:list={[floating ? 'hidden px-[clamp(1.25rem,4cqi,3rem)] py-3 @min-[880px]:block' : 'hidden @min-[880px]:block']}>
+  <div class:list={[floating ? 'hidden px-[clamp(1.25rem,4cqi,3rem)] py-3 @min-[880px]:block' : 'hidden border-b border-[var(--line)] @min-[880px]:block']}>
     {
       variant === 'bar' && (
-        <div class="mx-auto flex max-w-[80rem] items-center justify-between gap-8 border-b border-[var(--line)] px-[clamp(1.25rem,4cqi,3rem)] py-3.5">
+        <div class="mx-auto flex max-w-[80rem] items-center justify-between gap-8 px-[clamp(1.25rem,4cqi,3rem)] py-3.5">
           <LogoMark name={site.name} logo={site.brandLogo} marks={site.nameMarks} data-field="name" />
           <Navigation site={site} pathname={pathname} class="ml-auto" />
           {actions.length > 0 && (
@@ -52,7 +52,7 @@ const floating = variant === 'floating'
     }
     {
       variant === 'centered' && (
-        <div class="mx-auto grid max-w-[80rem] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-8 border-b border-[var(--line)] px-[clamp(1.25rem,4cqi,3rem)] py-4">
+        <div class="mx-auto grid max-w-[80rem] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-8 px-[clamp(1.25rem,4cqi,3rem)] py-4">
           <Navigation site={site} pathname={pathname} count={midpoint} class="gap-7" />
           <LogoMark name={site.name} logo={site.brandLogo} marks={site.nameMarks} size="lg" stacked data-field="name" />
           <div class="flex items-center justify-end gap-7">

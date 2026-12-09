@@ -28,13 +28,22 @@ export function SaveButton({ onSave, dirty, stage = 'idle' }: { onSave: () => vo
 }
 
 /** "Saved", or "Unsaved · N changes", which opens the list of them. */
-export function SavePill({ dirty, changes, open, onReview }: { dirty: boolean; changes: number; open: boolean; onReview: () => void }) {
+export function SavePill({ dirty, changes, open, onReview }: { dirty: boolean; changes: number; open: boolean; onReview?: () => void }) {
   const dot = <span class="bm-dot" aria-hidden="true" />
   if (!dirty) {
     return (
       <span class="bm-pill">
         {dot}
         Saved
+      </span>
+    )
+  }
+  if (!onReview) {
+    // A screen's own file (a term): nothing to list, the screen shows it.
+    return (
+      <span class="bm-pill bm-pill-dirty">
+        {dot}
+        Unsaved
       </span>
     )
   }

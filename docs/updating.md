@@ -68,12 +68,12 @@ Run these in your site's folder.
 
 | Files | How to update them |
 | --- | --- |
-| `src/pages/[...slug].astro`, `src/pages/404.astro`, `src/env.d.ts`, `src/components/seo/Seo.astro` | With the [online editor](hosted-editor.md): `npx bearminion add hosted` updates them along with the other files the editor needs. Without it: copy them from the starter ([`templates/default/src`](https://github.com/langehelp-software/bearminion/tree/main/templates/default/src)) when the release notes name them |
+| `src/pages/[...slug].astro`, `src/pages/404.astro`, `src/env.d.ts`, `src/components/seo/Seo.astro` | With the [online editor](hosted-editor.md): `npx bearminion add hosted` updates them along with the other files the editor needs. Without it: copy them from the starter ([`templates/default/src`](https://github.com/fluffy-corgi-software/bearminion/tree/main/templates/default/src)) when the release notes name them |
 | The route files for [content types](content-types.md) (sites made before 1.21) | `npx bearminion add type --files-only` |
 | `astro.config.ts`, `src/components/sections/definitions.ts`, `src/lib/content-model.ts`, your own sections | Never touched. They are yours; the release notes say when one needs a new line |
 | `content/` | Nothing to do. When a release changes the content format, the site reads old files as they are and the editor rewrites each one in the new format the next time it saves it (see [Content files](content.md)) |
 
-The release notes in [`CHANGELOG.md`](https://github.com/langehelp-software/bearminion/blob/main/packages/editor/CHANGELOG.md) say which files a release changed.
+The release notes in [`CHANGELOG.md`](https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md) say which files a release changed.
 
 ## How often
 

@@ -99,7 +99,7 @@ describe('live content of a hosted editor in another locale', () => {
 
   it("prefixes a listing's addresses", async () => {
     const route = await content().getRoute('/de/blog')
-    expect(route?.kind === 'listing' && route.entries.map((entry) => entry.path)).toEqual(['/de/blog/hallo'])
+    expect(route?.kind === 'listing' && route.entries.map((entry) => entry.path)).toEqual(['/de/blog/hallo/'])
   })
 
   it('reads the site with the overrides of the language', async () => {
@@ -112,18 +112,18 @@ describe('live content of a hosted editor in another locale', () => {
     const about = await live.getRoute('/about')
     if (!about) throw new Error('no route')
     expect(await live.getAlternates(about)).toEqual([
-      { locale: 'en', path: '/about', linked: true, current: true, default: true },
-      { locale: 'de', path: '/de/uber-uns', linked: true, current: false, default: false },
+      { locale: 'en', path: '/about/', linked: true, current: true, default: true },
+      { locale: 'de', path: '/de/uber-uns/', linked: true, current: false, default: false },
     ])
     const only = await live.getRoute('/only-en')
     if (!only) throw new Error('no route')
     expect((await live.getAlternates(only)).map((item) => [item.locale, item.path, item.linked])).toEqual([
-      ['en', '/only-en', true],
-      ['de', '/de', false],
+      ['en', '/only-en/', true],
+      ['de', '/de/', false],
     ])
     const home = await live.getRoute('/de')
     if (!home) throw new Error('no route')
-    expect((await live.getAlternates(home)).map((item) => item.path)).toEqual(['/', '/de'])
+    expect((await live.getAlternates(home)).map((item) => item.path)).toEqual(['/', '/de/'])
   })
 
   it('is what it was for a site in one language', async () => {

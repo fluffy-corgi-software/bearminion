@@ -7,7 +7,7 @@ import { remarkRepoLinks } from './src/remark-repo-links'
 import { remarkSectionPreviews } from './src/remark-section-previews'
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
-const github = 'https://github.com/langehelp-software/bearminion'
+const github = 'https://github.com/fluffy-corgi-software/bearminion'
 const linkProblems: string[] = []
 
 export default defineConfig({

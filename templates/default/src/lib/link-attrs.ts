@@ -1,5 +1,7 @@
 /** Attributes shared by every link and button renderer. */
 
+import { publicPath } from 'bearminion'
+
 export type ButtonStyleChoice = 'primary' | 'secondary' | 'tertiary'
 export type ButtonRole = 'primary' | 'secondary' | 'strong' | 'ghost' | 'text'
 
@@ -65,7 +67,8 @@ export function anchorAttrs(link: LinkFields): {
 } {
   const blank = opensNewTab(link)
   return {
-    href: link.href,
+    // `/about` and `/about/` as typed both draw the site's form of the address, so no link waits on a redirect.
+    href: publicPath(link.href),
     id: link.id,
     target: blank ? '_blank' : undefined,
     rel: blank ? 'noopener noreferrer' : undefined,

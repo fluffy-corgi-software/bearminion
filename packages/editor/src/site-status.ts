@@ -31,10 +31,31 @@ export interface StatusSection {
 export interface SiteStatus {
   /** The installed bearminion. */
   version: string
-  /** `local` compares the site's files with the release; `hosted` only knows which sections are registered. */
+  /** `local` compares the site's files with the release; `hosted` knows which sections are registered, not their files. */
   mode: 'local' | 'hosted'
-  /** Installed sections first, then the release's sections the site does not have (local only). */
+  /** Whether the release's list of sections was read, so the ones not installed are all listed. */
+  releaseKnown: boolean
+  /** Installed sections first, then the release's sections the site does not have (a hosted editor knows them when its build read the release's list). */
   sections: StatusSection[]
+}
+
+/** A section of the release as the status lists it: what `bearminion add` takes, without its files. */
+export type ReleaseSection = Pick<Registry['items'][string], 'dir' | 'type' | 'label' | 'description'>
+
+/*
+ * The release's sections for a hosted editor, which has no registry file to read: its integration reads them at build
+ * time and the server sets them here. On `globalThis`, as the build can load two copies of this package.
+ */
+const RELEASE_SECTIONS = Symbol.for('bearminion.releaseSections')
+
+export function setReleaseSections(sections: readonly ReleaseSection[]): void {
+  ;(globalThis as Record<symbol, unknown>)[RELEASE_SECTIONS] = sections
+}
+
+/** The release's sections as a catalog, when a hosted editor's build set them. */
+export function releaseCatalog(): { items: Record<string, ReleaseSection> } | undefined {
+  const sections = (globalThis as Record<symbol, unknown>)[RELEASE_SECTIONS] as readonly ReleaseSection[] | undefined
+  return sections ? { items: Object.fromEntries(sections.map((section) => [section.dir, section])) } : undefined
 }
 
 /** Per section, the states of its files as `bearminion status` counts them. */
@@ -58,7 +79,8 @@ export function buildSiteStatus(input: {
   version: string
   mode: 'local' | 'hosted'
   sections: SectionRegistry
-  catalog?: Registry
+  /** The release's sections. A hosted editor has them without their files, so its sections have no file state. */
+  catalog?: { items: Record<string, ReleaseSection> }
   files?: Record<string, FileCounts>
 }): SiteStatus {
   const items = Object.values(input.catalog?.items ?? {})
@@ -82,7 +104,7 @@ export function buildSiteStatus(input: {
     .filter((item) => !have.has(item.type))
     .map((item) => ({ dir: item.dir, type: item.type, label: item.label, description: item.description, installed: false }))
     .sort((a, b) => a.label.localeCompare(b.label))
-  return { version: input.version, mode: input.mode, sections: [...installed, ...available] }
+  return { version: input.version, mode: input.mode, releaseKnown: input.catalog !== undefined, sections: [...installed, ...available] }
 }
 
 /** Whether `candidate` is a later release than `current` (`1.26.0` > `1.25.3`). Pre-releases count as older. */

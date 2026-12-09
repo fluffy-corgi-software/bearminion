@@ -1,5 +1,5 @@
 ---
-import { hasJsonLdId, hreflangLinks, mergeJsonLd, siteJsonLdIds, type Alternate, type Page } from 'bearminion'
+import { hasJsonLdId, hreflangLinks, mergeJsonLd, publicPath, siteJsonLdIds, type Alternate, type Page } from 'bearminion'
 import type { Site } from '../organisms/site-definition'
 import { isRemote, resolveLocalAsset } from '../../lib/assets'
 import { editing } from '../../lib/editing'
@@ -33,7 +33,7 @@ function absoluteImage(src: string): string | undefined {
 const title = site.seo.titleTemplate ? site.seo.titleTemplate.replaceAll('%s', page.seo.title) : page.seo.title
 const description = page.seo.description || site.seo.description || ''
 const path = pathname.startsWith('/') ? pathname : `/${pathname}`
-const canonical = page.seo.canonical ? resolveAgainstSite(page.seo.canonical) : new URL(path, site.url).href
+const canonical = page.seo.canonical ? resolveAgainstSite(publicPath(page.seo.canonical)) : new URL(path, site.url).href
 // SEO › Indexing: with "Allow search engines" off (site.seo.robots false), every page asks not to be indexed.
 const noindex = page.seo.noindex || site.seo.robots === false
 const robots = [noindex ? 'noindex' : 'index', page.seo.nofollow ? 'nofollow' : 'follow'].join(', ')

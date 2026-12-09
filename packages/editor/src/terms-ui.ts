@@ -4,6 +4,7 @@
  */
 import type { ContentTypeInfo, TermInfo } from './api-types.js'
 import type { EntryTerms } from './page.js'
+import { fillPattern, isPattern } from './seo-patterns.js'
 
 export interface TermOption {
   slug: string
@@ -116,10 +117,46 @@ export function archiveAt(types: readonly ContentTypeInfo[], pathname: string): 
     const [listing, segment] = rest
     const term = keys.at(-1)
     for (const type of types) {
-      if (type.kind !== 'multi' || type.listing?.slug !== listing) continue
+      if (type.kind !== 'multi' || !term) continue
+      // Another language may translate the listing and archive segments: its own are the ones that count there.
+      const local = rest === parts ? undefined : type.locales?.[parts[0] ?? '']
+      if (local) {
+        if (local.listing?.slug !== listing) continue
+        const taxonomy = Object.entries(local.archives).find(([, archive]) => archive === segment)?.[0]
+        if (taxonomy) return { type: type.id, taxonomy, term }
+        continue
+      }
+      if (type.listing?.slug !== listing) continue
       const binding = type.taxonomies?.find((item) => item.archive === segment)
-      if (binding && term) return { type: type.id, taxonomy: binding.taxonomy, term }
+      if (binding) return { type: type.id, taxonomy: binding.taxonomy, term }
     }
+  }
+  return null
+}
+
+/**
+ * Where the archive of `slug` (with `parent` as its parent, for a term being edited) is in the default language: under
+ * the first type that gives the taxonomy archives, at the term's whole path (`/blog/category/culture/theatre`). Null
+ * when no type does.
+ */
+export function termArchivePath(
+  types: readonly ContentTypeInfo[],
+  taxonomy: string,
+  terms: readonly TermInfo[],
+  slug: string,
+  parent?: string,
+): string | null {
+  for (const type of types) {
+    const binding = type.kind === 'multi' ? type.taxonomies?.find((item) => item.taxonomy === taxonomy && item.archive) : undefined
+    if (!binding?.archive || !type.listing) continue
+    const bySlug = new Map(terms.map((term) => [term.slug, term] as const))
+    const keys = [slug]
+    let above = parent
+    while (above !== undefined && keys.length < 3 && !keys.includes(above)) {
+      keys.unshift(above)
+      above = bySlug.get(above)?.parent
+    }
+    return `/${type.listing.slug}/${binding.archive}/${keys.join('/')}`
   }
   return null
 }
@@ -166,4 +203,89 @@ export function searchTerms(terms: readonly TermInfo[], query: string, locale = 
 export function namesTerm(terms: readonly TermInfo[], query: string): boolean {
   const wanted = foldText(query)
   return terms.some((term) => foldText(term.title) === wanted || term.slug === wanted)
+}
+
+/** What a bulk delete of `selected` does: the terms it deletes, children before their parents, and the ones it keeps. */
+export interface TermDeletePlan {
+  delete: TermInfo[]
+  keep: { term: TermInfo; reason: string }[]
+}
+
+/**
+ * Plans deleting the selected terms. A term that entries use stays, and so does a parent with a term under it that is
+ * not deleted too: the server refuses both, so the editor says so before asking, not after.
+ */
+export function termDeletePlan(terms: readonly TermInfo[], selected: ReadonlySet<string>): TermDeletePlan {
+  const children = new Map<string, TermInfo[]>()
+  for (const term of terms) {
+    if (term.parent === undefined) continue
+    children.set(term.parent, [...(children.get(term.parent) ?? []), term])
+  }
+  const depth = (term: TermInfo): number => {
+    let level = 0
+    let above = term.parent
+    const seen = new Set<string>()
+    while (above !== undefined && !seen.has(above)) {
+      seen.add(above)
+      level += 1
+      above = terms.find((item) => item.slug === above)?.parent
+    }
+    return level
+  }
+  // Deepest first: whether a parent can go depends on its children going.
+  const chosen = terms.filter((term) => selected.has(term.slug)).sort((a, b) => depth(b) - depth(a))
+  const going = new Set<string>()
+  const plan: TermDeletePlan = { delete: [], keep: [] }
+  for (const term of chosen) {
+    const used = term.used ?? 0
+    const staying = (children.get(term.slug) ?? []).filter((child) => !going.has(child.slug))
+    if (used > 0) plan.keep.push({ term, reason: usageLabel(used).replace(/^Used/, 'used') })
+    else if (staying.length > 0) plan.keep.push({ term, reason: `${staying.map((child) => child.title).join(', ')} under it` })
+    else {
+      going.add(term.slug)
+      plan.delete.push(term)
+    }
+  }
+  return plan
+}
+
+/** SEO as a page stores it: what {@link archiveSeo} reads from the template and the term and gives back. */
+export interface ArchiveSeoFields {
+  title: string
+  description: string
+  noindex?: boolean
+  nofollow?: boolean
+  [key: string]: unknown
+}
+
+/**
+ * The SEO a term's archive is built with, and what the editor previews for it: what every archive shares from the
+ * template (social image, canonical rules, JSON-LD), then the term's own words, then the term's own SEO. An empty SEO
+ * description falls back to the term's description, as an empty SEO title does to its title. Noindex from the binding,
+ * the template or the term wins, and so does nofollow from the template or the term. The template's title and
+ * description, when they hold a placeholder (`{title} – articles`), are the defaults the term's own SEO replaces.
+ */
+export function archiveSeo(
+  template: ArchiveSeoFields | undefined,
+  term: { title: string; description?: string; seo?: Partial<ArchiveSeoFields> },
+  bindingNoindex = false,
+): ArchiveSeoFields {
+  // The template's title and description are patterns ({title}, {description}) or, without a placeholder, unused.
+  const values = { title: term.title, description: term.description ?? '' }
+  const title = (isPattern(template?.title) && fillPattern(template.title, values)) || term.title
+  const description = (isPattern(template?.description) && fillPattern(template.description, values)) || (term.description ?? '')
+  const empty = { title, description: '', noindex: false, nofollow: false }
+  const { title: _title, description: _description, ...shared } = template ?? empty
+  const seo: ArchiveSeoFields = {
+    ...shared,
+    ...empty,
+    description,
+    ...(term.seo as Partial<ArchiveSeoFields> | undefined),
+  } as ArchiveSeoFields
+  if (typeof seo.title !== 'string' || seo.title.trim() === '') seo.title = title
+  if (seo.description === '' && description) seo.description = description
+  if (bindingNoindex || template?.noindex || term.seo?.noindex) seo.noindex = true
+  // Shared like noindex: what the Archive SEO sets holds for every archive, whatever a term's own SEO says.
+  if (template?.nofollow || term.seo?.nofollow) seo.nofollow = true
+  return seo
 }

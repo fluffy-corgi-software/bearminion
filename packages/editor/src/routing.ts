@@ -6,6 +6,7 @@ import {
   listingPageCount,
   listingPath,
   resolveTypes,
+  resolveTypesIn,
   sortEntries,
   type Entry,
   type ListingDocument,
@@ -16,6 +17,8 @@ import {
 } from './content-types.js'
 import { localePath, resolveLocales, type LocalesOptions, type ResolvedLocales } from './locales.js'
 import type { EntryTerms } from './page.js'
+import { publicPath } from './public-path.js'
+import { archiveSeo } from './terms-ui.js'
 import { MAX_TERM_DEPTH, resolveTaxonomies, termPath, type ResolvedBinding, type Taxonomies, type Term } from './taxonomies.js'
 
 /*
@@ -166,8 +169,9 @@ function laterPageSeo(seo: ListingDocument['seo'], page: number): ListingDocumen
   return { ...rest, title: `${seo.title} - Page ${page}` }
 }
 
-/** Page `page` of `pages`, each page's address from `pathOf`. */
-function paginate(pathOf: (page: number) => string, page: number, pages: number, total: number, perPage: number): Pagination {
+/** Page `page` of `pages`, each page's address from `routePath`, in the form the site publishes it. */
+function paginate(routePath: (page: number) => string, page: number, pages: number, total: number, perPage: number): Pagination {
+  const pathOf = (number: number) => publicPath(routePath(number))
   return {
     page,
     pages,
@@ -179,12 +183,12 @@ function paginate(pathOf: (page: number) => string, page: number, pages: number,
   }
 }
 
-/** One entry as a list shows it. */
+/** One entry as a list shows it, its address in the form the site publishes it. */
 function listItem(type: MultiType, entry: Entry, at: (path: string) => string): ListedEntry {
   return {
     slug: entry.slug,
     title: entry.title,
-    path: at(entryPath(type, entry.slug)),
+    path: publicPath(at(entryPath(type, entry.slug))),
     description: entry.seo.description,
     fields: entry.fields ?? {},
     ...(entry.terms ? { terms: entry.terms } : {}),
@@ -292,17 +296,11 @@ export function archiveRoute(
   const path = termPath(terms, term)
   const ancestors: ArchiveRoute['ancestors'] = path.slice(0, -1).flatMap((slug, index) => {
     const above = bySlug.get(slug)
-    return above ? [{ slug, title: above.title, path: at(archivePath(type, segment, path.slice(0, index + 1))) }] : []
+    return above ? [{ slug, title: above.title, path: publicPath(at(archivePath(type, segment, path.slice(0, index + 1)))) }] : []
   })
   // The template gives what every archive of the taxonomy shares (social image, indexing); the words are the term's.
-  const { title: _title, description: _description, ...shared } = template?.seo ?? emptySeo(found.title)
-  const seo = {
-    ...shared,
-    ...emptySeo(found.title),
-    ...(found.description === undefined ? {} : { description: found.description }),
-    ...found.seo,
-  }
-  if (binding.noindex || template?.seo.noindex || found.seo?.noindex) seo.noindex = true
+  // One rule for the build and the editor's previews: see archiveSeo.
+  const seo = archiveSeo(template?.seo, found, binding.noindex) as ListingDocument['seo']
   return {
     kind: 'archive',
     type: type.id,
@@ -314,6 +312,7 @@ export function archiveRoute(
       slug: found.slug,
       title: found.title,
       seo: page === 1 ? seo : laterPageSeo(seo, page),
+      // The template's sections, under the list, on page 1 only.
       sections: page === 1 ? (template?.sections ?? []) : [],
     },
     ...(found.description ? { description: found.description } : {}),
@@ -370,7 +369,7 @@ export function entryContextOf(input: EntryContextInput): EntryContext {
     const own = terms[binding.taxonomy] ?? []
     const bySlug = new Map(own.map((term) => [term.slug, term] as const))
     const archive = (keys: readonly string[]) =>
-      binding.archive !== null && type.listing ? at(archivePath(type, binding.archive, keys)) : null
+      binding.archive !== null && type.listing ? publicPath(at(archivePath(type, binding.archive, keys))) : null
     for (const slug of entry.terms?.[binding.taxonomy] ?? []) {
       const term = bySlug.get(slug)
       // A slug that is not a term (a hand-edited file) is reported by the build; the page leaves it out.
@@ -391,7 +390,7 @@ export function entryContextOf(input: EntryContextInput): EntryContext {
     }
   }
   return {
-    listing: type.listing ? { path: at(listingPath(type)), title: (listing ?? emptyListing(type)).title } : null,
+    listing: type.listing ? { path: publicPath(at(listingPath(type))), title: (listing ?? emptyListing(type)).title } : null,
     ...(previous ? { previous: listItem(type, previous, at) } : {}),
     ...(next ? { next: listItem(type, next, at) } : {}),
     terms: linked,
@@ -405,11 +404,12 @@ export function entryContextOf(input: EntryContextInput): EntryContext {
  */
 export function entryContext(model: RoutesModel, content: SiteContent, route: Route, options: RouteOptions = {}): EntryContext | undefined {
   if (route.kind !== 'page') return undefined
-  const types = resolveTypes(model)
-  const type = types.get(route.type)
-  if (type?.kind !== 'multi' || type === types.pages) return undefined
   const locales = resolveLocales(model)
   const other = locales && route.locale !== undefined && route.locale !== locales.default ? route.locale : null
+  // The addresses of the entry's language: its type's listing and archives may have other slugs there.
+  const types = resolveTypesIn(model, other)
+  const type = types.get(route.type)
+  if (type?.kind !== 'multi' || type === types.pages) return undefined
   const own = other === null ? content : content.localized?.[other]
   if (!own) return undefined
   const at = other !== null && locales ? (path: string) => localePath(locales, other, path) : (path: string) => path
@@ -441,7 +441,7 @@ export function siteRoutes(model: RoutesModel, content: SiteContent, options: Ro
     for (const route of routes) route.locale = locales.default
     for (const code of locales.others) {
       const localized = content.localized?.[code]
-      if (localized) routes.push(...localeRoutes(types, localized, { ...options, locale: code }, { locales, code }))
+      if (localized) routes.push(...localeRoutes(resolveTypesIn(model, code), localized, { ...options, locale: code }, { locales, code }))
     }
   }
 
@@ -563,7 +563,7 @@ export function routeAlternates(model: RoutesModel, routes: readonly Route[], ro
   const result: Alternate[] = []
   for (const code of locales.list) {
     if (code === route.locale) {
-      result.push({ locale: code, path: route.path, linked: true, current: true, default: code === locales.default })
+      result.push({ locale: code, path: publicPath(route.path), linked: true, current: true, default: code === locales.default })
       continue
     }
     const home = routes.find((candidate) => candidate.locale === code && candidate.type === types.home.id)
@@ -571,7 +571,7 @@ export function routeAlternates(model: RoutesModel, routes: readonly Route[], ro
     const match = routes.find((candidate) => candidate.locale === code && linkedTo(route, candidate, single))
     result.push({
       locale: code,
-      path: match?.path ?? home.path,
+      path: publicPath(match?.path ?? home.path),
       linked: match !== undefined,
       current: false,
       default: code === locales.default,
@@ -661,7 +661,7 @@ export function matchPath(types: ResolvedTypes, pathname: string): PathMatch | n
 export function hreflangLinks(alternates: readonly Alternate[]): { hreflang: string; path: string }[] {
   const linked = alternates.filter((alternate) => alternate.linked)
   if (linked.length < 2) return []
-  const links = linked.map((alternate) => ({ hreflang: alternate.locale, path: alternate.path }))
+  const links = linked.map((alternate) => ({ hreflang: alternate.locale, path: publicPath(alternate.path) }))
   const main = linked.find((alternate) => alternate.default)
-  return main ? [...links, { hreflang: 'x-default', path: main.path }] : links
+  return main ? [...links, { hreflang: 'x-default', path: publicPath(main.path) }] : links
 }

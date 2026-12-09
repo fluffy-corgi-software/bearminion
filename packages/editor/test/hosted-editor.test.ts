@@ -480,7 +480,9 @@ describe('taxonomies', () => {
   it('lists, creates, edits, re-keys and deletes terms on the person’s token, in direct mode', async () => {
     const { api, github, contentTokens } = await signedIn()
     expect((await api('GET', '/taxonomies')).body.taxonomies).toHaveLength(2)
-    expect((await api('GET', '/taxonomies/tags/terms')).body).toEqual({ terms: [{ slug: 'premiere', title: 'Premiere', used: 1 }] })
+    expect((await api('GET', '/taxonomies/tags/terms')).body).toEqual({
+      terms: [{ slug: 'premiere', title: 'Premiere', used: 1, translations: { de: null } }],
+    })
 
     expect((await api('POST', '/taxonomies/categories/terms', { slug: 'theatre', title: 'Theatre', parent: 'culture' })).status).toBe(201)
     expect(JSON.parse(github.text('content/taxonomies/categories/theatre.json') ?? '{}')).toMatchObject({

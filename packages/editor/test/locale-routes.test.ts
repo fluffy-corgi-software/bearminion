@@ -4,10 +4,10 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { LISTINGS_COLLECTION, LOCALE_SITES_COLLECTION, contentCollections } from '../src/content.js'
-import { defineTypes, multi, single, type Entry } from '../src/content-types.js'
+import { defineTypes, multi, resolveTypesIn, single, type Entry } from '../src/content-types.js'
 import { defineLocales, localizeSite, mergeSiteOverlay, LocalesError } from '../src/locales.js'
 import { missingRoutes, missingRoutesMessage, staleRouteFile } from '../src/route-check.js'
-import { hreflangLinks, routeAlternates, siteRoutes, type Route, type SiteContent } from '../src/routing.js'
+import { entryContext, hreflangLinks, routeAlternates, siteRoutes, type Route, type SiteContent } from '../src/routing.js'
 import { stableStringify } from '../src/stable-json.js'
 import { loadContent } from '../src/load.js'
 import { contentModel, siteDefinition } from './starter.js'
@@ -68,9 +68,9 @@ describe('siteRoutes with locales', () => {
 
   it('prefixes the addresses inside a listing too', () => {
     const listing = byPath(routes, '/de/blog')
-    expect(listing.kind === 'listing' && listing.entries.map((entry) => entry.path)).toEqual(['/de/blog/hallo'])
+    expect(listing.kind === 'listing' && listing.entries.map((entry) => entry.path)).toEqual(['/de/blog/hallo/'])
     const second = byPath(routes, '/blog/page/2')
-    expect(second.kind === 'listing' && second.pagination.previous).toBe('/blog')
+    expect(second.kind === 'listing' && second.pagination.previous).toBe('/blog/')
   })
 
   it('lists drafts of another language in dev', () => {
@@ -93,40 +93,106 @@ describe('siteRoutes with locales', () => {
   })
 })
 
+describe('addresses translated per language', () => {
+  const translated = defineTypes({
+    blog: multi({
+      fields: z.object({ date: z.iso.date() }),
+      listing: { perPage: 10 },
+      taxonomies: { categories: { archive: 'category' } },
+      locales: { de: { path: '/beitraege/{slug}', archives: { categories: 'kategorie' } } },
+    }),
+    team: single({ path: '/team', locales: { de: { path: '/mannschaft' } } }),
+  })
+  const local = {
+    types: translated,
+    taxonomies: { categories: { label: 'Categories' } },
+    locales: defineLocales({ default: 'en', list: ['en', 'de'] }),
+  }
+  const site: SiteContent = {
+    pages: [doc('index'), doc('404')],
+    entries: { blog: [post('hello', '2026-01-01', 'hello')] },
+    singles: { team: doc('team') },
+    terms: { categories: [{ slug: 'culture', title: 'Culture' }] },
+    localized: {
+      de: {
+        pages: [doc('index')],
+        entries: { blog: [{ ...post('hallo', '2026-01-01', 'hello'), terms: { categories: ['kultur'] } }] },
+        singles: { team: doc('team') },
+        terms: { categories: [{ slug: 'kultur', title: 'Kultur' }] },
+      },
+    },
+  }
+  const routes = siteRoutes(local, site)
+  const paths = routes.map((route) => route.path)
+
+  it('serves another language’s entries, listing, archives and singles at its own segments', () => {
+    expect(paths).toEqual(
+      expect.arrayContaining(['/blog/hello', '/blog', '/team', '/de/beitraege/hallo', '/de/beitraege', '/de/mannschaft']),
+    )
+    expect(paths).toContain('/de/beitraege/kategorie/kultur')
+    expect(paths.some((path) => path.startsWith('/de/blog'))).toBe(false)
+    expect(resolveTypesIn(local, 'de').get('blog')).toMatchObject({ prefix: 'beitraege' })
+    expect(resolveTypesIn(local, 'en').get('blog')).toMatchObject({ prefix: 'blog' })
+  })
+
+  it('links an entry to the listing and archives of its own language, and to its translation', () => {
+    const hallo = byPath(routes, '/de/beitraege/hallo')
+    const context = entryContext(local, site, hallo)
+    expect(context?.listing?.path).toBe('/de/beitraege/')
+    expect(context?.terms[0]?.path).toBe('/de/beitraege/kategorie/kultur/')
+    expect(routeAlternates(local, routes, hallo).find((item) => item.locale === 'en')?.path).toBe('/blog/hello/')
+  })
+
+  it('takes only the site’s other languages, and only what a language may change', () => {
+    const wrong = { ...local, types: { blog: { path: '/blog/{slug}', locales: { fr: { path: '/billets/{slug}' } } } } }
+    expect(() => siteRoutes(wrong, site)).toThrow(/"fr", which is not one of the site's languages/)
+    const own = { ...local, types: { blog: { path: '/blog/{slug}', locales: { en: { path: '/posts/{slug}' } } } } }
+    expect(() => siteRoutes(own, site)).toThrow(/the default language/)
+    expect(() => defineTypes({ blog: multi({ locales: { de: { label: 'Beiträge' } as never } }) })).toThrow(/ /)
+    // Two types on one address is refused in a translated language too.
+    expect(() =>
+      resolveTypesIn(
+        { types: { blog: { path: '/blog/{slug}', locales: { de: { path: '/news/{slug}' } } }, news: { path: '/news/{slug}' } } },
+        'de',
+      ),
+    ).toThrow(/ /)
+  })
+})
+
 describe('routeAlternates', () => {
   const routes = siteRoutes(model, content)
   const alternates = (pathname: string) => routeAlternates(model, routes, byPath(routes, pathname))
 
   it('links translations that share a key, and leaves out a language whose home is not published', () => {
     expect(alternates('/about')).toEqual([
-      { locale: 'en', path: '/about', linked: true, current: true, default: true },
-      { locale: 'de', path: '/de/uber-uns', linked: true, current: false, default: false },
+      { locale: 'en', path: '/about/', linked: true, current: true, default: true },
+      { locale: 'de', path: '/de/uber-uns/', linked: true, current: false, default: false },
     ])
   })
 
   it("sends a page without a translation to the other language's home page", () => {
     expect(alternates('/de/nur-de')).toEqual([
       { locale: 'en', path: '/', linked: false, current: false, default: true },
-      { locale: 'de', path: '/de/nur-de', linked: true, current: true, default: false },
+      { locale: 'de', path: '/de/nur-de/', linked: true, current: true, default: false },
     ])
     expect(alternates('/only-en').map((item) => [item.path, item.linked])).toEqual([
-      ['/only-en', true],
-      ['/de', false],
+      ['/only-en/', true],
+      ['/de/', false],
     ])
   })
 
   it('pairs home pages, singles and listing pages by type, and listing pages by number', () => {
-    expect(alternates('/').map((item) => item.path)).toEqual(['/', '/de'])
+    expect(alternates('/').map((item) => item.path)).toEqual(['/', '/de/'])
     expect(alternates('/team').map((item) => [item.path, item.linked])).toEqual([
-      ['/team', true],
-      ['/de', false],
+      ['/team/', true],
+      ['/de/', false],
     ])
-    expect(alternates('/blog').map((item) => item.path)).toEqual(['/blog', '/de/blog'])
+    expect(alternates('/blog').map((item) => item.path)).toEqual(['/blog/', '/de/blog/'])
     expect(alternates('/blog/page/2').map((item) => [item.path, item.linked])).toEqual([
-      ['/blog/page/2', true],
-      ['/de', false],
+      ['/blog/page/2/', true],
+      ['/de/', false],
     ])
-    expect(alternates('/blog/hello').map((item) => item.path)).toEqual(['/blog/hello', '/de/blog/hallo'])
+    expect(alternates('/blog/hello').map((item) => item.path)).toEqual(['/blog/hello/', '/de/blog/hallo/'])
   })
 
   it('is empty for a site without locales', () => {
@@ -140,9 +206,9 @@ describe('hreflangLinks', () => {
 
   it('lists the linked pages and x-default, only for a page in more than one language', () => {
     expect(hreflangLinks(routeAlternates(model, routes, byPath(routes, '/de/uber-uns')))).toEqual([
-      { hreflang: 'en', path: '/about' },
-      { hreflang: 'de', path: '/de/uber-uns' },
-      { hreflang: 'x-default', path: '/about' },
+      { hreflang: 'en', path: '/about/' },
+      { hreflang: 'de', path: '/de/uber-uns/' },
+      { hreflang: 'x-default', path: '/about/' },
     ])
     expect(hreflangLinks(routeAlternates(model, routes, byPath(routes, '/de/nur-de')))).toEqual([])
   })

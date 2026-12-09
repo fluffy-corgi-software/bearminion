@@ -35,6 +35,17 @@ export type EditorDialog =
   | { kind: 'consent' }
   | { kind: 'leave'; href: string | null }
 
+/**
+ * A screen that edits a file outside the page and site drafts (a term): the top bar's Save and ⌘S save it, and
+ * leaving it with changes asks first.
+ */
+export interface ScreenSave {
+  dirty: boolean
+  save: () => Promise<void>
+  /** Ask before leaving with changes; `go` leaves. */
+  confirmLeave: (go: () => void) => void
+}
+
 export function createUiState() {
   /** Whether the inspector (Page and Section tabs) is open beside the canvas. */
   const open = signal(true)
@@ -51,6 +62,7 @@ export function createUiState() {
   /** Where a save is: writing the files, then waiting for the page to reload with them. */
   const saveStage = signal<'idle' | 'saving' | 'reloading'>('idle')
   const issues = signal<Issue[]>([])
+  const screenSave = signal<ScreenSave | null>(null)
 
   const selectedId = signal<string | null>(null)
   const hoverId = signal<string | null>(null)
@@ -98,6 +110,14 @@ export function createUiState() {
 
   /** Cover the canvas with a listing, Media or a settings screen; `canvas` goes back to the page. */
   function openView(next: View) {
+    const screen = screenSave.peek()
+    if (screen?.dirty && next !== view.peek()) {
+      screen.confirmLeave(() => {
+        screenSave.value = null
+        openView(next)
+      })
+      return
+    }
     batch(() => {
       view.value = next
       closePopovers()
@@ -159,6 +179,7 @@ export function createUiState() {
     previewing,
     status,
     saveStage,
+    screenSave,
     issues,
     selectedId,
     hoverId,

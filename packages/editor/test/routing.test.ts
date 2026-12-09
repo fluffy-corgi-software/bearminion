@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { loadContent } from '../src/astro.js'
 import { multi, resolveTypes, single, type ContentTypes } from '../src/content-types.js'
 import { ContentValidationError } from '../src/errors.js'
+import { setSlashPolicy } from '../src/public-path.js'
 import { findRoute, matchPath, siteRoutes, type ListingRoute, type Route } from '../src/routing.js'
 import { stableStringify } from '../src/stable-json.js'
 import { createStoreContent } from '../src/store-content.js'
@@ -115,6 +116,22 @@ describe('siteRoutes', () => {
     ])
   })
 
+  it('prints the addresses inside a listing in the form the site publishes, and keeps route.path for lookups', () => {
+    const content = loadContent(path.join(project(full()), 'content'), model())
+    const listingOf = () =>
+      siteRoutes(model(), content).find((route): route is ListingRoute => route.kind === 'listing' && route.path === '/blog/page/2')
+    try {
+      setSlashPolicy('never')
+      expect(listingOf()?.entries[0]?.path).toBe('/blog/b')
+      expect(listingOf()?.pagination).toMatchObject({ previous: '/blog', next: '/blog/page/3' })
+    } finally {
+      setSlashPolicy('always')
+    }
+    expect(listingOf()?.path).toBe('/blog/page/2')
+    expect(listingOf()?.entries[0]?.path).toBe('/blog/b/')
+    expect(findRoute(model(), content, '/blog/b/')?.path).toBe('/blog/b')
+  })
+
   it('pages a listing in sort order, with its sections on the first page only', () => {
     const content = loadContent(path.join(project(full()), 'content'), model())
     const listings = siteRoutes(model(), content).filter(
@@ -129,7 +146,7 @@ describe('siteRoutes', () => {
     expect(first.entries[0]).toEqual({
       slug: 'd',
       title: 'd',
-      path: '/blog/d',
+      path: '/blog/d/',
       description: 'About d',
       fields: { date: '2026-01-05', draft: false },
     })
@@ -139,15 +156,15 @@ describe('siteRoutes', () => {
       total: 5,
       perPage: 2,
       previous: null,
-      next: '/blog/page/2',
+      next: '/blog/page/2/',
       links: [
-        { page: 1, path: '/blog', current: true },
-        { page: 2, path: '/blog/page/2', current: false },
-        { page: 3, path: '/blog/page/3', current: false },
+        { page: 1, path: '/blog/', current: true },
+        { page: 2, path: '/blog/page/2/', current: false },
+        { page: 3, path: '/blog/page/3/', current: false },
       ],
     })
-    expect(second.pagination).toMatchObject({ previous: '/blog', next: '/blog/page/3' })
-    expect(third.pagination).toMatchObject({ previous: '/blog/page/2', next: null })
+    expect(second.pagination).toMatchObject({ previous: '/blog/', next: '/blog/page/3/' })
+    expect(third.pagination).toMatchObject({ previous: '/blog/page/2/', next: null })
   })
 
   it('leaves drafts out of a build and shows them when asked', () => {

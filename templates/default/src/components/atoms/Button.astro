@@ -1,4 +1,5 @@
 ---
+import { publicPath } from 'bearminion'
 import type { ButtonSize, ButtonVariant } from './options'
 import { cn } from '../../lib/cn'
 import { button } from './button'
@@ -46,7 +47,7 @@ const classes = cn(button({ variant, size }), className)
 {
   href ? (
     <a
-      href={href}
+      href={publicPath(href)}
       class={classes}
       target={target ?? (blank ? '_blank' : undefined)}
       rel={rel ?? (blank ? 'noopener noreferrer' : undefined)}

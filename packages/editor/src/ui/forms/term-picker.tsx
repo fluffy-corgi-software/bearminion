@@ -62,15 +62,15 @@ export function TermPicker({
       </span>
       <div class="bm-term-combo" data-term-combo>
         {chosen.length > 0 && (
-          <ul class="bm-chips" aria-label={`${label}: chosen`}>
+          <ul class="bm-term-chips" aria-label={`${label}: chosen`}>
             {chosen.map((slug) => {
               const name = known.has(slug) ? termLabel(terms, slug) : slug
               return (
-                <li key={slug} class="bm-chip" data-chip={slug}>
+                <li key={slug} class="bm-term-chip" data-chip={slug}>
                   <span>{name}</span>
                   <button
                     type="button"
-                    class="bm-chip-remove"
+                    class="bm-term-chip-remove"
                     aria-label={`Remove ${name}`}
                     onClick={() => onChange(chosen.filter((item) => item !== slug))}
                   >

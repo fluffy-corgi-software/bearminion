@@ -1,8 +1,18 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { TranslationsInfo } from '../../api-types.js'
+import type { DocumentRef } from '../types.js'
 import { suggestPageSlug } from '../../draft.js'
-import { createTranslation, currentLocale, getTranslations, linkTranslation, localeHref, unlinkTranslation } from '../api-client.js'
+import {
+  createTranslation,
+  currentLocale,
+  getTranslations,
+  linkTranslation,
+  localeHref,
+  type TranslationQuery,
+  unlinkTranslation,
+} from '../api-client.js'
 import { Field } from '../forms/fields.js'
+import { Icon } from '../icons.js'
 import { useEditor } from '../state/editor.js'
 
 /*
@@ -20,12 +30,13 @@ export function languageName(code: string): string {
   }
 }
 
-/** What `/translations` is asked about for the open document, or null when it has no counterpart elsewhere (a listing page). */
-function translationQuery(
-  ref: { type: string; kind: 'entry' | 'single' | 'listing' | 'archive' },
-  slug: string,
-): { type: string; slug?: string } | null {
-  if (ref.kind === 'listing' || ref.kind === 'archive') return null
+/**
+ * What `/translations` is asked about for the open document: the document itself, or on an archive page the term it
+ * lists. Null when it has no counterpart elsewhere (a listing page).
+ */
+function translationQuery(ref: DocumentRef, slug: string): TranslationQuery | null {
+  if (ref.kind === 'listing') return null
+  if (ref.kind === 'archive') return ref.taxonomy ? { taxonomy: ref.taxonomy, slug } : null
   return ref.kind === 'single' ? { type: ref.type } : { type: ref.type, slug }
 }
 
@@ -39,7 +50,7 @@ export function LanguagePicker() {
     if (code === current) return
     const home = code === locales.default ? '/' : `/${code}`
     const query = translationQuery(doc.ref.peek(), doc.savedSlug.peek())
-    const found = query ? await getTranslations(query.type, query.slug) : null
+    const found = query ? await getTranslations(query) : null
     const row = found?.ok ? found.value.locales.find((item) => item.locale === code) : undefined
     session.requestLeave(row?.linked && row.path ? row.path : home)
   }
@@ -57,22 +68,88 @@ export function LanguagePicker() {
   )
 }
 
-/** The Page tab's Translations card: the document in each other language, and add, link or unlink. */
-export function TranslationsCard() {
-  const { doc, ui, session } = useEditor()
+/**
+ * The Page tab's Translations card: the open document in each other language, and add, link or unlink. On an archive
+ * page it is the term's, whose translations the language switcher follows from archive to archive.
+ */
+export function TranslationsCard({ onTermsChanged }: { onTermsChanged?: () => void | Promise<void> } = {}) {
+  const { doc, session } = useEditor()
   const locales = doc.catalog.value?.locales
   const ref = doc.ref.value
   const slug = doc.savedSlug.value
   const query = locales && locales.list.length > 1 ? translationQuery(ref, slug) : null
+  if (!query) return null
+  if ('taxonomy' in query) {
+    const term = doc.terms.value[query.taxonomy]?.find((item) => item.slug === query.slug)
+    return (
+      <Translations
+        key={`${query.taxonomy}|${query.slug}`}
+        query={query}
+        noun="term"
+        title={term?.title ?? query.slug}
+        onChanged={onTermsChanged}
+        onCreated={onTermsChanged}
+      />
+    )
+  }
+  return (
+    <Translations
+      key={`${query.type}|${query.slug ?? ''}`}
+      query={query}
+      noun="page"
+      title={doc.page.value?.title ?? ''}
+      fixed={ref.kind !== 'entry' || slug === 'index' || slug === '404'}
+      // Adding or linking writes this page too, so the editor must hold what is saved.
+      blocked={doc.dirty.value ? 'Save this page first: adding or linking a translation also writes it.' : undefined}
+      onChanged={() => session.load()}
+      onCreated={(path) => path && session.requestLeave(path)}
+    />
+  )
+}
+
+/**
+ * A document's or a term's translations: each other language with its translation (a link to open it), or a way to add
+ * one or link one that exists, and unlinking. Pages and terms share it, so they work the same way.
+ */
+export function Translations({
+  query,
+  noun,
+  title,
+  fixed = false,
+  blocked,
+  onChanged,
+  onCreated,
+}: {
+  query: TranslationQuery
+  noun: 'page' | 'term'
+  /** The title a new translation starts with. */
+  title: string
+  /** The home page, the 404 page and singles keep their file: no slug to choose, nothing to link or unlink. */
+  fixed?: boolean
+  /** Why adding, linking and unlinking wait, when they do. */
+  blocked?: string
+  /** After a link or unlink. Default: the card reads the languages again. */
+  onChanged?: (info: TranslationsInfo | null) => void | Promise<void>
+  /** After a translation is added, with its address (null: a term without archive pages). Default: the card reads again. */
+  onCreated?: (path: string | null, info: TranslationsInfo | null) => void
+}) {
+  const { ui, session } = useEditor()
   const [info, setInfo] = useState<TranslationsInfo | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const key = query ? `${currentLocale() ?? ''}|${query.type}|${query.slug ?? ''}` : ''
+  const slug = query.slug ?? ''
+  const key = `${currentLocale() ?? ''}|${'taxonomy' in query ? `~${query.taxonomy}` : query.type}|${slug}`
+
+  async function reload(): Promise<TranslationsInfo | null> {
+    const result = await getTranslations(query)
+    const next = result.ok ? result.value : null
+    setInfo(next)
+    return next
+  }
 
   useEffect(() => {
-    if (!query) return
     let live = true
-    void getTranslations(query.type, query.slug).then((result) => {
+    void getTranslations(query).then((result) => {
       if (live) setInfo(result.ok ? result.value : null)
     })
     return () => {
@@ -80,12 +157,13 @@ export function TranslationsCard() {
     }
   }, [key])
 
-  if (!query || !info) return null
-  const dirty = doc.dirty.value
+  if (!info) return null
   const others = info.locales.filter((row) => !row.current)
+  const linkable = !fixed
+  const locked = busy || blocked !== undefined
 
-  /** Run a change that writes this document too, then reload it so the editor holds what was written. */
-  async function act(run: () => Promise<{ ok: boolean; message?: string }>, failure: string, after?: () => void) {
+  /** Run a change, then tell the owner, or read the languages again. */
+  async function act(run: () => Promise<{ ok: boolean; message?: string }>, failure: string, after?: () => void | Promise<void>) {
     setBusy(true)
     const result = await run()
     setBusy(false)
@@ -93,44 +171,67 @@ export function TranslationsCard() {
       ui.toasts.error(failure, { lines: [result.message ?? ''] })
       return
     }
-    if (after) after()
-    else await session.load()
+    if (after) await after()
+    else await reload()
   }
 
   return (
-    <div class="bm-stack bm-stack-tight" data-translations>
+    <div class="bm-stack bm-stack-tight" data-translations={noun}>
       <p class="bm-group">Translations</p>
-      {dirty && <p class="bm-hint">Save this page first: adding or linking a translation also writes it.</p>}
+      {blocked && <p class="bm-hint">{blocked}</p>}
       <ul class="bm-translations">
         {others.map((row) => (
           <li key={row.locale} class="bm-translation" data-locale={row.locale}>
             <span class="bm-translation-lang" title={languageName(row.locale)}>
               {row.locale.toUpperCase()}
             </span>
-            {row.linked && row.path ? (
+            {row.linked ? (
               <>
-                <button type="button" class="bm-translation-open" onClick={() => session.requestLeave(row.path)}>
-                  {row.title ?? row.slug}
-                </button>
+                {row.path ? (
+                  <button type="button" class="bm-translation-open" onClick={() => session.requestLeave(row.path)}>
+                    {row.title ?? row.slug}
+                  </button>
+                ) : (
+                  <span class="bm-translation-open">{row.title ?? row.slug}</span>
+                )}
                 {row.draft && <span class="bm-chip bm-chip-amber">Draft</span>}
+                {linkable && row.slug !== null && (
+                  <button
+                    type="button"
+                    class="bm-tertiary bm-translation-unlink"
+                    disabled={locked}
+                    aria-label={`Unlink ${row.title ?? row.slug} (${languageName(row.locale)})`}
+                    title={`Unlink: this ${noun} and ${row.title ?? row.slug} stop being translations of each other`}
+                    onClick={() =>
+                      void act(
+                        () => unlinkTranslation({ ...query, slug: row.slug ?? '', locale: row.locale }),
+                        `Could not unlink ${row.title ?? row.slug}.`,
+                        onChanged ? async () => onChanged(await reload()) : undefined,
+                      )
+                    }
+                  >
+                    <Icon name="unlink" size={14} />
+                    Unlink
+                  </button>
+                )}
               </>
             ) : adding === row.locale ? (
               <AddTranslation
                 locale={row.locale}
-                title={doc.page.value?.title ?? ''}
+                noun={noun}
+                title={title}
                 slug={slug}
-                fixed={ref.kind !== 'entry' || slug === 'index' || slug === '404'}
+                fixed={fixed}
                 onCancel={() => setAdding(null)}
                 onCreate={(input) =>
                   void act(
                     async () => {
-                      const result = await createTranslation({
-                        type: query.type,
-                        ...(query.slug ? { slug: query.slug } : {}),
-                        locale: row.locale,
-                        ...input,
-                      })
-                      if (result.ok) session.requestLeave(result.value.path)
+                      const result = await createTranslation({ ...query, locale: row.locale, ...input })
+                      if (result.ok) {
+                        setAdding(null)
+                        const next = await reload()
+                        if (onCreated) onCreated(result.value.path, next)
+                      }
                       return result
                     },
                     'Could not add the translation.',
@@ -141,20 +242,21 @@ export function TranslationsCard() {
             ) : (
               <span class="bm-translation-missing">
                 <span class="bm-hint">Not translated</span>
-                <button type="button" class="bm-tertiary" disabled={busy || dirty} onClick={() => setAdding(row.locale)}>
+                <button type="button" class="bm-tertiary" disabled={locked} onClick={() => setAdding(row.locale)}>
                   Add translation
                 </button>
-                {ref.kind === 'entry' && (info.candidates[row.locale]?.length ?? 0) > 0 && (
+                {linkable && (info.candidates[row.locale]?.length ?? 0) > 0 && (
                   <select
-                    aria-label={`Link to a page in ${languageName(row.locale)}`}
-                    disabled={busy || dirty}
+                    aria-label={`Link to a ${noun} in ${languageName(row.locale)}`}
+                    disabled={locked}
                     value=""
                     onChange={(event) => {
                       const other = event.currentTarget.value
-                      if (other === '' || !query.slug) return
+                      if (other === '') return
                       void act(
-                        () => linkTranslation({ type: query.type, slug: query.slug ?? '', locale: row.locale, other }),
-                        'Could not link the pages.',
+                        () => linkTranslation({ ...query, slug, locale: row.locale, other }),
+                        `Could not link the ${noun}s.`,
+                        onChanged ? async () => onChanged(await reload()) : undefined,
                       )
                     }}
                   >
@@ -171,22 +273,13 @@ export function TranslationsCard() {
           </li>
         ))}
       </ul>
-      {ref.kind === 'entry' && info.key !== null && (
-        <button
-          type="button"
-          class="bm-tertiary"
-          disabled={busy || dirty}
-          onClick={() => void act(() => unlinkTranslation({ type: query.type, slug: query.slug ?? '' }), 'Could not unlink this page.')}
-        >
-          Unlink this page from its translations
-        </button>
-      )}
     </div>
   )
 }
 
 function AddTranslation({
   locale,
+  noun,
   title: start,
   slug: sourceSlug,
   fixed,
@@ -194,6 +287,7 @@ function AddTranslation({
   onCreate,
 }: {
   locale: string
+  noun: 'page' | 'term'
   title: string
   slug: string
   /** The home page, the 404 page and singles keep their file: no slug to choose. */
@@ -207,8 +301,9 @@ function AddTranslation({
   return (
     <div class="bm-new-document-form" data-add-translation={locale}>
       <p class="bm-hint">
-        A copy of this page in {languageName(locale)}, as a draft at {localeHref(fixed ? '/' : `/${slug}`, locale)}. Translate it, then
-        publish it.
+        {noun === 'term'
+          ? `A copy of this term in ${languageName(locale)}, at the top level: set its parent there if it has one.`
+          : `A copy of this page in ${languageName(locale)}, as a draft at ${localeHref(fixed ? '/' : `/${slug}`, locale)}. Translate it, then publish it.`}
       </p>
       <Field
         label="Title"
@@ -236,12 +331,56 @@ function AddTranslation({
           disabled={title.trim() === '' || (!fixed && slug === '')}
           onClick={() => onCreate({ title, ...(fixed ? {} : { newSlug: slug }) })}
         >
-          Create draft
+          {noun === 'term' ? 'Create term' : 'Create draft'}
         </button>
         <button type="button" class="bm-tertiary" onClick={onCancel}>
           Cancel
         </button>
       </div>
     </div>
+  )
+}
+
+/**
+ * Where a document or a term is translated, in a list: a chip per language it has a translation in, its title on hover, and the languages it
+ * has none in named as such. With one other language, untranslated reads "None".
+ */
+export function TranslationCell({
+  translations,
+  others,
+}: {
+  translations: Record<string, string | null> | undefined
+  others: readonly string[]
+}) {
+  const linked = others.filter((code) => (translations?.[code] ?? null) !== null)
+  const missing = others.filter((code) => !linked.includes(code))
+  if (linked.length === 0 && others.length === 1) {
+    const [code = ''] = others
+    return (
+      <span class="bm-chip bm-chip-grey" data-locale={code} title={`${languageName(code)}: not translated`}>
+        None
+      </span>
+    )
+  }
+  return (
+    <ul class="bm-term-langs">
+      {linked.map((code) => (
+        <li
+          key={code}
+          class="bm-chip bm-chip-green"
+          data-locale={code}
+          data-linked=""
+          title={`${languageName(code)}: ${translations?.[code]}`}
+        >
+          {code.toUpperCase()}
+          <span class="bm-visually-hidden">: {translations?.[code]}</span>
+        </li>
+      ))}
+      {missing.map((code) => (
+        <li key={code} class="bm-chip bm-chip-grey" data-locale={code} title={`${languageName(code)}: not translated`}>
+          {code.toUpperCase()}: none
+        </li>
+      ))}
+    </ul>
   )
 }

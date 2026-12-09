@@ -40,7 +40,7 @@
       {
         "links": [
           {
-            "href": "https://github.com/langehelp-software/bearminion",
+            "href": "https://github.com/fluffy-corgi-software/bearminion",
             "label": "GitHub"
           },
           {
@@ -48,7 +48,7 @@
             "label": "npm"
           },
           {
-            "href": "https://github.com/langehelp-software/bearminion/releases",
+            "href": "https://github.com/fluffy-corgi-software/bearminion/releases",
             "label": "Releases"
           }
         ],
@@ -57,11 +57,11 @@
       {
         "links": [
           {
-            "href": "https://github.com/langehelp-software/bearminion/blob/main/LICENSE",
+            "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/LICENSE",
             "label": "MIT license"
           },
           {
-            "href": "https://github.com/langehelp-software/bearminion/blob/main/SECURITY.md",
+            "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/SECURITY.md",
             "label": "Security"
           }
         ],
@@ -76,7 +76,7 @@
   "header": {
     "actions": [
       {
-        "href": "https://github.com/langehelp-software/bearminion",
+        "href": "https://github.com/fluffy-corgi-software/bearminion",
         "label": "GitHub",
         "style": "tertiary"
       },

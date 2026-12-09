@@ -1,4 +1,13 @@
-import { HOME_SLUG, NOT_FOUND_SLUG, PAGES_TYPE, SINGLES_DIR, resolveTypes, type ContentTypes } from './content-types.js'
+import {
+  HOME_SLUG,
+  NOT_FOUND_SLUG,
+  PAGES_TYPE,
+  SINGLES_DIR,
+  resolveTypes,
+  resolveTypesIn,
+  typeLocaleCodes,
+  type ContentTypes,
+} from './content-types.js'
 import type { SiteDefinition, SiteOf } from './site.js'
 import { stableStringify } from './stable-json.js'
 import { PAGES_DIR } from './store-core.js'
@@ -77,6 +86,20 @@ export interface LocalesInput {
 
 const cache = new WeakMap<LocalesOptions, ResolvedLocales>()
 
+/** A type's addresses in another language name one of the site's other languages, and resolve there like the default's. */
+function checkTypeLocales(types: ContentTypes | undefined, input: LocalesOptions): void {
+  for (const code of typeLocaleCodes({ types })) {
+    if (code === input.default || !input.list.includes(code)) {
+      throw new LocalesError(
+        code === input.default
+          ? `A type gives addresses in "${code}", the default language: its own path and archive are those. Remove locales.${code}.`
+          : `A type gives addresses in "${code}", which is not one of the site's languages (${input.list.join(', ')}).`,
+      )
+    }
+    resolveTypesIn({ types }, code)
+  }
+}
+
 /**
  * The site's locales, or `null` for a site without them. Throws when a locale code would take a folder or an address
  * that belongs to a content type. Pages are checked against the codes by {@link checkLocaleSlugs}, once they are read.
@@ -84,6 +107,8 @@ const cache = new WeakMap<LocalesOptions, ResolvedLocales>()
 export function resolveLocales(model: LocalesInput): ResolvedLocales | null {
   const input = model.locales
   if (input === undefined) return null
+  // Checked on every call, not cached with the locales: the same locales can come with other types.
+  checkTypeLocales(model.types, input)
   const cached = cache.get(input)
   if (cached) return cached
   checkShape(input)
