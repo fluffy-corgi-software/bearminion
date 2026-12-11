@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/fluffy-corgi-software/bearminion/actions/workflows/ci.yml"><img src="https://github.com/fluffy-corgi-software/bearminion/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/fluffy-corgi-software/bearminion/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img src="https://github.com/fluffy-corgi-software/bearminion/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="CI" /></a>
   <a href="https://www.npmjs.com/package/bearminion"><img src="https://img.shields.io/npm/v/bearminion?color=169717" alt="npm version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-169717" alt="MIT license" /></a>
 </p>
