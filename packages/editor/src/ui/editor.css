@@ -3415,10 +3415,41 @@ details[open] > summary .bm-chevron {
   font-size: 11px;
   color: var(--muted);
 }
-.bm-nav-groups {
+/* A scrolling list with its bar drawn over it (thin-scroll.tsx): the system's bar is hidden and takes no width. */
+.bm-thin-scroll {
+  position: relative;
   flex: 1;
   min-height: 0;
+}
+.bm-thin-scroll-view {
+  height: 100%;
   overflow: hidden auto;
+  scrollbar-width: none;
+}
+.bm-thin-scroll-view::-webkit-scrollbar {
+  display: none;
+}
+/* 10px to grab, 4px to see. */
+.bm-thin-scroll-thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  touch-action: none;
+}
+.bm-thin-scroll-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 2px 2px 2px 4px;
+  border-radius: 999px;
+  background: oklch(0.21 0.012 255 / 0.18);
+  transition: background-color 0.12s;
+}
+.bm-thin-scroll:hover .bm-thin-scroll-thumb::after {
+  background: oklch(0.21 0.012 255 / 0.32);
+}
+.bm-thin-scroll-thumb:is(:hover, :active)::after {
+  background: oklch(0.21 0.012 255 / 0.5);
 }
 .bm-nav-group + .bm-nav-group {
   border-top: 1px solid var(--bm-divider);

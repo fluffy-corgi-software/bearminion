@@ -143,6 +143,19 @@ export function canvasRect({ windowWidth, windowHeight, nav, inspector }: Canvas
   }
 }
 
+export interface ScrollThumb {
+  size: number
+  offset: number
+}
+
+/** The bar of a list `view` high that shows `content` from `top` down, or null when all of it fits. Never too short to grab. */
+export function scrollThumb({ view, content, top }: { view: number; content: number; top: number }): ScrollThumb | null {
+  const hidden = content - view
+  if (view <= 0 || hidden < 1) return null
+  const size = Math.min(view, Math.max(32, Math.round((view * view) / content)))
+  return { size, offset: Math.round((Math.min(hidden, Math.max(0, top)) / hidden) * (view - size)) }
+}
+
 /** "20 min ago", "3 h ago", "Yesterday", then the date ("12 Nov 2026"). Empty for a missing or broken time. */
 export function relativeTime(iso: string | undefined, now: number = Date.now()): string {
   if (!iso) return ''

@@ -3,6 +3,7 @@ import { BearMark } from '../bear-mark.js'
 import { Icon } from '../icons.js'
 import { useEditor } from '../state/editor.js'
 import { isCurrentItem, type NavGroup } from './nav-items.js'
+import { ThinScroll } from './thin-scroll.js'
 
 /** The left navigation: content, layout and settings. Collapses to an icon rail with ⌘\. */
 export function NavSidebar({ groups }: { groups: NavGroup[] }) {
@@ -39,7 +40,7 @@ export function NavSidebar({ groups }: { groups: NavGroup[] }) {
           </span>
         )}
       </div>
-      <div class="bm-nav-groups" onScroll={() => tip && tipAt(tip.label, tip.item)}>
+      <ThinScroll onScroll={() => tip && tipAt(tip.label, tip.item)}>
         {groups.map((group) => (
           <div class="bm-nav-group" key={group.label} role="group" aria-label={group.label}>
             {open && <p class="bm-nav-group-label">{group.label}</p>}
@@ -63,7 +64,7 @@ export function NavSidebar({ groups }: { groups: NavGroup[] }) {
             })}
           </div>
         ))}
-      </div>
+      </ThinScroll>
       <div class="bm-nav-foot">
         <button
           type="button"

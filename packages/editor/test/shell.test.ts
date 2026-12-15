@@ -12,6 +12,7 @@ import {
   parseView,
   relativeTime,
   savesFromTopBar,
+  scrollThumb,
   sortRows,
   statusCounts,
   DEFAULT_REDIRECT_SORT,
@@ -56,6 +57,22 @@ describe('shell geometry', () => {
     expect(parseView('listing:../x')).toBe('canvas')
     expect(parseView('nope')).toBe('canvas')
     expect(parseView(null)).toBe('canvas')
+  })
+})
+
+describe('thin scrollbar', () => {
+  it('shows only when something is hidden, and runs from end to end', () => {
+    expect(scrollThumb({ view: 600, content: 600, top: 0 })).toBeNull()
+    expect(scrollThumb({ view: 0, content: 600, top: 0 })).toBeNull()
+    expect(scrollThumb({ view: 300, content: 600, top: 0 })).toEqual({ size: 150, offset: 0 })
+    expect(scrollThumb({ view: 300, content: 600, top: 300 })).toEqual({ size: 150, offset: 150 })
+    // Safari scrolls past the ends.
+    expect(scrollThumb({ view: 300, content: 600, top: -40 })?.offset).toBe(0)
+    expect(scrollThumb({ view: 300, content: 600, top: 400 })?.offset).toBe(150)
+  })
+
+  it('stays long enough to grab', () => {
+    expect(scrollThumb({ view: 100, content: 5000, top: 0 })?.size).toBe(32)
   })
 })
 
