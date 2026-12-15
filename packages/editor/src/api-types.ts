@@ -245,10 +245,15 @@ export interface SaveRequest<TPage = unknown, TSite = unknown> {
   site?: TSite
 }
 
+/** How the site's redirects reach visitors: see `redirectDelivery()`. */
+export type RedirectDelivery = 'own' | 'ready' | 'vercel'
+
 /** Every answer of `/redirects`: the rows, and what stops any of them from working (`redirects.0.to`). */
 export interface RedirectList {
   redirects: { from: string; to: string; status?: 301 | 302 | 307 | 308; createdAt?: string; updatedAt?: string }[]
   issues: ApiIssue[]
+  /** Absent when the API cannot tell. */
+  delivery?: RedirectDelivery
 }
 
 /** `POST /save` response: the documents as stored. */

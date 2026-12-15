@@ -1,6 +1,6 @@
 ---
 title: Redirects
-description: "Send visitors of an old address to a page that exists: the Redirects screen, redirects when a page is deleted or renamed, permanent or temporary, and real HTTP redirects on nginx, Netlify, Cloudflare and Vercel."
+description: "Send visitors of an old address to a page that exists: the Redirects screen, redirects when a page is deleted or renamed, permanent or temporary, and how Vercel, Netlify, Cloudflare and nginx answer them."
 ---
 
 You deleted a page. Search engines, old posts and that leaflet at the printer's did not get the memo. A redirect sends their visitors to a page that exists.
@@ -57,63 +57,62 @@ An old address may hold letters `a` to `z`, digits, dots, hyphens, underscores a
 
 `status` is one of the [types](#permanent-or-temporary), `301` when absent, also in a row you write by hand or add through the [API](dev-api.md): only the dialog starts at `307`. `createdAt` and `updatedAt` are written by the editor, `updatedAt` from the first change on; both may be left out of a row you write by hand. The list is one for the whole site: in another language, write the address with its prefix (`/de/alte-seite`).
 
-## What gets published
+## How your host answers
 
-With no setup, `astro build` writes a small page at each old address that sends the visitor on: at once when the redirect is permanent, after two seconds when it is temporary, which a new one is unless you change its type. The wait is how search engines tell the two apart without a status code. The page works on every static host, is `noindex`, names the new address as canonical and stays out of the sitemap. Nothing in your site's files has to change: the `bearminion()` integration adds the rows to Astro's [`redirects`](https://docs.astro.build/en/reference/configuration-reference/#redirects). An address already in your own `redirects` in `astro.config.ts` keeps your rule.
+A redirect is an answer from a server: "that moved, go there". A static site is a folder of files, so it is the host that has to give it. What you need to do depends on where the site runs:
 
-It is a page that says "go there", though, not an HTTP redirect with the type you chose: a folder of files cannot answer with a status code. For real ones, which also have no wait, have the build write the file your host reads.
+| Host | What to do | What visitors get |
+| --- | --- | --- |
+| Netlify | Nothing | A real redirect |
+| Cloudflare | Nothing | A real redirect |
+| Vercel | New sites: nothing. A site made before 1.30: run the command below once | A real redirect |
+| nginx | Include one file | A real redirect |
+| Anywhere else | Nothing | A short page that sends them on |
 
-In `astro dev` old addresses redirect at once, always with a `302`, so your browser does not remember them.
+### Netlify and Cloudflare
 
-## Real redirects from your host
+Their builds are recognised, and `astro build` writes the list into the `_redirects` file both read. If you have a `public/_redirects` of your own, it is kept: your rule wins for the same address, and the rest of yours come after the list.
 
-`siteRedirects(model, content)` gives the rows that work, checked and shortened like above: `{ from, sources, to, status }`. `sources` is the old address with and without a trailing slash, since many hosts compare addresses exactly.
+When the site is built elsewhere and uploaded (a CI job, `wrangler deploy` from your computer), say where it goes in `astro.config.ts`: `bearminion({ redirects: 'cloudflare', ... })`, or `'netlify'`.
 
-Hosts cap how many rules they take, and each redirect is two here, so check your host's limit for a list of many hundreds.
+Netlify knows `301` and `302` only, so a `308` is published there as `301` and a `307` as `302`. Cloudflare takes 2000 rules in a file and each redirect is two, with and without a trailing slash. What does not fit gets a page.
 
-In `astro.config.ts`, write the host's file after the build and turn off the pages, which are then not needed:
+### Vercel
+
+```sh
+npx bearminion add redirects
+```
+
+It writes `vercel.ts`, which new sites have from the start. Commit it. Vercel reads the file before each build and takes the list from `content/redirects.json`, up to 2048 redirects. What does not fit gets a page.
+
+- Vercel reads one config only. If the site has a `vercel.json`, the command writes nothing and shows what to put in a `vercel.ts` with your settings.
+- The file runs before the site's packages are installed, so it can import from Node only. An `import` from `bearminion` there stops the deploy.
+- It leaves out an old address where a page is again. The [online editor's](hosted-editor.md) project, which builds from the same repository, redirects nothing.
+
+### nginx
+
+Have the build write `location` lines to a file outside the published folder, and turn off the pages, which are then not needed. In `astro.config.ts`:
 
 ```ts
 import { writeFileSync } from 'node:fs'
 import { siteRedirects, siteRoutes } from 'bearminion'
 
-const hostRedirects: AstroIntegration = {
+const nginxRedirects: AstroIntegration = {
   name: 'site:redirects',
   hooks: {
-    'astro:build:done': ({ dir }) => {
+    'astro:build:done': () => {
       const lines = siteRedirects(contentModel, content).flatMap(({ sources, to, status }) =>
-        sources.map((from) => `${from} ${to} ${status}\n`),
+        sources.map((from) => `location = ${from} { return ${status} "${to}"; }\n`),
       )
-      writeFileSync(new URL('_redirects', dir), lines.join(''))
+      writeFileSync('redirects.nginx.conf', lines.join(''))
     },
   },
 }
 
 export default defineConfig({
   build: { format: 'directory', redirects: false },
-  integrations: [/* what is there already */ hostRedirects],
+  integrations: [/* what is there already */ nginxRedirects],
 })
-```
-
-### Netlify and Cloudflare
-
-The example above: both read `_redirects` from the published folder. Cloudflare takes all four types. Netlify does not take `307`, so write `301` and `302` there:
-
-```ts
-sources.map((from) => `${from} ${to} ${status === 302 || status === 307 ? 302 : 301}\n`)
-```
-
-If you have a `public/_redirects` of your own, add to it instead of writing over it.
-
-### nginx
-
-Write `location` lines to a file outside the published folder:
-
-```ts
-const lines = siteRedirects(contentModel, content).flatMap(({ sources, to, status }) =>
-  sources.map((from) => `location = ${from} { return ${status} "${to}"; }\n`),
-)
-writeFileSync('redirects.nginx.conf', lines.join(''))
 ```
 
 Include it in the site's `server` block, and reload nginx after each deploy (`nginx -s reload`): it reads the file only then.
@@ -125,25 +124,17 @@ server {
 }
 ```
 
-### Vercel
+`siteRedirects(model, content)` gives the rows that work, checked and shortened like above: `{ from, sources, to, status }`. `sources` is the old address with and without a trailing slash, since many hosts compare addresses exactly. Use it the same way for any other server.
 
-A build cannot write `vercel.json`: Vercel reads it before the build starts. A [`vercel.ts`](https://vercel.com/docs/project-configuration/vercel-ts) in the project root runs at build time instead. Use one or the other, so move what your `vercel.json` has into `config`:
+### Anywhere else
 
-```ts
-import { siteRedirects } from 'bearminion'
-import { loadContent } from 'bearminion/astro'
-import { contentModel } from './src/lib/content-model'
+On a host the build does not know, such as GitHub Pages, `astro build` writes a small page at each old address. The browser opens it and goes on to the new one: at once when the redirect is permanent, after two seconds when it is temporary. The wait is how search engines tell the two apart without a status code, and `307` and `302` are the same there, as are `308` and `301`. The page is `noindex`, names the new address as canonical and stays out of the sitemap.
 
-const content = loadContent('content', contentModel)
+The pages come from Astro's own [`redirects`](https://docs.astro.build/en/reference/configuration-reference/#redirects). An address already there in your `astro.config.ts` keeps your rule, on every host but Vercel, where `vercel.ts` answers first. With an Astro adapter, the adapter decides how they are sent.
 
-export const config = {
-  redirects: siteRedirects(contentModel, content).flatMap(({ sources, to, status }) =>
-    sources.map((source) => ({ source, destination: to, statusCode: status })),
-  ),
-}
-```
+### On your computer
 
-With `@astrojs/vercel` on the public site, the adapter makes real redirects from Astro's `redirects` by itself, but only for the address without a trailing slash unless `trailingSlash: 'always'` is set. `vercel.ts` covers both.
+`astro dev` answers old addresses with a `302` whatever the type, so your browser does not remember them.
 
 ## In the hosted editor
 

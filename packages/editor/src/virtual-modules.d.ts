@@ -8,6 +8,8 @@ declare module 'virtual:bearminion/editor' {
   export const slashPolicy: import('./public-path.js').SlashPolicy
   /** The release's sections, read from the registry when the editor was built. */
   export const releaseSections: import('./site-status.js').ReleaseSection[]
+  /** How the public site's redirects reach visitors, read from the project when the editor was built. */
+  export const redirectDelivery: import('./api-types.js').RedirectDelivery
   /** Loads the theme's preview renderer. `undefined` when the site has none. */
   export const preview: (() => Promise<import('./preview.js').ThemePreview>) | undefined
 }

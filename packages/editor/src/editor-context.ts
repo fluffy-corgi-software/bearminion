@@ -1,3 +1,4 @@
+import type { RedirectDelivery } from './api-types.js'
 import type { Alternate } from './routing.js'
 import type { SectionRegistry } from './model.js'
 import type { Collection } from './collections.js'
@@ -65,6 +66,8 @@ export interface EditorContext {
    * answers from the registered sections.
    */
   siteStatus?: () => Promise<SiteStatus>
+  /** How the site's redirects reach visitors. Local projects only; a hosted editor knows it from its build. */
+  redirectDelivery?: () => RedirectDelivery
   /** Commit changes, when `git` is on and the project is a local git work tree. */
   commits?: GitPort
   /** The file of the form handler `name` in the site, or `null` when there is none. Local projects only. */

@@ -66,7 +66,7 @@ import { fieldIssues, validateEditorPage, validateSite, type FieldIssue } from '
 import { assetRefs, describePageRef, describeSiteRef, missingAssetIssues } from './asset-paths.js'
 import { COMMIT_MESSAGE_LIMIT, GitError, NO_GIT } from './git-types.js'
 import { isProjectPath, isSha, VersionError, type VersionsPort } from './versions-types.js'
-import { buildSiteStatus, releaseCatalog } from './site-status.js'
+import { buildSiteStatus, builtRedirectDelivery, releaseCatalog } from './site-status.js'
 import { VERSION } from './version.js'
 import { PreviewUnavailableError } from './preview.js'
 import { isSystemPage, withoutOrphanSections } from './page.js'
@@ -1399,10 +1399,12 @@ async function movedRedirects(
 async function getRedirects(context: EditorContext, status = 200): Promise<Response> {
   const redirects = await readRedirects(context)
   if (redirects instanceof Response) return redirects
-  if (redirects.length === 0) return json(status, { redirects, issues: [] })
+  const delivery = context.redirectDelivery?.() ?? builtRedirectDelivery()
+  const extra = delivery === undefined ? {} : { delivery }
+  if (redirects.length === 0) return json(status, { redirects, issues: [], ...extra })
   const live = await publishedAddresses(context)
   if (live instanceof Response) return live
-  return json(status, { redirects, issues: redirectIssues(redirects, live) })
+  return json(status, { redirects, issues: redirectIssues(redirects, live), ...extra })
 }
 
 /**

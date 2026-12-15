@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import type { AstroIntegration } from 'astro'
 import { TEMPLATE_DOCS, staleTemplateProblems } from './hosted-template-check.js'
 import { slashPolicy } from './public-path.js'
+import { redirectDelivery } from './redirects-build.js'
 import type { ReleaseSection } from './site-status.js'
 
 const VIRTUAL_ID = 'virtual:bearminion/editor'
@@ -105,6 +106,7 @@ export function bearminionHostedEditor(options: HostedEditorIntegrationOptions):
                         `export const slashPolicy = ${JSON.stringify(slashPolicy(config))}`,
                         // The release's sections, for Site status: the server has no registry file to read.
                         `export const releaseSections = ${JSON.stringify(releaseSections())}`,
+                        `export const redirectDelivery = ${JSON.stringify(redirectDelivery(root, config))}`,
                         // Loaded on the first preview request, so a page load never pays for the renderer.
                         previewModule
                           ? `export const preview = () => import(${JSON.stringify(previewModule)}).then((module) => module.default)`

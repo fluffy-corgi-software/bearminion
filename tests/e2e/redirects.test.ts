@@ -67,6 +67,8 @@ describe('redirects', () => {
     await nav(page).getByRole('button', { name: 'Redirects' }).click()
     const screen = page.getByRole('main', { name: 'Redirects' })
     await screen.getByText('No redirects yet.').waitFor()
+    // The starter has vercel.ts, so nothing is left to set up there.
+    expect(await screen.locator('[data-redirect-delivery]').getAttribute('data-redirect-delivery')).toBe('ready')
     await screen.getByRole('button', { name: 'New redirect' }).click()
     let dialog = page.getByRole('dialog', { name: 'New redirect' })
     await dialog.getByRole('textbox', { name: 'From' }).fill('/summer-2024/')
@@ -210,5 +212,18 @@ describe('redirects', () => {
     expect(exists('dist/gone')).toBe(false)
     expect(log).toContain('Redirect left out, /gone to /nowhere: There is no published page at /nowhere.')
     expect(fs.readFileSync(path.join(site.root, 'dist/sitemap-0.xml'), 'utf8')).not.toContain('/offer/')
+  }, 120_000)
+
+  it('are a _redirects file instead of pages when Netlify builds the site', () => {
+    site.writeJson('content/redirects.json', { redirects: [{ from: '/summer-2024', to: '/about-us', status: 307 }] })
+    execFileSync(process.execPath, [path.join(site.root, 'node_modules/astro/bin/astro.mjs'), 'build'], {
+      cwd: site.root,
+      stdio: 'pipe',
+      env: { ...productionEnv(), NETLIFY: 'true' },
+    })
+    expect(fs.readFileSync(path.join(site.root, 'dist/_redirects'), 'utf8')).toBe(
+      '/summer-2024/ /about-us/ 302\n/summer-2024 /about-us/ 302\n',
+    )
+    expect(exists('dist/summer-2024')).toBe(false)
   }, 120_000)
 })

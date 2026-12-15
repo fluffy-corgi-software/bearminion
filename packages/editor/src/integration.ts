@@ -10,7 +10,15 @@ import { DEFAULT_CONTENT_DIR } from './model.js'
 import { API_PREFIX, resolveEditorContext, type BearminionOptions } from './options.js'
 import { PreviewUnavailableError, loadThemePreview, type SitePreviewHtml } from './preview.js'
 import { setSlashPolicy, slashPolicy } from './public-path.js'
-import { astroRedirects, createRedirectsMiddleware } from './redirects-build.js'
+import {
+  createRedirectsMiddleware,
+  planRedirects,
+  redirectDelivery,
+  redirectsHost,
+  writeRedirectsFile,
+  type RedirectsHost,
+} from './redirects-build.js'
+import type { SiteRedirect } from './redirects.js'
 import { contentReloadPlugin, dropEarlyReloadAfterSave } from './reload.js'
 import { missingRoutes, missingRoutesMessage, staleRouteFile, taxonomyWarnings } from './route-check.js'
 import { resolveDir } from './security.js'
@@ -28,7 +36,9 @@ export interface BearminionIntegration extends AstroIntegration {
  */
 export function bearminion(options: BearminionOptions): BearminionIntegration {
   /** Set once the config is final: the project root, and whether every page is written at build time. */
-  let project: { root: string; static: boolean } | undefined
+  let project: { root: string; static: boolean; build: { redirects?: boolean } } | undefined
+  /** The redirects for the host's `_redirects`, written once the pages are. */
+  let hostFile: { host: RedirectsHost; rules: SiteRedirect[] } | undefined
   return {
     name: 'bearminion',
     hooks: {
@@ -48,7 +58,9 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
           if (stale?.includes('add taxonomy --files-only')) throw new Error(stale)
           if (command === 'build') {
             const contentDir = resolveDir(rootPath(config.root), options.contentDir, DEFAULT_CONTENT_DIR)
-            const { redirects, skipped } = astroRedirects(options, contentDir, config)
+            const host = redirectsHost(config, options.redirects)
+            const { redirects, hosted, skipped } = planRedirects(options, contentDir, config, host)
+            if (host) hostFile = { host, rules: hosted }
             for (const line of skipped) logger.warn(`Redirect left out, ${line}`)
             if (Object.keys(redirects).length > 0) updateConfig({ redirects })
           }
@@ -75,11 +87,12 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
         injectScript('page', 'import "virtual:bearminion-editor"')
       },
       'astro:config:done'({ config }) {
-        project = { root: rootPath(config.root), static: config.output === 'static' }
+        project = { root: rootPath(config.root), static: config.output === 'static', build: { redirects: config.build?.redirects } }
         // The addresses routes hand to links (lists, page numbers, hreflang) take the form the build writes pages in.
         setSlashPolicy(slashPolicy(config))
       },
-      'astro:build:done'({ pages, logger }) {
+      'astro:build:done'({ dir, pages, logger }) {
+        if (hostFile) writeRedirectsFile(dir, hostFile.rules, hostFile.host)
         // A server build draws pages on request, so there is no list of written pages to hold the types against.
         if (!project?.static) return
         const contentDir = resolveDir(project.root, options.contentDir, DEFAULT_CONTENT_DIR)
@@ -94,6 +107,7 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
       },
       'astro:server:setup'({ server, logger }) {
         const context = resolveEditorContext(options, server.config.root)
+        context.redirectDelivery = () => redirectDelivery(context.root, { build: project?.build })
         const previewModule = options.previewModule ?? '/src/lib/render-preview.ts'
         const reloads = dropEarlyReloadAfterSave(server)
         server.middlewares.use(announceVideoChanges(server, context.videosDir))

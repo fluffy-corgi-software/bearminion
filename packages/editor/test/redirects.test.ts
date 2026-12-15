@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -9,7 +10,9 @@ import { loadContent } from '../src/load.js'
 import { defineLocales, resolveLocales } from '../src/locales.js'
 import { createMigrator } from '../src/migrate.js'
 import { API_PREFIX, type EditorContext } from '../src/options.js'
-import { astroRedirects, createRedirectsMiddleware } from '../src/redirects-build.js'
+import { VERCEL_SOURCE } from '../src/add/redirects.js'
+import { run } from '../src/command.js'
+import { createRedirectsMiddleware, planRedirects, redirectDelivery, redirectsHost, writeRedirectsFile } from '../src/redirects-build.js'
 import {
   addRedirect,
   cleanAddress,
@@ -375,10 +378,10 @@ describe('the build and the dev server', () => {
 
   it('hands them to Astro, under the rules of the config and never to the hosted editor', () => {
     const { contentDir } = seed(list)
-    const built = astroRedirects(model, contentDir, { trailingSlash: 'never', redirects: { '/older/': '/' } })
+    const built = planRedirects(model, contentDir, { trailingSlash: 'never', redirects: { '/older/': '/' } })
     expect(built.redirects).toEqual({ '/old': { status: 301, destination: '/team#x' }, '/tmp': { status: 302, destination: '/' } })
     expect(built.skipped).toHaveLength(2)
-    expect(astroRedirects(model, contentDir, { integrations: [{ name: 'bearminion:hosted-editor' }] }).redirects).toEqual({})
+    expect(planRedirects(model, contentDir, { integrations: [{ name: 'bearminion:hosted-editor' }] }).redirects).toEqual({})
   })
 
   it('publishes a 307 as a 302 where Astro writes a page, and as it is with an adapter', () => {
@@ -386,7 +389,7 @@ describe('the build and the dev server', () => {
       { from: '/a', to: '/team', status: 307 },
       { from: '/b', to: '/a', status: 308 },
     ])
-    const statuses = (config: object) => Object.values(astroRedirects(model, contentDir, config).redirects).map((item) => item.status)
+    const statuses = (config: object) => Object.values(planRedirects(model, contentDir, config).redirects).map((item) => item.status)
     expect(statuses({})).toEqual([302, 302])
     expect(statuses({ adapter: {} })).toEqual([307, 307])
   })
@@ -394,7 +397,7 @@ describe('the build and the dev server', () => {
   it('changes nothing for a site without the file', () => {
     const { contentDir } = seed()
     expect(loadContent(contentDir, model)).not.toHaveProperty('redirects')
-    expect(astroRedirects(model, contentDir, {})).toEqual({ redirects: {}, skipped: [] })
+    expect(planRedirects(model, contentDir, {})).toEqual({ redirects: {}, hosted: [], skipped: [] })
   })
 
   it('fails the load on a malformed file', () => {
@@ -418,5 +421,100 @@ describe('the build and the dev server', () => {
     expect(visit('/old', 'POST')).toBe('next')
     fs.rmSync(path.join(contentDir, 'redirects.json'))
     expect(visit('/old')).toBe('next')
+  })
+})
+
+describe('real redirects from the host', () => {
+  const folder = () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bearminion-host-'))
+    directories.push(dir)
+    return dir
+  }
+  const list = [{ from: '/a', to: '/team', status: 307 }, ...rows(['/b', '/team']), { from: '/c', to: '/', status: 308 }]
+
+  it('knows the host from its build, unless an adapter or the site says otherwise', () => {
+    expect(redirectsHost({}, undefined, {})).toBeUndefined()
+    expect(redirectsHost({}, undefined, { NETLIFY: 'true' })).toBe('netlify')
+    expect(redirectsHost({}, undefined, { WORKERS_CI: '1' })).toBe('cloudflare')
+    expect(redirectsHost({}, undefined, { CF_PAGES: '1' })).toBe('cloudflare')
+    expect(redirectsHost({}, 'cloudflare', {})).toBe('cloudflare')
+    expect(redirectsHost({}, 'pages', { NETLIFY: 'true' })).toBeUndefined()
+    expect(redirectsHost({ adapter: {} }, undefined, { NETLIFY: 'true' })).toBeUndefined()
+  })
+
+  it('writes _redirects in the codes the host takes, and no pages beside it', () => {
+    const { contentDir } = seed(list)
+    const plan = planRedirects(model, contentDir, {}, 'netlify')
+    expect(plan.redirects).toEqual({})
+    const dir = folder()
+    const url = new URL(`file://${dir}/`)
+    const read = () => fs.readFileSync(path.join(dir, '_redirects'), 'utf8')
+    writeRedirectsFile(url, plan.hosted, 'netlify')
+    expect(read()).toBe('/a/ /team/ 302\n/a /team/ 302\n/b/ /team/ 301\n/b /team/ 301\n/c/ / 301\n/c / 301\n')
+    // The site's own file: its rule for /b wins, and its catch-all stays last.
+    fs.writeFileSync(path.join(dir, '_redirects'), '# mine\n/b /elsewhere 302\n/* /index.html 200\n')
+    writeRedirectsFile(url, plan.hosted, 'cloudflare')
+    expect(read()).toBe('/a/ /team/ 307\n/a /team/ 307\n/c/ / 308\n/c / 308\n# mine\n/b /elsewhere 302\n/* /index.html 200\n')
+  })
+
+  it('leaves what does not fit in a Cloudflare file to pages', () => {
+    const { contentDir } = seed(rows(...Array.from({ length: 1005 }, (_, index): [string, string] => [`/old-${index}`, '/team'])))
+    const dir = folder()
+    fs.writeFileSync(path.join(dir, '_redirects'), '/mine /team 301\n')
+    const plan = planRedirects(model, contentDir, { publicDir: new URL(`file://${dir}/`) }, 'cloudflare')
+    expect([plan.hosted.length, Object.keys(plan.redirects).length]).toEqual([999, 6])
+  })
+
+  it('adds vercel.ts once, the file of the starter, and never beside another Vercel config', async () => {
+    const root = folder()
+    const add = async (...args: string[]) => {
+      const lines: string[] = []
+      const code = await run(['add', 'redirects', ...args, '--cwd', root], { log: (line) => lines.push(line) })
+      return [code, lines.join('\n')] as const
+    }
+    const file = path.join(root, 'vercel.ts')
+    expect((await add())[0]).toBe(1)
+    fs.writeFileSync(path.join(root, 'package.json'), '{}')
+    expect(redirectDelivery(root, {})).toBe('vercel')
+    expect(redirectDelivery(root, { build: { redirects: false } })).toBe('own')
+    expect((await add('--dry-run'))[0]).toBe(0)
+    expect(fs.existsSync(file)).toBe(false)
+    expect((await add())[0]).toBe(0)
+    expect(fs.readFileSync(file, 'utf8')).toBe(
+      fs.readFileSync(path.resolve(import.meta.dirname, '../../../templates/default/vercel.ts'), 'utf8'),
+    )
+    expect(fs.readFileSync(file, 'utf8')).toBe(VERCEL_SOURCE)
+    expect(redirectDelivery(root, {})).toBe('ready')
+    expect(await add()).toEqual([0, expect.stringContaining('Nothing to write')])
+    expect(await add('--host', 'netlify')).toEqual([0, expect.stringContaining('Nothing to add')])
+    expect((await add('--host', 'nginx'))[0]).toBe(1)
+    fs.renameSync(file, path.join(root, 'vercel.json'))
+    fs.writeFileSync(path.join(root, 'vercel.json'), '{ "cleanUrls": true }')
+    expect(await add()).toEqual([1, expect.stringContaining('its own vercel.json')])
+    expect(fs.existsSync(file)).toBe(false)
+  })
+
+  it('gives Vercel every row but those where a page is, from Node alone', async () => {
+    const context = seed([...list, ...rows(['/about', '/team'], ['/blog/first', '/team'], ['/de/kontakt', '/team'], ['/site', '/team'])])
+    const file = path.join(context.root, 'vercel.mjs')
+    const { transformWithOxc } = await import('vite')
+    fs.writeFileSync(file, (await transformWithOxc(VERCEL_SOURCE, 'vercel.ts')).code)
+    const load = (env: Record<string, string> = {}) =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          ['--input-type=module', '-e', `console.log(JSON.stringify((await import(${JSON.stringify(`file://${file}`)})).config))`],
+          { cwd: context.root, env: { PATH: process.env.PATH, ...env } },
+        ).toString(),
+      )
+    expect(load().redirects).toEqual([
+      { source: '/a{/}?', destination: '/team', statusCode: 307 },
+      { source: '/b{/}?', destination: '/team', statusCode: 301 },
+      { source: '/c{/}?', destination: '/', statusCode: 308 },
+      { source: '/site{/}?', destination: '/team', statusCode: 301 },
+    ])
+    expect(load({ BEARMINION_REPO: 'acme/site' })).toEqual({ redirects: [] })
+    fs.rmSync(path.join(context.contentDir, 'redirects.json'))
+    expect(load()).toEqual({ redirects: [] })
   })
 })

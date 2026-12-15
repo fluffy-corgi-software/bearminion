@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import type { RedirectList } from '../../api-types.js'
+import type { RedirectDelivery, RedirectList } from '../../api-types.js'
 import { publicPath } from '../../public-path.js'
 import { cleanAddress, DEFAULT_REDIRECT_STATUS, isTemporary, type RedirectStatus } from '../../redirects.js'
 import {
@@ -68,6 +68,31 @@ function RowDate({ row }: { row: RedirectRow }) {
   )
 }
 
+const HOST_DOCS = 'https://docs.bearminion.com/redirects/#how-your-host-answers'
+
+/**
+ * Whether visitors get a real redirect or a page that sends them on is up to the site's host, which the editor cannot
+ * see: it says what is known. Nothing for a site that writes its host's file itself.
+ */
+function DeliveryNote({ delivery }: { delivery: RedirectDelivery | undefined }) {
+  if (delivery === undefined || delivery === 'own') return null
+  return (
+    <p class="bm-hint" data-redirect-delivery={delivery}>
+      {delivery === 'ready' ? (
+        'Vercel, Netlify and Cloudflare answer these themselves.'
+      ) : (
+        <>
+          Netlify and Cloudflare answer these themselves. On Vercel, run <code>npx bearminion add redirects</code> once.
+        </>
+      )}{' '}
+      On any other host a short page sends visitors on.{' '}
+      <a href={HOST_DOCS} target="_blank" rel="noopener">
+        How hosts answer
+      </a>
+    </p>
+  )
+}
+
 /**
  * Old addresses and where each goes: a list like the pages', with a row added or changed in a dialog of its own and
  * written when that is saved.
@@ -75,6 +100,7 @@ function RowDate({ row }: { row: RedirectRow }) {
 export function RedirectsView() {
   const { ui } = useEditor()
   const [rows, setRows] = useState<RedirectRow[] | null>(null)
+  const [delivery, setDelivery] = useState<RedirectDelivery | undefined>(undefined)
   const [failure, setFailure] = useState('')
   const [query, setQuery] = useState('')
   const [broken, setBroken] = useState(false)
@@ -87,8 +113,10 @@ export function RedirectsView() {
 
   useEffect(() => {
     void getRedirects().then((result) => {
-      if (result.ok) setRows(rowsOf(result.value))
-      else setFailure([result.message, ...result.issues.map((issue) => issue.message)].join(' '))
+      if (result.ok) {
+        setRows(rowsOf(result.value))
+        setDelivery(result.value.delivery)
+      } else setFailure([result.message, ...result.issues.map((issue) => issue.message)].join(' '))
     })
   }, [])
 
@@ -148,6 +176,7 @@ export function RedirectsView() {
             </button>
           </div>
           <p class="bm-screen-file">content/redirects.json</p>
+          <DeliveryNote delivery={delivery} />
         </div>
       </header>
       {failure !== '' && (
