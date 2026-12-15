@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks'
-import { anchorSet, getAt, suggestPageSlug } from '../../draft.js'
+import { anchorSet, getAt, type PageDraft, suggestPageSlug } from '../../draft.js'
+import { isDraft } from '../../routing.js'
 import { DesignForm } from '../design-form.js'
 import { BrandLogoForm } from '../forms/brand-logo-form.js'
 import { FooterForm } from '../forms/footer-form.js'
@@ -84,6 +85,12 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
   }
   const archiveOf = ref.kind === 'archive' ? doc.taxonomies.value.find((item) => item.id === ref.taxonomy) : undefined
   const archiveTerm = archiveOf && doc.terms.value[archiveOf.id]?.find((item) => item.slug === page.slug)
+  // Renamed and not saved yet, with a public address to lose: a draft never had one.
+  const stored = doc.savedPageJson.value === '' ? null : (JSON.parse(doc.savedPageJson.value) as PageDraft)
+  const renamed =
+    ref.kind === 'entry' && doc.href.value !== null && stored !== null && !isDraft(stored) && page.slug !== doc.savedSlug.value
+      ? publicPath(doc.href.value)
+      : null
   async function refreshTerms(taxonomy: string) {
     const listed = await getTerms(taxonomy)
     if (listed.ok) doc.terms.value = { ...doc.terms.peek(), [taxonomy]: listed.value.terms }
@@ -126,6 +133,17 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
         onChange={(next) => edits.updatePage(next)}
         canRename={doc.renameRule.value.allowed}
         fixedReason={doc.renameRule.value.reason}
+        oldAddress={
+          renamed === null
+            ? undefined
+            : {
+                path: renamed,
+                redirect: doc.redirectOld.value,
+                onChange: (redirect) => {
+                  doc.redirectOld.value = redirect
+                },
+              }
+        }
         kind={documentKind(ref)}
         address={ref.kind === 'listing' || ref.kind === 'archive' ? location.pathname : (doc.href.value ?? undefined)}
         fields={ref.kind === 'listing' || ref.kind === 'archive' ? null : (doc.typeInfo.value?.fields ?? null)}

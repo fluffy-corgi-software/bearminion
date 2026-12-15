@@ -1,0 +1,341 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { handleEditorRequest } from '../src/api.js'
+import { multi, resolveTypes } from '../src/content-types.js'
+import { loadContent } from '../src/load.js'
+import { defineLocales, resolveLocales } from '../src/locales.js'
+import { createMigrator } from '../src/migrate.js'
+import { API_PREFIX, type EditorContext } from '../src/options.js'
+import { astroRedirects, createRedirectsMiddleware } from '../src/redirects-build.js'
+import {
+  addRedirect,
+  cleanAddress,
+  flattenRedirects,
+  redirectIssues,
+  redirectsSchema,
+  siteRedirects,
+  withoutTarget,
+} from '../src/redirects.js'
+import { stableStringify } from '../src/stable-json.js'
+import { createFileStore } from '../src/store.js'
+import { resolveTaxonomies } from '../src/taxonomies.js'
+import { defaultTheme } from '../src/theme.js'
+import { sectionRegistry, siteDefinition } from './starter.js'
+
+const directories: string[] = []
+afterEach(() => {
+  for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true })
+})
+
+const rows = (...list: [from: string, to: string][]) => list.map(([from, to]) => ({ from, to }))
+const live = (...paths: string[]) => new Set(['/', ...paths])
+const parse = (from: string, to: string) => redirectsSchema.safeParse({ redirects: [{ from, to }] })
+
+describe('a row', () => {
+  it('drops a trailing slash and keeps a query and an anchor', () => {
+    expect(parse('/old/', '/new/?a=1#team').data?.redirects).toEqual(rows(['/old', '/new?a=1#team']))
+    expect(parse('/old.html', 'https://example.com/x/').data?.redirects).toEqual(rows(['/old.html', 'https://example.com/x/']))
+  })
+
+  it.each(['old', '/', '//evil.com', '/a//b', '/a/../b', '/a b', '/a?b=1', '/blog/*', '/:slug', '/a;b', 'https://example.com/a'])(
+    'refuses the old address %s',
+    (from) => {
+      expect(parse(from, '/new').success).toBe(false)
+    },
+  )
+
+  // Each would change what a line of an nginx file or `_redirects` means, or leave http.
+  it.each([
+    'new',
+    '//evil.com',
+    'javascript:alert(1)',
+    '/a b',
+    '/a\nb',
+    '/a"; return 200',
+    '/$host',
+    '/a{b}',
+    'https://',
+    'https://x.com/\\a',
+  ])('refuses the new address %s', (to) => {
+    expect(parse('/old', to).success).toBe(false)
+  })
+
+  it('is the only one for its old address, with or without a slash', () => {
+    const parsed = redirectsSchema.safeParse({ redirects: rows(['/a', '/x'], ['/a/', '/y']) })
+    expect(parsed.error?.issues[0]?.path).toEqual(['redirects', 1, 'from'])
+  })
+
+  it('loses the site domain of a pasted link, and only that one', () => {
+    expect(cleanAddress(' https://site.com/old?a=1 ', 'https://site.com')).toBe('/old?a=1')
+    expect(cleanAddress('https://other.com/old', 'https://site.com')).toBe('https://other.com/old')
+    expect(cleanAddress('/old', '')).toBe('/old')
+  })
+})
+
+describe('the list against the published pages', () => {
+  it('names a live old address, a missing page and a circle', () => {
+    const list = rows(['/about', '/'], ['/a', '/gone'], ['/b', '/c'], ['/c', '/b'], ['/d', '/menu.pdf'], ['/e', 'https://example.com'])
+    expect(redirectIssues(list, live('/about')).map((issue) => issue.path)).toEqual([
+      'redirects.0.from',
+      'redirects.1.to',
+      'redirects.2.to',
+      'redirects.3.to',
+    ])
+  })
+
+  it('shortens a chain, and one temporary step makes it temporary', () => {
+    const list = [{ from: '/a', to: '/b' }, { from: '/b', to: '/c', status: 302 as const }, ...rows(['/c', '/new#x'])]
+    expect(flattenRedirects(list, live('/new'))).toEqual([
+      { from: '/a', to: '/new#x', status: 302 },
+      { from: '/b', to: '/new#x', status: 302 },
+      { from: '/c', to: '/new#x' },
+    ])
+  })
+
+  it('follows a page that moves and one that moves back', () => {
+    const moved = addRedirect(rows(['/a', '/b']), '/b', '/c')
+    expect(moved).toEqual(rows(['/a', '/c'], ['/b', '/c']))
+    expect(addRedirect(moved, '/c', '/b')).toEqual(rows(['/a', '/b'], ['/c', '/b']))
+  })
+
+  it('loses the rows that led to a page that is gone', () => {
+    expect(withoutTarget(rows(['/a', '/gone#x'], ['/b', '/new'], ['/c', 'https://x.com/gone']), '/gone')).toEqual(
+      rows(['/b', '/new'], ['/c', 'https://x.com/gone']),
+    )
+  })
+})
+
+const seo = (title: string) => ({ title, description: '', noindex: false, nofollow: false })
+const page = (slug: string, extra: Record<string, unknown> = {}) => ({ slug, title: slug, seo: seo(slug), sections: [], ...extra })
+const post = (slug: string, extra: Record<string, unknown> = {}) => page(slug, { fields: { date: '2026-12-01' }, ...extra })
+const model = {
+  sections: sectionRegistry,
+  site: siteDefinition,
+  types: { blog: multi({ fields: z.object({ date: z.iso.date() }), listing: {} }) },
+  locales: defineLocales({ default: 'en', list: ['en', 'de'] }),
+}
+
+function seed(redirects?: unknown): EditorContext {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bearminion-redirects-'))
+  directories.push(root)
+  const contentDir = path.join(root, 'content')
+  const uploadsDir = path.join(root, 'src/assets/uploads')
+  const videosDir = path.join(root, 'public/videos')
+  const pageRules = { rename: true, delete: true }
+  const context: EditorContext = {
+    root,
+    contentDir,
+    uploadsDir,
+    videosDir,
+    maxVideoBytes: 1,
+    maxImageBytes: 1,
+    imageConvert: null,
+    pageRules,
+    sections: sectionRegistry,
+    site: siteDefinition,
+    types: resolveTypes(model, pageRules),
+    taxonomies: resolveTaxonomies(model),
+    locales: resolveLocales(model),
+    store: createFileStore({ root, contentDir, uploadsDir, videosDir }),
+    migrator: createMigrator({ schemaVersion: 2, migrations: { 1: (document) => document } }),
+    theme: defaultTheme,
+    git: false,
+  }
+  const files: Record<string, unknown> = {
+    'site.json': { footer: { columns: [] }, header: { links: [] }, lang: 'en', name: 'Demo', seo: {}, url: 'https://bearminion.example' },
+    'pages/index.json': page('index'),
+    'pages/404.json': page('404'),
+    'pages/about.json': page('about'),
+    'pages/team.json': page('team'),
+    'pages/hidden.json': page('hidden', { status: 'draft' }),
+    'blog/first.json': post('first'),
+    'de/pages/index.json': page('index'),
+    'de/pages/kontakt.json': page('kontakt'),
+    'de/pages/team.json': page('team'),
+    ...(redirects === undefined ? {} : { 'redirects.json': { redirects } }),
+  }
+  for (const [key, value] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(contentDir, key)), { recursive: true })
+    fs.writeFileSync(path.join(contentDir, key), stableStringify(value))
+  }
+  return context
+}
+
+const has = (context: EditorContext, key: string) => fs.existsSync(path.join(context.contentDir, key))
+const stored = (context: EditorContext) =>
+  has(context, 'redirects.json') ? JSON.parse(fs.readFileSync(path.join(context.contentDir, 'redirects.json'), 'utf8')) : undefined
+
+interface Answer {
+  redirects: unknown[]
+  issues: { path: string; message: string }[]
+}
+
+async function call(context: EditorContext, method: string, route: string, body?: unknown) {
+  const response = await handleEditorRequest(
+    new Request(`http://localhost:4321${API_PREFIX}${route}`, {
+      method,
+      headers: { host: 'localhost:4321', 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    context,
+    { remoteAddress: '127.0.0.1' },
+  )
+  if (!response) throw new Error('not an API route')
+  return { status: response.status, body: (await response.json()) as Answer }
+}
+
+describe('GET and PUT /redirects', () => {
+  it('answers an empty list without a file, and writes one list for every language, unversioned', async () => {
+    const context = seed()
+    expect((await call(context, 'GET', '/redirects')).body).toEqual({ redirects: [], issues: [] })
+    const saved = await call(context, 'PUT', '/redirects?locale=de', { redirects: rows(['/old/', '/de/kontakt/'], ['/older', '/old']) })
+    expect(saved).toEqual({ status: 200, body: { redirects: rows(['/old', '/de/kontakt'], ['/older', '/de/kontakt']), issues: [] } })
+    expect(stored(context)).toEqual({ redirects: rows(['/old', '/de/kontakt'], ['/older', '/de/kontakt']) })
+    expect(has(context, 'de/redirects.json')).toBe(false)
+  })
+
+  it('refuses a published old address and a page that is missing or a draft, and writes nothing', async () => {
+    const context = seed()
+    const { status, body } = await call(context, 'PUT', '/redirects', {
+      redirects: rows(['/about', '/'], ['/a', '/nope'], ['/b', '/hidden'], ['/c', '/blog/first'], ['/d', '/blog']),
+    })
+    expect(status).toBe(400)
+    expect(body.issues.map((issue) => issue.path)).toEqual(['redirects.0.from', 'redirects.1.to', 'redirects.2.to'])
+    expect(stored(context)).toBeUndefined()
+  })
+
+  it('still lists rows that stopped working, with why', async () => {
+    const { body } = await call(seed(rows(['/about', '/team'])), 'GET', '/redirects')
+    expect(body.redirects).toHaveLength(1)
+    expect(body.issues[0]?.path).toBe('redirects.0.from')
+  })
+
+  it('says what is wrong with a broken file', async () => {
+    expect((await call(seed([{ from: 'x', to: '/' }]), 'GET', '/redirects')).status).toBe(422)
+  })
+})
+
+describe('deleting', () => {
+  it('adds the redirect with the delete, in one write, and takes older rows along', async () => {
+    const context = seed(rows(['/who', '/about']))
+    const apply = vi.spyOn(context.store, 'apply')
+    expect((await call(context, 'DELETE', `/pages/about?redirect=${encodeURIComponent('/team/')}`)).status).toBe(200)
+    expect(apply).toHaveBeenCalledTimes(1)
+    expect(has(context, 'pages/about.json')).toBe(false)
+    expect(stored(context)).toEqual({ redirects: rows(['/who', '/team'], ['/about', '/team']) })
+  })
+
+  it.each(['/about', '/nope', '/hidden', 'nope'])('deletes nothing when the address %s cannot be used', async (to) => {
+    const context = seed()
+    const { status, body } = await call(context, 'DELETE', `/pages/about?redirect=${encodeURIComponent(to)}`)
+    expect(status).toBe(400)
+    expect(body.issues[0]?.path).toBe('redirect')
+    expect(has(context, 'pages/about.json')).toBe(true)
+    expect(stored(context)).toBeUndefined()
+  })
+
+  it('uses the address of the entry in its type and language', async () => {
+    const context = seed()
+    expect((await call(context, 'DELETE', '/types/blog/entries/first?redirect=%2Fblog')).status).toBe(200)
+    expect((await call(context, 'DELETE', '/pages/kontakt?locale=de&redirect=%2Fde%2Fteam')).status).toBe(200)
+    expect(stored(context).redirects).toEqual(rows(['/blog/first', '/blog'], ['/de/kontakt', '/de/team']))
+  })
+
+  it('without a redirect drops the rows that led there and creates no file', async () => {
+    const context = seed(rows(['/who', '/about'], ['/x', '/team']))
+    await call(context, 'DELETE', '/pages/about')
+    expect(stored(context)).toEqual({ redirects: rows(['/x', '/team']) })
+    const plain = seed()
+    await call(plain, 'DELETE', '/pages/about')
+    expect(has(plain, 'redirects.json')).toBe(false)
+  })
+
+  it('is not stopped by an unrelated row that no longer works, or by a broken file when no redirect is asked for', async () => {
+    const context = seed(rows(['/x', '/nope']))
+    expect((await call(context, 'DELETE', '/pages/about?redirect=%2Fteam')).status).toBe(200)
+    const broken = seed([{ from: 'x' }])
+    expect((await call(broken, 'DELETE', '/pages/about?redirect=%2Fteam')).status).toBe(422)
+    expect((await call(broken, 'DELETE', '/pages/about')).status).toBe(200)
+  })
+})
+
+describe('renaming', () => {
+  const save = (context: EditorContext, from: string, slug: string, redirect?: boolean, extra = {}) =>
+    call(context, 'POST', '/save', { page: { from, document: page(slug, extra), ...(redirect === undefined ? {} : { redirect }) } })
+
+  it('redirects the old address when asked, there and back', async () => {
+    const context = seed()
+    expect((await save(context, 'about', 'about-us', true)).status).toBe(200)
+    expect(stored(context).redirects).toEqual(rows(['/about', '/about-us']))
+    expect((await call(context, 'POST', '/pages/about-us/rename', { slug: 'about', redirect: true })).status).toBe(200)
+    expect(stored(context).redirects).toEqual(rows(['/about-us', '/about']))
+  })
+
+  it('keeps older rows pointing at the page when not asked, and adds none', async () => {
+    const context = seed(rows(['/who', '/about']))
+    await save(context, 'about', 'about-us')
+    expect(stored(context).redirects).toEqual(rows(['/who', '/about-us']))
+  })
+
+  it('adds none for a draft, which had no public address', async () => {
+    const context = seed()
+    expect((await save(context, 'hidden', 'secret', true, { status: 'draft' })).status).toBe(200)
+    expect(has(context, 'redirects.json')).toBe(false)
+  })
+})
+
+describe('the build and the dev server', () => {
+  const list = [
+    ...rows(['/old', '/team#x'], ['/older', '/old'], ['/about', '/team'], ['/bad', '/gone']),
+    { from: '/tmp', to: '/', status: 302 },
+  ]
+
+  it('gives each host the address with and without a slash, and leaves out what cannot work', () => {
+    const { contentDir } = seed(list)
+    expect(siteRedirects(model, loadContent(contentDir, model))).toEqual([
+      { from: '/old/', sources: ['/old/', '/old'], to: '/team/#x', status: 301 },
+      { from: '/older/', sources: ['/older/', '/older'], to: '/team/#x', status: 301 },
+      { from: '/tmp/', sources: ['/tmp/', '/tmp'], to: '/', status: 302 },
+    ])
+  })
+
+  it('hands them to Astro, under the rules of the config and never to the hosted editor', () => {
+    const { contentDir } = seed(list)
+    const built = astroRedirects(model, contentDir, { trailingSlash: 'never', redirects: { '/older/': '/' } })
+    expect(built.redirects).toEqual({ '/old': { status: 301, destination: '/team#x' }, '/tmp': { status: 302, destination: '/' } })
+    expect(built.skipped).toHaveLength(2)
+    expect(astroRedirects(model, contentDir, { integrations: [{ name: 'bearminion:hosted-editor' }] }).redirects).toEqual({})
+  })
+
+  it('changes nothing for a site without the file', () => {
+    const { contentDir } = seed()
+    expect(loadContent(contentDir, model)).not.toHaveProperty('redirects')
+    expect(astroRedirects(model, contentDir, {})).toEqual({ redirects: {}, skipped: [] })
+  })
+
+  it('fails the load on a malformed file', () => {
+    const { contentDir } = seed([{ from: 'x', to: '/' }])
+    expect(() => loadContent(contentDir, model)).toThrow(/redirects\.json/)
+  })
+
+  it('answers old addresses in dev from the file as it is now', () => {
+    const { contentDir } = seed(list)
+    const handle = createRedirectsMiddleware(model, contentDir)
+    const visit = (url: string, method = 'GET') => {
+      const headers: Record<string, string> = {}
+      const response = { statusCode: 200, setHeader: (name: string, value: string) => (headers[name] = value), end: vi.fn() }
+      const next = vi.fn()
+      handle({ method, url }, response, next)
+      return next.mock.calls.length > 0 ? 'next' : [response.statusCode, headers.location]
+    }
+    expect(visit('/older?a=1')).toEqual([302, '/team/#x'])
+    expect(visit('/tmp/?a=1')).toEqual([302, '/?a=1'])
+    expect(visit('/about')).toBe('next')
+    expect(visit('/old', 'POST')).toBe('next')
+    fs.rmSync(path.join(contentDir, 'redirects.json'))
+    expect(visit('/old')).toBe('next')
+  })
+})

@@ -24,6 +24,8 @@ export function createDocumentStore() {
   const savedSiteJson = signal('')
   /** Slug of the page file on disk. The draft's own slug differs while a rename or a new home page is pending. */
   const savedSlug = signal('index')
+  /** With a changed slug: whether the save sends the old address to the new one. */
+  const redirectOld = signal(true)
   /** Which document is open: an entry of a content type, a single, or a type's listing page. */
   const ref = signal<DocumentRef>({ type: 'pages', kind: 'entry' })
   /** The site's content types. Empty until loaded, and on an API from before content types. */
@@ -142,6 +144,7 @@ export function createDocumentStore() {
     savedPageJson,
     savedSiteJson,
     savedSlug,
+    redirectOld,
     ref,
     types,
     taxonomies,

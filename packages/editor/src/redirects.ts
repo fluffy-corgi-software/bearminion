@@ -1,0 +1,216 @@
+import { z } from 'zod'
+import { currentSlashPolicy, publicPath, type SlashPolicy } from './public-path.js'
+import { normalizePath, siteRoutes, type RoutesModel, type SiteContent } from './routing.js'
+import type { FieldIssue } from './validate.js'
+
+/*
+ * Redirects: old addresses of the site and where each goes now, in `content/redirects.json`. One list for the whole
+ * site, whatever its languages. Pure: no Node, Astro or Vite imports, so the build, the editor API and the editor
+ * itself share the same rules.
+ */
+
+/** The store key of the list. */
+export const REDIRECTS_KEY = 'redirects.json'
+
+/** One row of `redirects.json`. */
+export interface Redirect {
+  /** An address on this site, without a trailing slash: `/old-page`. */
+  from: string
+  /** Where it goes: an address on this site (`/new-page`, `/new-page#team`) or a whole URL. */
+  to: string
+  /** `302` for a move that is temporary. Absent means `301`. */
+  status?: 301 | 302
+}
+
+// Only characters that mean the same to every host. `:`, `*` and `(` start a pattern in `_redirects` and `vercel.json`.
+const FROM = /^(?:\/[A-Za-z0-9._~-]+)+$/
+// Quotes, backslashes, braces, `$` and `;` would end or change a line of an nginx file, whitespace one of `_redirects`.
+const UNSAFE_TO = /[\s"'`\\$;{}<>]/
+const FILE = /\.[a-z0-9]+$/i
+
+const isFile = (path: string): boolean => FILE.test(path.slice(path.lastIndexOf('/')))
+const hasDots = (path: string): boolean => path.split('/').some((part) => part === '.' || part === '..')
+/** True for an address on this site, false for a whole URL. */
+const isInternal = (to: string): boolean => to.startsWith('/')
+
+/** The page an internal `to` opens, without its query, anchor and trailing slash. */
+export function targetPath(to: string): string {
+  return normalizePath(to.replace(/[?#].*$/, ''))
+}
+
+/** What a person typed as an address: trimmed, and without the site's own domain when they pasted a whole link to it. */
+export function cleanAddress(value: string, siteUrl = ''): string {
+  const typed = value.trim()
+  try {
+    const url = new URL(typed)
+    if (siteUrl !== '' && url.origin === new URL(siteUrl).origin) return `${url.pathname}${url.search}${url.hash}`
+  } catch {
+    // Not a whole link: the address as typed.
+  }
+  return typed
+}
+
+const fromSchema = z
+  .string()
+  .trim()
+  .transform(normalizePath)
+  .refine((from) => FROM.test(from) && !hasDots(from), {
+    message: 'Use an address on this site, such as /old-page: letters, digits, dots, hyphens and slashes.',
+  })
+
+const toSchema = z
+  .string()
+  .trim()
+  .refine(
+    (to) => {
+      if (UNSAFE_TO.test(to)) return false
+      if (isInternal(to)) return !to.startsWith('//') && !hasDots(targetPath(to))
+      return /^https?:\/\//i.test(to) && URL.canParse(to)
+    },
+    { message: 'Use an address on this site, such as /new-page, or a whole link starting with https://.' },
+  )
+  .transform((to) => {
+    if (!isInternal(to)) return to
+    const path = to.replace(/[?#].*$/, '')
+    return `${normalizePath(path)}${to.slice(path.length)}`
+  })
+
+const redirectSchema = z
+  .object({ from: fromSchema, to: toSchema, status: z.union([z.literal(301), z.literal(302)]).optional() })
+  .strict()
+  .transform(({ from, to, status }): Redirect => ({ from, to, ...(status === 302 ? { status } : {}) }))
+
+/** `redirects.json`: every row well formed, and one row per old address. Whether the addresses exist is {@link redirectIssues}. */
+export const redirectsSchema = z
+  .object({ redirects: z.array(redirectSchema).max(2000) })
+  .strict()
+  .superRefine(({ redirects }, context) => {
+    const seen = new Set<string>()
+    for (const [index, { from }] of redirects.entries()) {
+      if (seen.has(from))
+        context.addIssue({ code: 'custom', path: ['redirects', index, 'from'], message: `${from} is already in the list.` })
+      seen.add(from)
+    }
+  })
+
+type Problem = 'live' | 'loop' | 'missing'
+
+interface Checked {
+  redirect: Redirect
+  problem?: Problem
+}
+
+/**
+ * Follows each row to where it finally ends (`/a` to `/b` to `/c` becomes `/a` to `/c`) and says why a row cannot
+ * work: a published page has the old address, the rows go round in a circle, or the last one ends at no page.
+ */
+function checkRedirects(list: readonly Redirect[], live: ReadonlySet<string>): Checked[] {
+  const bySource = new Map(list.map((item) => [item.from, item] as const))
+  return list.map((item) => {
+    if (live.has(item.from)) return { redirect: item, problem: 'live' }
+    const seen = new Set([item.from])
+    let { to } = item
+    let temporary = item.status === 302
+    while (isInternal(to)) {
+      const path = targetPath(to)
+      if (live.has(path)) break
+      if (seen.has(path)) return { redirect: item, problem: 'loop' }
+      const next = bySource.get(path)
+      // A file (`/menu.pdf`) is not a page, so nothing here knows whether it exists.
+      if (!next) return isFile(path) ? { redirect: flat(item, to, temporary) } : { redirect: item, problem: 'missing' }
+      seen.add(path)
+      to = next.to
+      temporary ||= next.status === 302
+    }
+    return { redirect: flat(item, to, temporary) }
+  })
+}
+
+const flat = ({ from }: Redirect, to: string, temporary: boolean): Redirect => ({ from, to, ...(temporary ? { status: 302 } : {}) })
+
+function explain({ redirect: { from, to }, problem }: Checked): { field: 'from' | 'to'; message: string } | null {
+  if (problem === 'live') return { field: 'from', message: `${from} is a published page, so it cannot redirect.` }
+  if (problem === 'loop') return { field: 'to', message: `${from} ends up back at itself.` }
+  if (problem === 'missing') return { field: 'to', message: `There is no published page at ${targetPath(to)}.` }
+  return null
+}
+
+/** What is wrong with the rows, given the addresses of the published pages, as field issues (`redirects.0.to`). */
+export function redirectIssues(list: readonly Redirect[], live: ReadonlySet<string>): FieldIssue[] {
+  return checkRedirects(list, live).flatMap((item, index) => {
+    const found = explain(item)
+    return found ? [{ path: `redirects.${index}.${found.field}`, message: found.message }] : []
+  })
+}
+
+/** The rows with chains shortened. A row that cannot work stays as it is. */
+export function flattenRedirects(list: readonly Redirect[], live: ReadonlySet<string>): Redirect[] {
+  return checkRedirects(list, live).map((item) => item.redirect)
+}
+
+/** The list after the page at `from` is gone for good: rows that led to it go with it. */
+export function withoutTarget(list: readonly Redirect[], from: string): Redirect[] {
+  return list.filter((item) => !isInternal(item.to) || targetPath(item.to) !== from)
+}
+
+/** The list after `from` moved to `to`: rows that led to `from` lead to `to`, and none starts where the page now is. */
+export function retarget(list: readonly Redirect[], from: string, to: string): Redirect[] {
+  return list
+    .filter((item) => !isInternal(to) || item.from !== targetPath(to))
+    .map((item) => (isInternal(item.to) && targetPath(item.to) === from ? { ...item, to } : item))
+}
+
+/** {@link retarget}, with a row for `from` itself. */
+export function addRedirect(list: readonly Redirect[], from: string, to: string): Redirect[] {
+  return [...retarget(list, from, to).filter((item) => item.from !== from), { from, to }]
+}
+
+/** One redirect as a host needs it: {@link siteRedirects}. */
+export interface SiteRedirect {
+  /** The old address in the form the site publishes its pages: `/old-page/`, or `/old-page`. */
+  from: string
+  /** The old address with and without a trailing slash, for a host that compares addresses exactly. */
+  sources: string[]
+  /** Where it goes, in the form the site publishes its pages, or a whole URL. */
+  to: string
+  status: 301 | 302
+}
+
+/** {@link siteRedirects}, and a line for the build log for each row it leaves out. */
+export function resolveRedirects(
+  model: RoutesModel,
+  content: SiteContent & { redirects?: readonly Redirect[] },
+  options: { drafts?: boolean; slash?: SlashPolicy } = {},
+): { redirects: SiteRedirect[]; skipped: string[] } {
+  const list = content.redirects ?? []
+  if (list.length === 0) return { redirects: [], skipped: [] }
+  const slash = options.slash ?? currentSlashPolicy()
+  const live = new Set(siteRoutes(model, content, options.drafts ? { drafts: true } : {}).map((route) => route.path))
+  const redirects: SiteRedirect[] = []
+  const skipped: string[] = []
+  for (const item of checkRedirects(list, live)) {
+    const found = explain(item)
+    if (found) {
+      skipped.push(`${item.redirect.from} to ${item.redirect.to}: ${found.message}`)
+      continue
+    }
+    const { from, to, status } = item.redirect
+    const published = publicPath(from, slash)
+    redirects.push({
+      from: published,
+      sources: [...new Set([published, from, ...(isFile(from) ? [] : [`${from}/`])])],
+      to: publicPath(to, slash),
+      status: status ?? 301,
+    })
+  }
+  return { redirects, skipped }
+}
+
+/**
+ * The redirects of the site, checked against its published pages and with chains shortened, for writing the file your
+ * host reads (nginx, `_redirects`). `content` is what `loadContent()` returned. A row that cannot work is left out: a
+ * published page always wins over a redirect from its address, and nothing is sent to a page that is gone.
+ */
+export function siteRedirects(model: RoutesModel, content: SiteContent & { redirects?: readonly Redirect[] }): SiteRedirect[] {
+  return resolveRedirects(model, content).redirects
+}

@@ -9,7 +9,7 @@ export function useDialogFocus(root: { current: HTMLDivElement | null }) {
     dialog?.querySelector<HTMLButtonElement>('.bm-primary')?.focus()
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Tab' || !dialog) return
-      const items = [...dialog.querySelectorAll<HTMLElement>('button')]
+      const items = [...dialog.querySelectorAll<HTMLElement>('button, input')]
       if (items.length === 0) return
       const rootNode = dialog.getRootNode()
       const active = rootNode instanceof ShadowRoot ? rootNode.activeElement : document.activeElement
@@ -63,6 +63,7 @@ function AlertHead({
 export function ConfirmDialog({
   label,
   body,
+  extra,
   note,
   tone,
   icon,
@@ -73,6 +74,8 @@ export function ConfirmDialog({
 }: {
   label: string
   body: ComponentChildren
+  /** Block content under the body, such as a field that belongs to the question. */
+  extra?: ComponentChildren
   note?: string
   tone: 'warn' | 'danger' | 'neutral'
   icon: IconName
@@ -92,7 +95,7 @@ export function ConfirmDialog({
       ref={root}
       style="top:24%;left:50%;transform:translateX(-50%);"
     >
-      <AlertHead tone={tone} icon={icon} title={label} body={body} note={note} onClose={onCancel} />
+      <AlertHead tone={tone} icon={icon} title={label} body={body} note={note} extra={extra} onClose={onCancel} />
       <div class="bm-actions">
         <button type="button" class={danger ? 'bm-primary bm-danger' : 'bm-primary'} onClick={onConfirm}>
           {confirmLabel}

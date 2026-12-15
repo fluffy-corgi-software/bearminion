@@ -37,6 +37,8 @@ Open the address it prints and click any text to edit it. [Getting started](gett
   The JSON the editor writes, for editing by hand or by script, and how it is migrated.
 - **[Locales](locales.md)**\
   More than one language, with a language switcher and pages that can exist in one language only.
+- **[Redirects](redirects.md)**\
+  Send old addresses to pages that exist, by hand or when a page is deleted or renamed.
 
 ## Add to your site
 

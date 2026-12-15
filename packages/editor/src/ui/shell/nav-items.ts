@@ -74,6 +74,7 @@ export function navGroups(
         { view: 'site', label: 'Site', icon: 'globe' },
         { view: 'design', label: 'Design', icon: 'palette' },
         { view: 'seo', label: 'SEO', icon: 'search' },
+        { view: 'redirects', label: 'Redirects', icon: 'corner-down-right' },
       ],
     },
     { label: 'Developer', items: [{ view: 'status', label: 'Site status', icon: 'info' }] },

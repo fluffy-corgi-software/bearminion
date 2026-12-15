@@ -95,7 +95,7 @@ The left column has four groups, and a fifth, **Taxonomies**, on a site that dec
 | Content | **Pages**, then one item for every multi content type the site declares (see [Content types](content-types.md)), then **Media** and **[History](#history)**. Each content item shows how many documents it has |
 | Taxonomies | One item per [taxonomy](taxonomies.md) (Categories, Tags), with how many terms it has. Only on a site that declares taxonomies |
 | Layout | **Navigation**, **Footer** |
-| Settings | **Site**, **Design**, **SEO** |
+| Settings | **Site**, **Design**, **SEO**, **[Redirects](#redirects)** |
 | Developer | **[Site status](#site-status)** |
 
 An item opens its [full-screen view](#full-screen-views) over the page. On the page, the content type of the open document is highlighted. **Collapse** at the bottom (Ctrl+\\ or Cmd+\\) turns the column into an icon rail with a tooltip on each icon. The choice is kept in `localStorage` as `bearminion:shell-nav-open`.
@@ -124,7 +124,7 @@ It starts at 352px. Drag its left edge, use the arrow keys on it (16px a step, H
 
 #### Page
 
-**Title and slug.** A rename is applied on save. The home page is a fixed page at `/`: it has no slug to change and no other page can take its place, so to change what visitors see first, edit its sections. A new page's slug is made from its title as you type it (accents are dropped, so `Łódź` becomes `lodz`, and an existing slug gets a number), until you edit the slug yourself. Changing a title later never changes the slug. A site whose addresses must not change can lock this with `pages: { rename: false, delete: false }` in the `bearminion()` options: the slug field becomes read-only and Delete is hidden. Creating pages and editing their content still work. See [Integration](integration.md).
+**Title and slug.** A rename is applied on save, and on a published page **Redirect … to the new address** keeps the old one working ([Redirects](redirects.md)). The home page is a fixed page at `/`: it has no slug to change and no other page can take its place, so to change what visitors see first, edit its sections. A new page's slug is made from its title as you type it (accents are dropped, so `Łódź` becomes `lodz`, and an existing slug gets a number), until you edit the slug yourself. Changing a title later never changes the slug. A site whose addresses must not change can lock this with `pages: { rename: false, delete: false }` in the `bearminion()` options: the slug field becomes read-only and Delete is hidden. Creating pages and editing their content still work. See [Integration](integration.md).
 
 **Status.** Published or Draft. A draft is left out of `astro build`, the listings and the sitemap, and still shows in `astro dev` and the editor. Published is the default and is stored as no `status` at all, so files from before this setting read as published. The home and 404 pages, singles and listing pages are always published. A content type with its own `draft` field keeps using that field instead.
 
@@ -193,7 +193,7 @@ A content listing, Media and the settings screens cover the page and the inspect
 - **Search** matches the title and the slug.
 - **All, Published, Draft, Unsaved** filter by status, each with a count. Unsaved is the document open on the page while it has unsaved changes.
 - Click a column header to sort by it. The default is Last updated, newest first. The time is the file's, so it shows what changed on disk.
-- Hover a row for **Edit**, **Duplicate** (a draft copy called “… (copy)” at `<slug>-copy`), **View** (the page in a new tab) and **Delete**. Select rows with their checkboxes for a bar that acts on all of them: **Publish**, **Unpublish** and **Delete**. Publish and Unpublish write each selected file at once (the status, or the type's own `draft` field) and leave out the home and 404 pages, singles and listing pages, which are always published, and the open document, whose status is changed on its Page tab. The home and 404 pages, singles, listing pages and the open document are never deleted, and a type that turns deleting off has no Delete at all. Deleting asks first and removes the file at once, not on the next save.
+- Hover a row for **Edit**, **Duplicate** (a draft copy called “… (copy)” at `<slug>-copy`), **View** (the page in a new tab) and **Delete**. Select rows with their checkboxes for a bar that acts on all of them: **Publish**, **Unpublish** and **Delete**. Publish and Unpublish write each selected file at once (the status, or the type's own `draft` field) and leave out the home and 404 pages, singles and listing pages, which are always published, and the open document, whose status is changed on its Page tab. The home and 404 pages, singles, listing pages and the open document are never deleted, and a type that turns deleting off has no Delete at all. Deleting asks first and removes the file at once, not on the next save. For published entries the same dialog asks about the old address: **Skip**, or **Add redirect** to send its visitors to another page.
 - Ten rows a page.
 
 A listing page and a single are marked `listing` and `single`: their content is edited like any page, but their address is set in the content model. A listing page also has a **Description**, shown under its title above the list; its sections come under the list. On a term's archive address the editor opens the taxonomy's **archive template**: its sections (under the list) and shared SEO apply to every term's archive, while the title and description are the term's, edited under Taxonomies. See [Taxonomies](taxonomies.md). Unsaved drafts, undo steps and saved versions are kept per document, so the page `contact` and the post `contact` never mix.
@@ -339,6 +339,10 @@ A site created before these switches existed keeps working as it was: the switch
    ```
 
 Page status needs no change in your files: drafts are left out by `siteRoutes`, which the starter's routes and sitemap already use.
+
+#### Redirects
+
+Old addresses of the site and where each goes now, one row each, in `content/redirects.json`. **Add redirect** adds a row, the bin removes one, and the editor's **Save** (⌘S) writes the list; leaving with changes asks first. **To** suggests the published pages. A row that cannot work (its old address is a published page, or its new one is no page) is marked with the reason and not saved. Redirects are published with the next build. See [Redirects](redirects.md).
 
 ### Viewport
 

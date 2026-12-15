@@ -4237,6 +4237,23 @@ details[open] > summary .bm-chevron {
 .bm-col-translations {
   width: 136px;
 }
+/* Redirects: two address fields side by side, each with its own error under it. */
+.bm-table-redirects {
+  min-width: 560px;
+}
+.bm-table-redirects tbody .bm-td {
+  vertical-align: top;
+}
+.bm-table-redirects .bm-error {
+  margin-top: 6px;
+}
+.bm-col-remove {
+  width: 60px;
+}
+.bm-delete-redirect {
+  gap: 12px;
+  margin: 8px 0 4px;
+}
 /*
  * The title keeps a fixed, wide column: the address (or a term's slug) has no width and takes what is left, so it is
  * the one that shortens, with an ellipsis. Below the table's min-width the table scrolls sideways instead.

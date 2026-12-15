@@ -11,6 +11,7 @@ import type {
   EntryListItem,
   GitInfo,
   PageListItem,
+  RedirectList,
   RestoreResult,
   SiteStatus,
   SaveRequest,
@@ -105,8 +106,16 @@ export const createEntry = (type: string, body: CreatePageRequest) => request<Pa
 export const getEntry = (type: string, slug: string) => request<PageDraft>(`${entriesPath(type)}/${segment(slug)}`)
 export const putEntry = (type: string, slug: string, page: PageDraft) =>
   request<PageDraft>(`${entriesPath(type)}/${segment(slug)}`, sendJson('PUT', page))
-export const deleteEntry = (type: string, slug: string) =>
-  request<{ deleted: true; slug: string }>(`${entriesPath(type)}/${segment(slug)}`, { method: 'DELETE' })
+/** Delete an entry; with `redirect`, its address leads there from then on. */
+export const deleteEntry = (type: string, slug: string, redirect?: string) =>
+  request<{ deleted: true; slug: string }>(
+    `${entriesPath(type)}/${segment(slug)}${redirect === undefined ? '' : `?redirect=${segment(redirect)}`}`,
+    { method: 'DELETE' },
+  )
+
+/** The site's redirects, the same list in every language. */
+export const getRedirects = () => request<RedirectList>('/redirects')
+export const putRedirects = (redirects: RedirectList['redirects']) => request<RedirectList>('/redirects', sendJson('PUT', { redirects }))
 
 /** Validate and write the page (with any rename or move to home) and the site together. */
 export const saveDraft = (body: SaveRequest<PageDraft, SiteDraft>) =>

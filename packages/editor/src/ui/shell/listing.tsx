@@ -15,16 +15,20 @@ import {
   statusCounts,
 } from '../../shell.js'
 import { publicPath } from '../../public-path.js'
+import { cleanAddress } from '../../redirects.js'
 import { TranslationCell } from './languages.js'
 import { createEntry, deleteEntry, getEntry, putEntry } from '../api-client.js'
 import { ConfirmDialog, DialogClose } from '../dialogs/dialog.js'
 import { documentHref, NewDocumentForm } from '../forms/pages-form.js'
+import { Segmented } from '../forms/segmented.js'
 import { hasDraftField } from '../forms/type-fields-form.js'
 import { Icon } from '../icons.js'
 import { ScrollLock } from '../scroll-lock.js'
+import { text } from '../shared.js'
 import { useEditor } from '../state/editor.js'
 import type { Catalog, PageSummary } from '../types.js'
 import { isPagesListed } from './nav-items.js'
+import { AddressOptions } from './redirects-view.js'
 
 const FILTERS: readonly { id: ListingFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -144,13 +148,22 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
     await session.load()
   }
 
-  async function remove(list: PageSummary[]) {
-    setPending(null)
+  /**
+   * Deletes the entries one by one; with `redirect`, the address of each published one leads there. Gives back why the
+   * address was refused when nothing was deleted yet, so the dialog can stay open for another.
+   */
+  async function remove(list: PageSummary[], redirect?: string): Promise<string | undefined> {
     const failed: string[] = []
-    for (const item of list) {
-      const result = await deleteEntry(item.type ?? 'pages', item.slug)
-      if (!result.ok) failed.push(`${item.title}: ${result.message}`)
+    // Drafts last: the first answer about the address then comes before anything is deleted.
+    const ordered = redirect === undefined ? list : [...list].sort((a, b) => Number(a.draft === true) - Number(b.draft === true))
+    for (const [index, item] of ordered.entries()) {
+      const result = await deleteEntry(item.type ?? 'pages', item.slug, item.draft ? undefined : redirect)
+      if (result.ok) continue
+      const refused = result.issues.find((issue) => issue.path === 'redirect')
+      if (index === 0 && refused) return refused.message
+      failed.push(`${item.title}: ${refused?.message ?? result.message}`)
     }
+    setPending(null)
     setSelected(new Set())
     if (failed.length > 0)
       ui.toasts.error(failed.length === 1 ? 'Could not delete one item.' : `Could not delete ${failed.length} items.`, { lines: failed })
@@ -495,28 +508,120 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
           }}
         >
           <ScrollLock />
-          <ConfirmDialog
-            label={pending.items.length === 1 ? `Delete ${noun}` : `Delete ${pending.items.length} ${pagesType ? 'pages' : 'entries'}`}
-            body={
-              pending.items.length === 1 ? (
-                <>
-                  Delete <strong>{pending.items[0]?.title}</strong> and its file?
-                </>
-              ) : (
-                <>Delete {pending.items.map((item) => item.title).join(', ')} and their files?</>
-              )
-            }
-            note="The file is removed from disk now, not on the next save. Links to it will stop working."
-            tone="danger"
-            icon="trash"
-            confirmLabel="Delete"
-            danger
-            onConfirm={() => void remove(pending.items)}
-            onCancel={() => setPending(null)}
-          />
+          <DeleteDialog items={pending.items} noun={noun} onDelete={remove} onCancel={() => setPending(null)} />
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * Deleting entries, and in the same step what happens to their addresses: nothing, or a redirect. One question and one
+ * write, so a deleted page is never published without the redirect meant for it. Drafts have no public address to keep.
+ */
+function DeleteDialog({
+  items,
+  noun,
+  onDelete,
+  onCancel,
+}: {
+  items: PageSummary[]
+  noun: 'page' | 'entry'
+  onDelete: (items: PageSummary[], redirect?: string) => Promise<string | undefined>
+  onCancel: () => void
+}) {
+  const { doc } = useEditor()
+  const [redirect, setRedirect] = useState(false)
+  const [to, setTo] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const one = items.length === 1 ? items[0] : undefined
+  const published = items.filter((item) => !item.draft)
+
+  async function confirm() {
+    if (busy) return
+    const target = cleanAddress(to, text(doc.site.peek()?.url))
+    if (redirect && target === '') {
+      setError('Enter the address to send visitors to, or choose Skip.')
+      return
+    }
+    // Deleted with the rest a moment later, when the server has already agreed to the first.
+    const path = target.replace(/[?#].*$/, '')
+    if (redirect && items.some((item) => publicPath(documentHref(item)) === publicPath(path))) {
+      setError(one ? 'That is the address being deleted.' : 'That page is being deleted too.')
+      return
+    }
+    setBusy(true)
+    const refused = await onDelete(items, redirect ? target : undefined)
+    if (refused === undefined) return
+    setBusy(false)
+    setError(refused)
+  }
+
+  return (
+    <ConfirmDialog
+      label={one ? `Delete ${noun}` : `Delete ${items.length} ${noun === 'page' ? 'pages' : 'entries'}`}
+      body={
+        one ? (
+          <>
+            Delete <strong>{one.title}</strong> and its file?
+          </>
+        ) : (
+          <>Delete {items.map((item) => item.title).join(', ')} and their files?</>
+        )
+      }
+      extra={
+        published.length > 0 && (
+          <div class="bm-stack bm-delete-redirect">
+            <Segmented
+              label={published.length === 1 ? 'Redirect the old address' : 'Redirect the old addresses'}
+              value={redirect ? 'add' : 'skip'}
+              options={[
+                { value: 'skip', label: 'Skip' },
+                { value: 'add', label: 'Add redirect' },
+              ]}
+              onChange={(value) => {
+                setRedirect(value === 'add')
+                setError('')
+              }}
+            />
+            {redirect && (
+              <label class="bm-label">
+                Send visitors to
+                <input
+                  class="bm-mono"
+                  list="bm-delete-redirect-pages"
+                  placeholder="/new-page or https://…"
+                  value={to}
+                  aria-invalid={error !== '' ? true : undefined}
+                  onInput={(event) => {
+                    setTo(event.currentTarget.value)
+                    setError('')
+                  }}
+                />
+              </label>
+            )}
+            {redirect && <AddressOptions id="bm-delete-redirect-pages" pages={doc.pages.value} except={items} />}
+            {error !== '' && (
+              <p class="bm-error" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        )
+      }
+      note={
+        redirect || published.length === 0
+          ? 'Deleted now, not on the next save.'
+          : 'Deleted now, not on the next save. Links to it will stop working.'
+      }
+      tone="danger"
+      icon="trash"
+      confirmLabel={redirect ? 'Delete and redirect' : 'Delete'}
+      danger
+      onConfirm={() => void confirm()}
+      onCancel={onCancel}
+    />
   )
 }
 

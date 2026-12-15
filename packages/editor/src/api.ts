@@ -33,7 +33,17 @@ import {
   type SingleType,
 } from './content-types.js'
 import type { BlockEdit } from './entry-blocks.js'
-import { type Alternate, archivePath, isDraft, matchPath } from './routing.js'
+import { type Alternate, type SiteContent, archivePath, isDraft, localeRoutes, matchPath } from './routing.js'
+import {
+  REDIRECTS_KEY,
+  addRedirect,
+  flattenRedirects,
+  redirectIssues,
+  redirectsSchema,
+  retarget,
+  withoutTarget,
+  type Redirect,
+} from './redirects.js'
 import { currentSlashPolicy } from './public-path.js'
 import { ContentReadError, ContentValidationError, type ContentIssue } from './errors.js'
 import { imageBodyLimit, imageTooLarge, kindFromMime, sniffImage } from './image-sniff.js'
@@ -227,6 +237,14 @@ async function route(request: Request, baseContext: EditorContext, meta: HandleM
     return methodNotAllowed(['GET', 'PUT'])
   }
 
+  if (parts.length === 1 && parts[0] === 'redirects') {
+    // One list for every language, so it is read and written through the default's context and its one scope.
+    const shared = scoped(rootOf(context), 'redirects')
+    if (method === 'GET') return getRedirects(shared)
+    if (method === 'PUT') return putRedirects(request, shared)
+    return methodNotAllowed(['GET', 'PUT'])
+  }
+
   if (parts.length === 1 && parts[0] === 'save') {
     if (method === 'POST') return postSave(request, scoped(context, 'edits'))
     return methodNotAllowed(['POST'])
@@ -240,7 +258,7 @@ async function route(request: Request, baseContext: EditorContext, meta: HandleM
 
   if (parts[0] === 'collections') return collectionRoute(request, context, parts.slice(1), method)
 
-  if (parts[0] === 'types') return typeRoute(request, context, parts.slice(1), method)
+  if (parts[0] === 'types') return typeRoute(request, context, parts.slice(1), method, url)
 
   if (parts[0] === 'translations') return translationRoute(request, context, parts.slice(1), method, url)
 
@@ -320,7 +338,7 @@ async function route(request: Request, baseContext: EditorContext, meta: HandleM
     const pages = typesOf(context).pages
     if (method === 'GET') return getPage(entry, slug, pages)
     if (method === 'PUT') return putPage(request, entry, slug, pages)
-    if (method === 'DELETE') return deletePage(entry, slug, pages)
+    if (method === 'DELETE') return deletePage(entry, slug, pages, url.searchParams.get('redirect'))
     return methodNotAllowed(['GET', 'PUT', 'DELETE'])
   }
 
@@ -552,8 +570,8 @@ async function putSite(request: Request, context: EditorContext): Promise<Respon
   return json(200, planned.site)
 }
 
-/** The store key of a locale's site overrides. They are written as they are: no schema version, only what differs. */
-const OVERLAY_KEY = /^site\.[a-z0-9-]+\.json$/
+/** A locale's site overrides and the redirects. They are written as they are: no schema version. */
+const UNVERSIONED_KEY = /^(?:site\.[a-z0-9-]+|redirects)\.json$/
 
 /**
  * Where a validated site goes. In the default locale: `site.json`, with `lang` held to the default locale when the site
@@ -628,7 +646,7 @@ async function writeDocuments(
     ...documents.map(([key, value]) => ({
       type: 'write' as const,
       key,
-      text: stableStringify(OVERLAY_KEY.test(key) ? value : context.migrator.stamp(value as object)),
+      text: stableStringify(UNVERSIONED_KEY.test(key) ? value : context.migrator.stamp(value as object)),
     })),
     ...removals.map((key) => ({ type: 'remove' as const, key })),
   ])
@@ -654,6 +672,8 @@ const saveSchema = z
           .optional(),
         /** The slug the page is stored under now. The document's own `slug` is where it goes. A single and a listing page have one fixed place and need none. */
         from: z.string().optional(),
+        /** With a changed slug: send the old address to the new one. Only a page published before and after has both. */
+        redirect: z.boolean().optional(),
         document: z.unknown(),
       })
       .strict()
@@ -702,7 +722,7 @@ async function postSave(request: Request, context: EditorContext): Promise<Respo
   }
 
   if (parsed.data.page !== undefined) {
-    const { type: typeId, listing, archive, from, document, newTerms } = parsed.data.page
+    const { type: typeId, listing, archive, from, redirect, document, newTerms } = parsed.data.page
     const type = typeId === undefined ? typesOf(context).pages : typesOf(context).get(typeId)
     const taxonomy = archive === undefined ? undefined : taxonomiesOf(context).get(archive)
     let planned: PagePlan
@@ -718,7 +738,7 @@ async function postSave(request: Request, context: EditorContext): Promise<Respo
         : { response: problem(404, 'not_found', `${type.label} has no listing page (listing in its type options).`) }
     } else if (from === undefined)
       planned = { response: problem(400, 'invalid_slug', 'from is required to save an entry: the slug it is stored under.') }
-    else planned = await planPageSave(context, { from, document, newTerms: newTerms ?? [] }, type)
+    else planned = await planPageSave(context, { from, document, newTerms: newTerms ?? [], redirect: redirect === true }, type)
     if (planned.issues) {
       failures.push(...tagIssues(planned.issues, 'page'))
     } else if (planned.response) {
@@ -800,7 +820,7 @@ async function plannedTerms(
 
 async function planPageSave(
   context: EditorContext,
-  input: { from: string; document: unknown; newTerms?: readonly NewTerm[] },
+  input: { from: string; document: unknown; newTerms?: readonly NewTerm[]; redirect?: boolean },
   type: MultiType,
 ): Promise<PagePlan> {
   const from = readSlug(input.from)
@@ -849,7 +869,9 @@ async function planPageSave(
   if (await context.store.exists(nextKey)) {
     return { response: problem(409, 'conflict', `A file named ${target}.json already exists.`) }
   }
-  return { page, writes: [...created.writes, [nextKey, page]], removals: [found.key] }
+  const redirects = await movedRedirects(context, type, found.page, page, input.redirect === true)
+  if (redirects instanceof Response) return { response: redirects }
+  return { page, writes: [...created.writes, [nextKey, page], ...redirects], removals: [found.key] }
 }
 
 const commitSchema = z
@@ -1186,7 +1208,11 @@ function locked(operation: 'rename' | 'delete', type: MultiType): Response {
   return problem(409, 'operation_locked', message)
 }
 
-async function deletePage(context: EditorContext, slug: string, type: MultiType): Promise<Response> {
+/**
+ * Deletes an entry. `redirect` (an address) sends visitors of the deleted one there, in the same write: one commit, so
+ * restoring it brings the page back and takes the redirect away.
+ */
+async function deletePage(context: EditorContext, slug: string, type: MultiType, redirect: string | null): Promise<Response> {
   if (!entryRules(context, type).delete) return locked('delete', type)
   if (isPages(type)) {
     if (slug === HOME_SLUG) {
@@ -1200,7 +1226,22 @@ async function deletePage(context: EditorContext, slug: string, type: MultiType)
   if (loaded.response) return loaded.response
   const found = loaded.pages.find((entry) => entry.page.slug === slug)
   if (!found) return problem(404, 'not_found', `No ${noun(type)} with slug "${slug}".`)
-  await writeDocuments(context, [], [found.key])
+  const address = at(context, entryPath(type, slug))
+  const stored = await readRedirects(context)
+  let writes: [string, unknown][] = []
+  if (redirect !== null) {
+    if (stored instanceof Response) return stored
+    const row = redirectsSchema.safeParse({ redirects: [{ from: address, to: redirect }] })
+    if (!row.success) return validation([{ path: 'redirect', message: fieldIssues(row.error)[0]?.message ?? 'Not an address.' }])
+    const live = await publishedAddresses(context, { type, removed: slug })
+    if (live instanceof Response) return live
+    const next = addRedirect(stored, address, row.data.redirects[0]?.to ?? redirect)
+    // Only the new row is this request's business: an older row that no longer works does not stop a delete.
+    const issue = redirectIssues(next, live).find((item) => item.path.startsWith(`redirects.${next.length - 1}.`))
+    if (issue) return validation([{ path: 'redirect', message: issue.message }])
+    writes = redirectWrites(stored, flattenRedirects(next, live))
+  } else if (!(stored instanceof Response)) writes = redirectWrites(stored, withoutTarget(stored, address))
+  await writeDocuments(context, writes, [found.key])
   return json(200, { deleted: true, slug })
 }
 
@@ -1242,8 +1283,130 @@ async function renamePage(request: Request, context: EditorContext, slug: string
   const renamed = { ...found.page, slug: nextSlug }
   const validated = validateEntry(context, type, nextSlug, renamed)
   if (!validated.success) return validation(fieldIssues(validated.error))
-  await writeDocuments(context, [[nextKey, validated.data]], [found.key])
+  const redirects = await movedRedirects(context, type, found.page, validated.data, parsed.data.redirect === true)
+  if (redirects instanceof Response) return redirects
+  await writeDocuments(context, [[nextKey, validated.data], ...redirects], [found.key])
   return json(200, validated.data)
+}
+
+/*
+ * Redirects: `GET` and `PUT /redirects`, the whole list at once. A delete and a rename change the list too, in their own
+ * write, so no redirect is ever committed without the change that needs it.
+ */
+
+/** The rows of `redirects.json`, none while there is no such file, or why they cannot be read. */
+async function readRedirects(context: EditorContext): Promise<Redirect[] | Response> {
+  let raw: unknown
+  try {
+    const text = await context.store.read(REDIRECTS_KEY)
+    if (text === undefined) return []
+    raw = JSON.parse(text)
+  } catch (error) {
+    if (error instanceof StoreError) throw error
+    return problem(422, 'invalid_json', `${REDIRECTS_KEY} is not valid JSON.`)
+  }
+  const parsed = redirectsSchema.safeParse(raw)
+  if (parsed.success) return parsed.data.redirects
+  return json(422, { error: 'validation', message: `Invalid content in ${REDIRECTS_KEY}.`, issues: fieldIssues(parsed.error) })
+}
+
+const redirectWrites = (stored: readonly Redirect[], next: readonly Redirect[]): [string, unknown][] =>
+  JSON.stringify(stored) === JSON.stringify(next) ? [] : [[REDIRECTS_KEY, { redirects: next }]]
+
+/** An entry about to be deleted, or stored under another slug as `added`. */
+interface EntryChange {
+  type: MultiType
+  removed: string
+  added?: Entry
+}
+
+/**
+ * The address of every published page in every language, by the rules the build uses. With `change`, as they are once
+ * the entry the request deletes or renames is.
+ */
+async function publishedAddresses(context: EditorContext, change?: EntryChange): Promise<Set<string> | Response> {
+  const locales = context.locales ?? null
+  const here = context.locale ?? locales?.default
+  const live = new Set<string>()
+  for (const code of locales?.list ?? [undefined]) {
+    const scope = code === here || code === undefined ? context : contextIn(context, code)
+    const types = typesOf(scope)
+    const entriesOf = async (type: MultiType): Promise<Entry[] | Response> => {
+      const loaded = await loadStoredPages(scope, { allowMissing: true }, type)
+      if (loaded.response) return loaded.response
+      const entries = loaded.pages.map((stored) => stored.page)
+      if (scope !== context || change?.type.id !== type.id) return entries
+      return [...entries.filter((entry) => entry.slug !== change.removed), ...(change.added ? [change.added] : [])]
+    }
+    const pages = await entriesOf(types.pages)
+    if (pages instanceof Response) return pages
+    const entries: Record<string, Entry[]> = {}
+    for (const type of types.multi) {
+      if (type === types.pages) continue
+      const found = await entriesOf(type)
+      if (found instanceof Response) return found
+      entries[type.id] = found
+    }
+    const singles: Record<string, Entry> = {}
+    for (const type of types.singles) {
+      if (type.builtIn) continue
+      const stored = await readStoredJson(scope, type.key, 'page')
+      if (stored !== undefined) singles[type.id] = stored as Entry
+    }
+    const terms: Record<string, Term[]> = {}
+    for (const taxonomy of taxonomiesOf(scope).list) {
+      const found = await readTerms(scope, taxonomy)
+      if (found instanceof Response) return found
+      terms[taxonomy.id] = found.map(({ term }) => term)
+    }
+    const content: SiteContent = { pages, entries, singles, terms }
+    const other = locales && code !== undefined && code !== locales.default ? { locales, code } : null
+    for (const route of localeRoutes(types, content, {}, other)) live.add(route.path)
+  }
+  return live
+}
+
+/** What a rename writes to the redirects: rows that led to the old address follow the entry, and with `wanted` a row for it. */
+async function movedRedirects(
+  context: EditorContext,
+  type: MultiType,
+  before: Entry,
+  after: Entry,
+  wanted: boolean,
+): Promise<[string, unknown][] | Response> {
+  const from = at(context, entryPath(type, before.slug))
+  const to = at(context, entryPath(type, after.slug))
+  const stored = await readRedirects(context)
+  // A draft has no public address: nobody has the old one, and the new one is not there yet.
+  const add = wanted && !isDraft(before) && !isDraft(after)
+  if (stored instanceof Response) return add ? stored : []
+  if (!add) return redirectWrites(stored, retarget(stored, from, to))
+  const live = await publishedAddresses(context, { type, removed: before.slug, added: after })
+  if (live instanceof Response) return live
+  return redirectWrites(stored, flattenRedirects(addRedirect(stored, from, to), live))
+}
+
+async function getRedirects(context: EditorContext): Promise<Response> {
+  const redirects = await readRedirects(context)
+  if (redirects instanceof Response) return redirects
+  if (redirects.length === 0) return json(200, { redirects, issues: [] })
+  const live = await publishedAddresses(context)
+  if (live instanceof Response) return live
+  return json(200, { redirects, issues: redirectIssues(redirects, live) })
+}
+
+async function putRedirects(request: Request, context: EditorContext): Promise<Response> {
+  const body = await readJsonBody(request)
+  if (body.response) return body.response
+  const parsed = redirectsSchema.safeParse(body.value)
+  if (!parsed.success) return validation(fieldIssues(parsed.error))
+  const live = await publishedAddresses(context)
+  if (live instanceof Response) return live
+  const issues = redirectIssues(parsed.data.redirects, live)
+  if (issues.length > 0) return validation(issues)
+  const redirects = flattenRedirects(parsed.data.redirects, live)
+  await writeDocuments(context, [[REDIRECTS_KEY, { redirects }]])
+  return json(200, { redirects, issues: [] })
 }
 
 /** The pull-request scope of a type's listing page. */
@@ -1465,7 +1628,7 @@ async function getDocumentAt(context: EditorContext, requested: string): Promise
  * `/types`, `/types/<id>/document` (a single), `/types/<id>/listing`, `/types/<id>/entries`,
  * `/types/<id>/entries/<slug>` and `.../rename`. `/pages` is the same as `/types/pages/entries`, plus the home and 404 pages.
  */
-async function typeRoute(request: Request, context: EditorContext, parts: string[], method: string): Promise<Response> {
+async function typeRoute(request: Request, context: EditorContext, parts: string[], method: string, url: URL): Promise<Response> {
   if (parts.length === 0) {
     if (method !== 'GET') return methodNotAllowed(['GET'])
     return json(200, { types: describeTypes(context) })
@@ -1506,7 +1669,7 @@ async function typeRoute(request: Request, context: EditorContext, parts: string
   if (parts.length === 3) {
     if (method === 'GET') return getPage(entry, slug, type)
     if (method === 'PUT') return putPage(request, entry, slug, type)
-    if (method === 'DELETE') return deletePage(entry, slug, type)
+    if (method === 'DELETE') return deletePage(entry, slug, type, url.searchParams.get('redirect'))
     return methodNotAllowed(['GET', 'PUT', 'DELETE'])
   }
 
@@ -2722,6 +2885,8 @@ const createPageSchema = z
 const renameSchema = z
   .object({
     slug: z.string(),
+    /** Send the old address to the new one. */
+    redirect: z.boolean().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {

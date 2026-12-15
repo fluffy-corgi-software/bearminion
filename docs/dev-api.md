@@ -33,7 +33,7 @@ On a site with locales, every route takes `?locale=<code>` to edit another langu
 | --- | --- | --- | --- |
 | `GET` | `/schema` | | `{ sectionOptions, siteOptions, siteLimits, theme, contentCounts, sectionForms, … }`. `sectionForms` maps a section type to the form handler it posts to (its `form` option) |
 | `GET` | `/forms` | | `{ enabled, handlers: { contact: { file } } }`. For each handler a section names, the file in `src/forms` (relative to the project) or `null` while it does not exist. Read on every call. `enabled` is `false` when the `forms` option is `false` |
-| `POST` | `/save` | `{ page?: { type?, from?, listing?, archive?, newTerms?, document }, site? }` | `{ page?, site? }` as stored. Validates everything, then writes in one store `apply`. `from` is the stored slug; a different `document.slug` renames the page. No page can be renamed to `index`: the home page is a fixed document (`409` `reserved_slug`). Documents may carry `schemaVersion`; they are upgraded like a read. |
+| `POST` | `/save` | `{ page?: { type?, from?, redirect?, listing?, archive?, newTerms?, document }, site? }` | `{ page?, site? }` as stored. Validates everything, then writes in one store `apply`. `from` is the stored slug; a different `document.slug` renames the page, and `redirect: true` then sends the old address to the new one (ignored for a draft). No page can be renamed to `index`: the home page is a fixed document (`409` `reserved_slug`). Documents may carry `schemaVersion`; they are upgraded like a read. |
 | `GET` | `/site` | | The site document |
 | `PUT` | `/site` | `site.json` | The saved site document |
 | `GET` | `/pages` | | `{ pages: [{ slug, title, file, anchors, translations? }] }`. On a site with locales, `translations` gives each other language the title of the page's translation there, or `null` |
@@ -41,14 +41,14 @@ On a site with locales, every route takes `?locale=<code>` to edit another langu
 | `POST` | `/pages` | `{ slug, title, template? }` | `201` and the new page |
 | `GET` | `/pages/:slug` | | The page document |
 | `PUT` | `/pages/:slug` | Full page JSON. `slug` must match the URL | The saved page |
-| `DELETE` | `/pages/:slug` | | `{ deleted: true, slug }` |
-| `POST` | `/pages/:slug/rename` | `{ slug }` | The renamed page. Refuses `index`. |
+| `DELETE` | `/pages/:slug?redirect=` | | `{ deleted: true, slug }`. With `redirect` (an address on the site or a whole URL) the page's address leads there, written with the delete; an address that cannot be used is a `400` on the path `redirect`, and nothing is deleted |
+| `POST` | `/pages/:slug/rename` | `{ slug, redirect? }` | The renamed page. Refuses `index`. |
 | `GET` | `/document?path=/blog/first-post` | | `{ type, kind, slug, document }` for the address: `kind` is `entry`, `single`, `listing` (then also `page`, the page number) or `archive`, a term's archive: its `document` is the taxonomy's archive template. The home and 404 pages answer as entries of `pages`. `404` when nothing lives there |
 | `GET` | `/types` | | `{ types: [{ id, kind, label, path, builtIn, fields, sections, … }] }`: the home page, the 404 page, `pages`, and every type the site declares. A `multi` type also has `sort`, `listing` (`{ slug, perPage, path }` or `null`), `rename`, `delete` and `taxonomies` (its bindings: `[{ taxonomy, required, multiple, archive, noindex }]`) and, on a site with locales, `locales`: its addresses in each other language, `{ <code>: { path, listing: { slug, path } | null, archives: { <taxonomy>: <segment> } } }`, translated where the type's `locales` option says. `fields` describes the type's own fields as JSON Schema, one per key |
 | `GET` | `/types/:id/entries` | | `{ entries: [{ slug, title, file, path, sortValue?, anchors, translations? }] }` in the type's sort order, `translations` as in `/pages`. Empty when the type has no entries yet |
 | `POST` | `/types/:id/entries` | `{ slug, title, template?, fields? }` | `201` and the new entry. A required field that is missing is a validation error |
-| `GET` `PUT` `DELETE` | `/types/:id/entries/:slug` | Full entry JSON on `PUT`: a page plus `fields` | The entry, the saved entry, or `{ deleted: true, slug }` |
-| `POST` | `/types/:id/entries/:slug/rename` | `{ slug }` | The renamed entry |
+| `GET` `PUT` `DELETE` | `/types/:id/entries/:slug` | Full entry JSON on `PUT`: a page plus `fields` | The entry, the saved entry, or `{ deleted: true, slug }`. `DELETE` takes `?redirect=` as for pages |
+| `POST` | `/types/:id/entries/:slug/rename` | `{ slug, redirect? }` | The renamed entry |
 | `GET` `PUT` | `/types/:id/listing` | `{ title, seo, sections }` | The type's listing page document. Until it is saved once, `GET` answers a default with the type's label and no sections |
 | `GET` `PUT` | `/types/:id/document` | Full page JSON. `slug` must stay what it is | The document of a single: `home`, `not-found`, or one the site declares. A declared single answers an empty default until its first save |
 | `GET` | `/translations?type=&slug=` | | `{ type, key, locales: [{ locale, current, linked, slug, title, path, draft }], candidates }`: the document in every language, and per other language its entries of the type that no translation claims (no key, or a key no other document holds). `404` on a site in one language |
@@ -63,6 +63,7 @@ On a site with locales, every route takes `?locale=<code>` to edit another langu
 | `DELETE` | `/taxonomies/:id/terms/:slug` | | `{ deleted: true, slug }`. `409` `term_in_use` `{ count, usedBy, pendingNotCounted? }` while a page or entry names it, `409` `term_has_children` `{ children }` while terms sit under it |
 | `POST` | `/taxonomies/:id/terms/:slug/rename` | `{ slug }` | The term under its new slug. Refused like `DELETE` while it is used or has children, since entries and children store the slug |
 | `GET` `PUT` | `/taxonomies/:id/archive` | The template on `PUT`: `{ title, description?, seo, sections }` | The taxonomy's archive template (`content/taxonomies/<id>/_archive.json`), a default until it is first saved |
+| `GET` `PUT` | `/redirects` | `{ redirects: [{ from, to, status? }] }` on `PUT`: the whole list | `{ redirects, issues }`, the same list in every language. `PUT` refuses rows that cannot work (`400`, paths such as `redirects.0.to`) and shortens chains. `GET` lists stored rows as they are, with what stopped working since in `issues`. See [Redirects](redirects.md) |
 | `GET` | `/collections` | | `{ collections: [{ id, label, path, rename, delete, fields }] }`. Only when the `collections` option is set. The entry routes (`/collections/:id/entries`, `/entries/:slug`, `/rename`) are in [Markdown collections](collections.md) |
 | `GET` | `/images` | | `{ images: [{ filename, path }] }` |
 | `DELETE` | `/images/:filename` | | `{ deleted: true, filename }`. `404` for an unknown name or anything that is not a plain image file in the uploads directory. `409` `{ error: 'in_use', message, usages }` while `site.json` or a saved page points at the file; `usages` reads like `Home page › Hero` or `Site settings › brand logo`. |

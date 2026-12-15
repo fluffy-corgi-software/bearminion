@@ -44,7 +44,8 @@ function useFileDiff(commit: VersionCommit, file: VersionFile, labels: Record<st
         setDiff({ kind: 'failed' })
         return
       }
-      if (file.key?.endsWith('.json')) {
+      // The redirects are a plain list: its lines say more than a page's fields would.
+      if (file.key?.endsWith('.json') && file.key !== 'redirects.json') {
         const described =
           file.key === 'site.json' ? describeSiteDiff(parse(old), parse(next)) : describePageDiff(parse(old), parse(next), labels)
         if (described.summary !== '') {
@@ -297,6 +298,7 @@ function CommitDetail({ sha, restoreCommits, onRestored }: { sha: string; restor
     if (!restorable.includes(file) || files.length < 2) return null
     if (file.asset) return 'Restore image'
     if (file.key === 'site.json') return 'Restore settings'
+    if (file.key === 'redirects.json') return 'Restore redirects'
     return file.key?.endsWith('.json') ? 'Restore page' : 'Restore file'
   }
 

@@ -466,6 +466,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
         .filter((file) => !file.asset)
         .map((file) => {
           if (file.key === 'site.json') return 'site'
+          if (file.key === 'redirects.json') return 'redirects'
           const page = file.key ? /^pages\/([^/]+)\.json$/.exec(file.key) : null
           return page ? `page:${page[1]}` : 'edits'
         }),

@@ -40,7 +40,7 @@ export default defineConfig({
 
 `collections: { id: collection({ schema, path }) }` lets the editor API edit the Markdown entries of an existing content collection (experimental; see [Markdown collections](collections.md)). Entries live outside `contentDir`, so a store key that starts with a slash means the project root instead of the content directory: `/src/content/blog/en/post.md`. `createFileStore` and `githubStore` both accept it.
 
-The integration hooks `astro:config:setup` and `astro:server:setup`. Outside `astro dev` (`build`, `preview`, `sync`) it returns immediately: no routes, no injected scripts, no Vite plugin. Nothing from this API is added to the production build.
+The integration hooks `astro:config:setup` and `astro:server:setup`. Outside `astro dev` (`build`, `preview`, `sync`) it returns immediately: no routes, no injected scripts, no Vite plugin. Nothing from this API is added to the production build. `astro build` gets one thing from it: the rows of `content/redirects.json`, when there are any, go into Astro's `redirects` (see [Redirects](redirects.md)).
 
 During `astro dev` the integration injects `virtual:bearminion-editor` into the page. That module mounts a Preact overlay in an open shadow root, so the editor styles never meet the site's Tailwind layer. The overlay is not registered for `astro build`.
 

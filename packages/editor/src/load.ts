@@ -25,6 +25,7 @@ import {
 } from './locales.js'
 import type { ContentModel, SectionRegistry } from './model.js'
 import { createPageSchema, createTolerantPageSchema, type Page } from './page.js'
+import { REDIRECTS_KEY, redirectsSchema, type Redirect } from './redirects.js'
 import type { SectionOf } from './section-schema.js'
 import { SCHEMA_VERSION_KEY, createMigrator, type ContentMigrator, type DocumentKind } from './migrate.js'
 import type { SiteDefinition, SiteOf } from './site.js'
@@ -73,6 +74,8 @@ export interface LoadedContent<TModel extends ContentModel = ContentModel> exten
    * code. A locale nobody has written for yet has no pages. Absent when the model has no locales.
    */
   localized?: Record<string, LocaleContent<TModel>>
+  /** The rows of `redirects.json`, in every language. Absent while the site has no such file. See `siteRedirects()`. */
+  redirects?: Redirect[]
 }
 
 /**
@@ -88,7 +91,8 @@ export function loadContent<TModel extends ContentModel>(
   const locales = resolveLocales(model)
   const site = loadSite(contentDir, model.site, { migrator }) as SiteOf<TModel['site']>
   const main = loadLocale(contentDir, model, site, migrator, options.tolerateOrphans === true, 'throw')
-  if (!locales) return main
+  const redirects = loadRedirects(contentDir)
+  if (!locales) return { ...main, ...redirects }
   checkSiteLang(locales, (site as { lang?: string }).lang, path.join(contentDir, 'site.json'))
   checkLocaleSlugs(
     locales,
@@ -104,7 +108,16 @@ export function loadContent<TModel extends ContentModel>(
     checkTranslationKeys(dir, model, content)
     localized[code] = content
   }
-  return { ...main, localized }
+  return { ...main, localized, ...redirects }
+}
+
+/** `redirects.json`, where there is one. It holds no section or site data, so a site's migrations never see it. */
+function loadRedirects(contentDir: string): { redirects?: Redirect[] } {
+  const file = path.join(contentDir, REDIRECTS_KEY)
+  if (!fs.existsSync(file)) return {}
+  const parsed = redirectsSchema.safeParse(readJsonFile(file))
+  if (!parsed.success) throw new ContentValidationError(file, toIssues(parsed.error.issues))
+  return { redirects: parsed.data.redirects }
 }
 
 function loadLocale<TModel extends ContentModel>(

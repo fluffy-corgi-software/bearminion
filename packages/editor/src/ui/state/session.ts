@@ -209,6 +209,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
         doc.savedSiteJson.value = savedSiteJson
       }
       doc.page.value = nextPage
+      doc.redirectOld.value = true
       doc.savedPageJson.value = nextPage ? savedPageJson : ''
       if (nextPage) {
         ui.selectedId.value = nextPage.sections[0]?.id ?? null
@@ -332,7 +333,10 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     const newTerms = Object.entries(doc.newTerms.peek()).flatMap(([taxonomy, list]) =>
       list.map((term) => ({ taxonomy, slug: term.slug, title: term.title })),
     )
-    const pending = newTerms.length > 0 ? { newTerms } : {}
+    const pending = {
+      ...(newTerms.length > 0 ? { newTerms } : {}),
+      ...(document.slug !== from && doc.redirectOld.peek() ? { redirect: true } : {}),
+    }
     return type === 'pages' ? { from, document, ...pending } : { type, from, document, ...pending }
   }
 

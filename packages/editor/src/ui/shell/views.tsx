@@ -9,6 +9,7 @@ import { SidebarResize, useFocusRequest } from './inspector.js'
 import { ListingView } from './listing.js'
 import { HistoryView } from './history-view.js'
 import { MediaView } from './media.js'
+import { RedirectsView } from './redirects-view.js'
 import { StatusView } from './status-view.js'
 import { TaxonomyView } from './taxonomy-view.js'
 import { DesignPanel, FooterPanel, NavigationPanel, SitePanel } from './panels.js'
@@ -165,9 +166,11 @@ export function FullView({ view, catalog }: { view: Exclude<View, 'canvas'>; cat
             ? SETTINGS[settings].title
             : view === 'history'
               ? 'History'
-              : view === 'status'
-                ? 'Site status'
-                : 'Media'
+              : view === 'redirects'
+                ? 'Redirects'
+                : view === 'status'
+                  ? 'Site status'
+                  : 'Media'
   return (
     <main class="bm-view bm-panel bm-chrome" aria-label={label}>
       <SiteContexts>
@@ -179,6 +182,8 @@ export function FullView({ view, catalog }: { view: Exclude<View, 'canvas'>; cat
           <MediaView />
         ) : view === 'history' ? (
           <HistoryView />
+        ) : view === 'redirects' ? (
+          <RedirectsView />
         ) : view === 'status' ? (
           <StatusView />
         ) : settings ? (

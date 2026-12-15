@@ -12,12 +12,13 @@ A site that declares [content types](content-types.md) has more folders beside `
 ```text
 content/
   site.json
+  redirects.json
   pages/
     index.json
     about.json
 ```
 
-`loadContent(contentDir, model)` reads that directory with Node `fs`, validates it, and returns `{ site, pages }`. Schema failures throw `ContentValidationError` with the file path and a list of `path` + `message` issues. Missing files and broken JSON throw `ContentReadError`.
+`loadContent(contentDir, model)` reads that directory with Node `fs`, validates it, and returns `{ site, pages }`, with `redirects` when there is a `redirects.json` (old addresses and where they go, see [Redirects](redirects.md)). Schema failures throw `ContentValidationError` with the file path and a list of `path` + `message` issues. Missing files and broken JSON throw `ContentReadError`.
 
 The home page uses slug `index`. Other slugs are lowercase kebab-case (`about`). Filenames are not required to match the slug, but the starter does.
 
