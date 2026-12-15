@@ -37,11 +37,14 @@ function IconButton({
   )
 }
 
-/** The open document's name, cut to what fits. Its address is in the tooltip and on the inspector's Page tab. */
+/** The open document's name (on an archive, its term's), cut to what fits. Its address is in the tooltip and on the inspector's Page tab. */
 function DocumentTitle() {
   const { doc } = useEditor()
   const ref = doc.ref.value
-  const title = doc.page.value?.title || doc.savedSlug.value
+  const page = doc.page.value
+  // Every archive of a taxonomy shares one template, so its own title would be the same on all of them.
+  const term = ref.kind === 'archive' && ref.taxonomy ? doc.terms.value[ref.taxonomy]?.find((item) => item.slug === page?.slug) : undefined
+  const title = term?.title || page?.title || doc.savedSlug.value
   const address = ref.kind === 'listing' || ref.kind === 'archive' ? location.pathname : (doc.href.value ?? location.pathname)
   return (
     <span class="bm-topbar-title" title={`${title}\n${address}`}>

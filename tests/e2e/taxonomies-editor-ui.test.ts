@@ -269,6 +269,8 @@ describe('taxonomies in the editor UI', () => {
     const term = page.locator('[data-term-frame="panel"]')
     await expect.poll(() => term.locator('.bm-group').first().textContent()).toContain('Archive · Culture')
     expect(await term.getByRole('textbox', { name: 'Title' }).inputValue()).toBe('Culture')
+    // Every archive of the taxonomy shares the template, so the top bar names the term.
+    expect(await page.locator('.bm-topbar-title').textContent()).toBe('Culture')
     const groups = await page.locator('.bm-group').allTextContents()
     expect(groups.some((group) => group.includes('Archive template') || group.includes('Shared SEO'))).toBe(false)
     expect(groups.findIndex((group) => group.includes('Shared sections'))).toBeGreaterThan(
