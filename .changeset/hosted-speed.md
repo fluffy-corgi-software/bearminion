@@ -10,3 +10,5 @@ The hosted editor is much faster, and shows what it is waiting for.
 - **Tablet and Mobile** stay covered by a loading note until the draft is in the frame, instead of showing the page twice. Switching between the two no longer loads the page again, and an unchanged draft is not drawn again. An edited listing or archive keeps its list of entries there.
 - **Lists, History and the settings screens show grey placeholders while they load**, where a click did nothing visible before. New on Redirects works at once.
 - **Saving and deleting a redirect, creating a page and deleting entries** show a spinner in the button; a redirect that takes longer says that it is being written to the repository.
+- **The editor is there when the page appears.** Its script was downloaded again on every page and the page showed without it for a second. The browser now keeps it until the editor is updated, and draws the page with the editor in place (Firefox versions without render-blocking scripts may still show the page a moment earlier).
+- **The 404 page can be edited online**, and an address that leads nowhere keeps the editor: it was left out of every page answered with 404.
