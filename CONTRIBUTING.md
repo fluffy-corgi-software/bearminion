@@ -63,6 +63,8 @@ A pull request that changes a published package (`bearminion`, `create-bearminio
 pnpm changeset
 ```
 
+A change to a package's README alone needs none: it reaches npm with the next release.
+
 `bearminion` follows semver: `major` for a breaking change (including a content schema change that needs a migration), `minor` for a new feature, `patch` for a fix. The release workflow collects pending changesets into a "Version packages" pull request. That pull request also raises the template's `bearminion` range and refreshes the lockfile. Merging it publishes to npm through trusted publishing, with provenance. `bearminion` and `create-bearminion` are one fixed group, so they always release together with the same version, and a CLI always creates sites on the matching editor.
 
 ## Reporting bugs and security issues

@@ -38,6 +38,9 @@ It asks for the site's name and web address. Open the address `npm run dev` prin
 - **Pages, menus and footer**, with titles and descriptions for search and sharing
 - **Images**: upload, choose how they fill their frame and which part stays in view
 - **Colors**: pick three, and the editor builds a full light and dark palette that stays readable
+- **Languages**: `npx bearminion add locale de` adds one; translate a page or write it in one language only
+- **Categories and tags**: `npx bearminion add taxonomy` sets them up, with archive pages if you want them
+- **Redirects**: delete or rename a page and send its old address somewhere that exists
 
 Content is plain JSON in your project, validated on every save and kept in your git history. The editor runs during `astro dev`; the published site is static HTML with nothing from the editor in it.
 
