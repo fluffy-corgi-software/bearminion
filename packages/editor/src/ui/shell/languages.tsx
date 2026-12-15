@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { TranslationsInfo } from '../../api-types.js'
 import type { DocumentRef } from '../types.js'
 import { suggestPageSlug } from '../../draft.js'
+import { showsPage } from '../../shell.js'
 import {
   createTranslation,
   currentLocale,
@@ -41,7 +42,10 @@ function translationQuery(ref: DocumentRef, slug: string): TranslationQuery | nu
   return ref.kind === 'single' ? { type: ref.type } : { type: ref.type, slug }
 }
 
-/** The language being edited, first in the top bar on every screen. Opens the list of the site's languages. */
+/**
+ * The language being edited, first in the top bar on every screen. Opens the list of the site's languages. With the page
+ * in view the bar holds much more, so there it is the code alone.
+ */
 export function LanguagePicker() {
   const { doc, ui } = useEditor()
   const locales = doc.catalog.value?.locales
@@ -63,7 +67,7 @@ export function LanguagePicker() {
       {...{ [POPOVER_TRIGGER]: '' }}
     >
       <span class="bm-language-code">{locales.current.toUpperCase()}</span>
-      <span class="bm-language-name">{name}</span>
+      {!showsPage(ui.view.value) && <span class="bm-language-name">{name}</span>}
       <Icon name="chevron-down" size={16} />
     </button>
   )

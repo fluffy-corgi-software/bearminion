@@ -231,9 +231,15 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
         <div class="bm-listing-heading">
           <div class="bm-listing-title-row">
             <h1 class="bm-screen-title">{label}</h1>
-            <button type="button" class="bm-primary bm-listing-new" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+            <button
+              type="button"
+              class="bm-primary bm-listing-new"
+              aria-haspopup="dialog"
+              aria-label={`New ${noun}`}
+              onClick={() => setCreating(true)}
+            >
               <Icon name="plus" size={16} />
-              New {noun}
+              New
             </button>
           </div>
           <p class="bm-screen-file">{storage}</p>

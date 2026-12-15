@@ -69,6 +69,13 @@ describe('redirects', () => {
     await screen.getByText('No redirects yet.').waitFor()
     // The starter has vercel.ts, so nothing is left to set up there.
     expect(await screen.locator('[data-redirect-delivery]').getAttribute('data-redirect-delivery')).toBe('ready')
+    // Which hosts answer by themselves is in the tooltip, not on the screen.
+    const hosts = screen.getByRole('tooltip', { includeHidden: true })
+    expect(await hosts.isVisible()).toBe(false)
+    await screen.getByRole('button', { name: 'How redirects reach visitors' }).hover()
+    await expect.poll(() => hosts.isVisible()).toBe(true)
+    expect(await hosts.textContent()).toContain('Vercel, Netlify and Cloudflare')
+    await page.mouse.move(0, 0)
     await screen.getByRole('button', { name: 'New redirect' }).click()
     let dialog = page.getByRole('dialog', { name: 'New redirect' })
     await dialog.getByRole('textbox', { name: 'From' }).fill('/summer-2024/')

@@ -296,7 +296,7 @@ describe('the Pages tab on a site with content types', () => {
       document: { slug: 'contact', title: 'Contact', seo, sections: [] },
     })
     const buttons = [...container.querySelectorAll('button')]
-    buttons.find((button) => button.textContent?.trim() === 'New entry')?.click()
+    buttons.find((button) => button.getAttribute('aria-label') === 'New entry')?.click()
     await Promise.resolve()
     const card = container.querySelector('.bm-new-document') as HTMLElement
     expect([...card.querySelectorAll('option')].map((option) => option.value)).toEqual(['hero', 'cta'])

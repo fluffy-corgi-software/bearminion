@@ -4230,8 +4230,15 @@ details[open] > summary .bm-chevron {
 .bm-table-redirects {
   min-width: 640px;
 }
-[data-redirect-delivery] a {
+.bm-listing-hint a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.bm-listing-hint a:hover {
   color: var(--bm-link);
+}
+.bm-listing-hint .bm-info {
+  margin-left: -4px;
 }
 .bm-col-redirect-type {
   width: 150px;
@@ -4704,7 +4711,8 @@ tbody .bm-tr-on:hover {
   min-height: 100%;
 }
 /* On the title row, at the right edge: the height of the title, so the two share a centre line. */
-.bm-media-hint {
+/* A short line at the right of a screen's heading. */
+.bm-listing-hint {
   display: inline-flex;
   align-items: center;
   gap: 6px;

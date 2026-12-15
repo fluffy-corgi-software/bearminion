@@ -101,7 +101,7 @@ An entry is a page with `fields` added: the same title, SEO and sections, in `co
 
 **Sorting.** Sort by any field that every entry has: a date, a string, a number, a boolean or an enum. An optional field cannot be the sort field, because some entries would have no place in the order; the config says so. Entries with the same value are ordered by slug, so the order is the same on every build. Text is ordered in the site's language (Site settings, Language).
 
-**Drafts.** Give the type a `draft: z.boolean().default(false)` field. The editor shows it as the same Status control a page has (Published / Draft), and New entry's "Start as a draft" sets it. An entry with it on shows in `astro dev` and in the editor, and is left out of the build, the listing and the sitemap.
+**Drafts.** Give the type a `draft: z.boolean().default(false)` field. The editor shows it as the same Status control a page has (Published / Draft), and "Start as a draft" on a new entry sets it. An entry with it on shows in `astro dev` and in the editor, and is left out of the build, the listing and the sitemap.
 
 **The built-in `pages` type** can be tuned the same way (`pages: multi({ sections: [...] })`), except for its `path` and a listing. It cannot be removed.
 
@@ -142,7 +142,7 @@ The editor refuses these when a page or entry is created or renamed. Files made 
 
 ## In the editor
 
-Each type has its own list under Pages, with a New entry form. A title is enough: a required date starts as today. The type's fields are edited in a Fields group, the section picker offers only the sections the type allows, and listing pages and singles are edited like pages. See [The editor](editor.md).
+Each type has its own list under Pages, with a form behind **New**. A title is enough: a required date starts as today. The type's fields are edited in a Fields group, the section picker offers only the sections the type allows, and listing pages and singles are edited like pages. See [The editor](editor.md).
 
 ## Types and Markdown collections
 

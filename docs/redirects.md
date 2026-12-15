@@ -9,7 +9,7 @@ Redirects are rows of an old address and where it goes now. Editors manage them 
 
 ## Add a redirect
 
-- **By hand.** Settings → **Redirects** in the editor, then **New redirect**. **From** is an address on this site (`/old-page`). **To** is a published page, picked from the list that narrows as you type, or anything you type or paste: `/new-page#team`, or a whole link (`https://…`). **Save** writes it at once; **Edit** on a row opens it again.
+- **By hand.** Settings → **Redirects** in the editor, then **New**. **From** is an address on this site (`/old-page`). **To** is a published page, picked from the list that narrows as you type, or anything you type or paste: `/new-page#team`, or a whole link (`https://…`). **Save** writes it at once; **Edit** on a row opens it again.
 - **When you delete a page.** Tick **Redirect the old address** in the confirmation and choose where to. Leave it unticked and the address is simply gone. The delete and the redirect are one change: one commit in the hosted editor, one pull request in pull-request mode. Drafts have no public address, so nothing is asked for them.
 - **When you change a slug.** **Redirect … to the new address** under the slug is on. Turn it off if nobody had the old address.
 

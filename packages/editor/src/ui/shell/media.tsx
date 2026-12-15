@@ -198,7 +198,7 @@ export function MediaView() {
           </div>
           <p class="bm-screen-file">{folderOf(images ?? [])}</p>
         </div>
-        <p class="bm-media-hint">
+        <p class="bm-listing-hint">
           <Icon name="image" size={14} />
           Drag images anywhere here to upload them.
         </p>

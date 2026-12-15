@@ -244,9 +244,9 @@ export function TaxonomyView({ id, term: open = null }: { id: string; term?: str
                 No archive pages
               </span>
             )}
-            <button type="button" class="bm-primary bm-listing-new" onClick={() => edit(NEW_TERM)}>
+            <button type="button" class="bm-primary bm-listing-new" aria-label="New term" onClick={() => edit(NEW_TERM)}>
               <Icon name="plus" size={16} />
-              New term
+              New
             </button>
           </div>
           <p class="bm-screen-file">content/taxonomies/{id}/</p>
@@ -329,7 +329,7 @@ export function TaxonomyView({ id, term: open = null }: { id: string; term?: str
                   class="bm-td bm-table-empty"
                   colSpan={3 + (keysShown ? 2 : 0) + (taxonomy.hierarchical ? 1 : 0) + (others.length > 0 ? 1 : 0)}
                 >
-                  No terms yet. Add the first with New term.
+                  No terms yet. Add the first with New.
                 </td>
               </tr>
             )}

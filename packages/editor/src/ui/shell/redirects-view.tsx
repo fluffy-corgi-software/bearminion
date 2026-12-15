@@ -18,6 +18,7 @@ import { ConfirmDialog, FormDialog } from '../dialogs/dialog.js'
 import { AddressInput } from '../forms/address-input.js'
 import { OptionSelect } from '../forms/option-select.js'
 import { Icon } from '../icons.js'
+import { Info } from '../info.js'
 import { ScrollLock } from '../scroll-lock.js'
 import { text } from '../shared.js'
 import { useEditor } from '../state/editor.js'
@@ -72,23 +73,31 @@ const HOST_DOCS = 'https://docs.bearminion.com/redirects/#how-your-host-answers'
 
 /**
  * Whether visitors get a real redirect or a page that sends them on is up to the site's host, which the editor cannot
- * see: it says what is known. Nothing for a site that writes its host's file itself.
+ * see: the tooltip says what is known. The line itself changes only where something is left to do. Nothing for a site
+ * that writes its host's file itself.
  */
-function DeliveryNote({ delivery }: { delivery: RedirectDelivery | undefined }) {
+function DeliveryHint({ delivery }: { delivery: RedirectDelivery | undefined }) {
   if (delivery === undefined || delivery === 'own') return null
   return (
-    <p class="bm-hint" data-redirect-delivery={delivery}>
-      {delivery === 'ready' ? (
-        'Vercel, Netlify and Cloudflare answer these themselves.'
-      ) : (
-        <>
-          Netlify and Cloudflare answer these themselves. On Vercel, run <code>npx bearminion add redirects</code> once.
-        </>
-      )}{' '}
-      On any other host a short page sends visitors on.{' '}
+    <p class="bm-listing-hint" data-redirect-delivery={delivery}>
       <a href={HOST_DOCS} target="_blank" rel="noopener">
-        How hosts answer
+        {delivery === 'ready' ? 'How redirects work' : 'On Vercel, one step is left'}
       </a>
+      <Info
+        label="How redirects reach visitors"
+        text={
+          <>
+            {delivery === 'ready' ? (
+              'Vercel, Netlify and Cloudflare answer these themselves.'
+            ) : (
+              <>
+                Netlify and Cloudflare answer these themselves. On Vercel, run <code>npx bearminion add redirects</code> once.
+              </>
+            )}{' '}
+            On any other host a short page sends visitors on.
+          </>
+        }
+      />
     </p>
   )
 }
@@ -168,16 +177,17 @@ export function RedirectsView() {
               type="button"
               class="bm-primary bm-listing-new"
               aria-haspopup="dialog"
+              aria-label="New redirect"
               disabled={rows === null}
               onClick={() => setEditing('new')}
             >
               <Icon name="plus" size={16} />
-              New redirect
+              New
             </button>
           </div>
           <p class="bm-screen-file">content/redirects.json</p>
-          <DeliveryNote delivery={delivery} />
         </div>
+        <DeliveryHint delivery={delivery} />
       </header>
       {failure !== '' && (
         <p class="bm-error" role="alert">

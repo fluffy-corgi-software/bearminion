@@ -54,6 +54,7 @@ describe('locales in the editor UI', () => {
     const page = await browser.newPage()
     await openClean(page, origin, '/about')
     const picker = page.getByRole('button', { name: 'Language: English' })
+    expect(await picker.textContent()).toBe('EN')
     await picker.click()
     const menu = page.getByRole('menu', { name: 'Language' })
     expect(await menu.getByRole('menuitemradio', { name: 'English' }).getAttribute('aria-checked')).toBe('true')
@@ -75,6 +76,7 @@ describe('locales in the editor UI', () => {
       page.getByRole('button', { name: 'Language: Deutsch' }).boundingBox(),
     ])
     expect(cell?.x).toBe((nav?.x ?? 0) + (nav?.width ?? 0))
+    expect(await page.getByRole('button', { name: 'Language: Deutsch' }).textContent()).toBe('DEDeutsch')
     await page.close()
   }, 60_000)
 

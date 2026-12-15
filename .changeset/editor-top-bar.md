@@ -11,3 +11,4 @@ Editor: a calmer top bar and navigation.
 - The navigation marks its current item across its full width, its icons stay in place when it collapses, and in a short window it scrolls under a thin bar that covers no icons.
 - **The language being edited** comes first in the top bar, beside the navigation, on every screen of a site with more than one.
 - **Preview** has a slimmer bar, with the desktop, tablet and mobile switch, and starts at the width you were on.
+- **New** is all the button says on every list, and the Redirects screen keeps its note about hosts in a tooltip.
