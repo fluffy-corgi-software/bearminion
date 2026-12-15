@@ -6,6 +6,7 @@ import { text } from '../shared.js'
 import { consentModeOf, consentReopenOf, consentTextOf } from '../site-draft.js'
 import { type Editor, useEditor } from '../state/editor.js'
 import { ScrollLock } from '../scroll-lock.js'
+import { LanguageMenu } from '../shell/languages.js'
 import { TopBarPopover } from '../shell/popover.js'
 import type { EditorDialog } from '../state/ui.js'
 import type { Catalog, ConfirmAction } from '../types.js'
@@ -88,15 +89,24 @@ export function SectionConfirm() {
   )
 }
 
+/** What hangs from its button in the top bar and leaves the page usable, and the part of the bar it opens under. */
+const POPOVERS: Partial<Record<EditorDialog['kind'], { under?: string }>> = {
+  changes: {},
+  history: { under: '[data-undo]' },
+  language: { under: '[data-language]' },
+}
+
 /** The one modal dialog that is up, if any. */
 export function SessionDialogs() {
   const editor = useEditor()
   const dialog = editor.ui.dialog.value
   if (!dialog) return null
-  // Version history and the unsaved changes hang from their top-bar buttons and leave the page usable.
-  if (dialog.kind === 'history' || dialog.kind === 'changes') {
+  const popover = POPOVERS[dialog.kind]
+  if (popover) {
     return (
       <TopBarPopover
+        key={dialog.kind}
+        {...popover}
         onClose={() => {
           editor.ui.dialog.value = null
         }}
@@ -121,6 +131,8 @@ function SessionDialog({ editor, dialog }: { editor: Editor; dialog: EditorDialo
   switch (dialog.kind) {
     case 'history':
       return <HistoryDialog onClose={close} />
+    case 'language':
+      return <LanguageMenu onClose={close} />
     case 'commit': {
       const git = ui.gitState.value
       if (!git) return null

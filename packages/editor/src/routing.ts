@@ -463,7 +463,7 @@ export function siteRoutes(model: RoutesModel, content: SiteContent, options: Ro
  * locales has. In another locale a draft home page or single is left out too, a listing waits for its first entry, and
  * the 404 page is not routed: a static host serves one 404 page, the default's.
  */
-function localeRoutes(
+export function localeRoutes(
   types: ResolvedTypes,
   content: SiteContent,
   options: RouteOptions,

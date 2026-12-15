@@ -1,17 +1,13 @@
 import { useMemo, useRef, useState } from 'preact/hooks'
 import { groupChanges } from '../../changes.js'
-import { Segmented } from '../forms/segmented.js'
-import { changeSummary, clock, type CommitsState, stepChanges, useCommits } from '../history/shared.js'
+import { changeSummary, clock, stepChanges } from '../history/shared.js'
 import { Icon } from '../icons.js'
-import { Info } from '../info.js'
 import { useEditor } from '../state/editor.js'
 import { ChangeRow } from './changes-dialog.js'
 import { DialogClose, useDialogFocus } from './dialog.js'
 
-type Tab = 'session' | 'commits'
-
 /** Ctrl+Z history of the open document in this tab, newest first. Picking a step goes there, as undo and redo would. */
-function SessionTab() {
+function Steps() {
   const { undo, doc, ui } = useEditor()
   const { steps, current } = undo.steps.value
   const labels = doc.catalog.value?.sectionLabels ?? {}
@@ -98,115 +94,32 @@ function SessionTab() {
   )
 }
 
-/** "Today, 14:05", "Yesterday, 14:05", or "12 Nov, 14:05" (with the year when it is not this one). */
-function commitDate(iso: string, now = new Date()): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  const dayStart = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime()
-  const days = Math.round((dayStart(now) - dayStart(date)) / 86_400_000)
-  const day =
-    days === 0
-      ? 'Today'
-      : days === 1
-        ? 'Yesterday'
-        : date.toLocaleDateString(undefined, {
-            day: 'numeric',
-            month: 'short',
-            ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
-          })
-  return `${day}, ${clock(iso)}`
-}
-
-function commitsMessage(state: Extract<CommitsState, { status: 'failed' }>): string {
-  return state.missing ? 'There is no commit history here: the content is not in a git repository.' : state.message
-}
-
-/** The newest commits; picking one opens it on the History screen. */
-function CommitsTab({ onOpen }: { onOpen: (sha: string | null) => void }) {
-  const { state } = useCommits()
-  if (state.status === 'loading') return <p class="bm-note">Loading the commits…</p>
-  if (state.status === 'failed') return <p class="bm-note">{commitsMessage(state)}</p>
-  if (state.commits.length === 0) return <p class="bm-note">No commits of the content yet.</p>
-  return (
-    <>
-      <ul class="bm-versions">
-        {state.commits.slice(0, 12).map((commit) => (
-          <li key={commit.sha} class="bm-version">
-            <button type="button" class="bm-tertiary bm-version-when bm-commit-pick" onClick={() => onOpen(commit.sha)}>
-              <span class="bm-commit-pick-title" title={commit.message}>
-                {commit.message || commit.short}
-              </span>
-              <span class="bm-version-sum">
-                {commitDate(commit.at)} · {commit.author}
-                {commit.branch && <span class="bm-badge">not published</span>}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div class="bm-dialog-foot">
-        <button type="button" class="bm-tertiary bm-history-open" onClick={() => onOpen(null)}>
-          <Icon name="git-commit" size={14} />
-          Open full history
-        </button>
-      </div>
-    </>
-  )
-}
-
 /**
- * History, from the top bar: this tab's undo steps of the open document (kept until the tab closes), and the commits
- * of the content and the uploads, which open on the full History screen to compare and restore.
+ * The undo steps of the open document and the site settings, from between the top bar's undo and redo. Kept until the
+ * tab closes; the commits are on the History screen.
  */
 export function HistoryDialog({ onClose }: { onClose: () => void }) {
-  const { ui } = useEditor()
   const root = useRef<HTMLDivElement>(null)
   useDialogFocus(root)
-  const [tab, setTab] = useState<Tab>('session')
-
-  function open(sha: string | null) {
-    ui.historyCommit.value = sha
-    ui.openView('history')
-  }
-
   return (
     <div
       class="bm-dialog bm-changes"
       role="dialog"
       aria-modal="true"
-      aria-label="History"
+      aria-label="Undo history"
       ref={root}
       style="top:12%;left:50%;transform:translateX(-50%);"
     >
       <div class="bm-dialog-head">
         <div class="bm-dialog-heading">
-          <h2 class="bm-dialog-title">
-            History
-            <Info
-              label="Where history is kept"
-              text={
-                <>
-                  <strong>This session</strong> is kept in this browser tab only and goes when you close it. <strong>Commits</strong> come
-                  from the repository: they are shared, permanent, and restoring one adds a new commit.
-                </>
-              }
-            />
-          </h2>
-          <p class="bm-dialog-sub">{tab === 'session' ? 'Steps of this page since this tab opened.' : 'Changes to content and images.'}</p>
+          <h2 class="bm-dialog-title">Undo history</h2>
+          <p class="bm-dialog-sub">Edits to this page and the site settings, kept until you close this tab.</p>
         </div>
         <DialogClose onClose={onClose} />
       </div>
-      <Segmented
-        hideLabel
-        label="History"
-        value={tab}
-        options={[
-          { value: 'session', label: 'This session' },
-          { value: 'commits', label: 'Commits' },
-        ]}
-        onChange={(value) => setTab(value === 'commits' ? 'commits' : 'session')}
-      />
-      <div class="bm-changes-list">{tab === 'session' ? <SessionTab /> : <CommitsTab onOpen={open} />}</div>
+      <div class="bm-changes-list">
+        <Steps />
+      </div>
     </div>
   )
 }

@@ -1,5 +1,4 @@
-import type { ComponentChildren } from 'preact'
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useMemo, useRef, useState } from 'preact/hooks'
 import {
   canDeleteRow,
   copySlug,
@@ -15,16 +14,20 @@ import {
   statusCounts,
 } from '../../shell.js'
 import { publicPath } from '../../public-path.js'
+import { cleanAddress } from '../../redirects.js'
 import { TranslationCell } from './languages.js'
 import { createEntry, deleteEntry, getEntry, putEntry } from '../api-client.js'
-import { ConfirmDialog, DialogClose } from '../dialogs/dialog.js'
+import { ConfirmDialog, FormDialog } from '../dialogs/dialog.js'
+import { AddressInput } from '../forms/address-input.js'
 import { documentHref, NewDocumentForm } from '../forms/pages-form.js'
 import { hasDraftField } from '../forms/type-fields-form.js'
 import { Icon } from '../icons.js'
 import { ScrollLock } from '../scroll-lock.js'
+import { text } from '../shared.js'
 import { useEditor } from '../state/editor.js'
 import type { Catalog, PageSummary } from '../types.js'
 import { isPagesListed } from './nav-items.js'
+import { Pager } from './pager.js'
 
 const FILTERS: readonly { id: ListingFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -144,13 +147,22 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
     await session.load()
   }
 
-  async function remove(list: PageSummary[]) {
-    setPending(null)
+  /**
+   * Deletes the entries one by one; with `redirect`, the address of each published one leads there. Gives back why the
+   * address was refused when nothing was deleted yet, so the dialog can stay open for another.
+   */
+  async function remove(list: PageSummary[], redirect?: string): Promise<string | undefined> {
     const failed: string[] = []
-    for (const item of list) {
-      const result = await deleteEntry(item.type ?? 'pages', item.slug)
-      if (!result.ok) failed.push(`${item.title}: ${result.message}`)
+    // Drafts last: the first answer about the address then comes before anything is deleted.
+    const ordered = redirect === undefined ? list : [...list].sort((a, b) => Number(a.draft === true) - Number(b.draft === true))
+    for (const [index, item] of ordered.entries()) {
+      const result = await deleteEntry(item.type ?? 'pages', item.slug, item.draft ? undefined : redirect)
+      if (result.ok) continue
+      const refused = result.issues.find((issue) => issue.path === 'redirect')
+      if (index === 0 && refused) return refused.message
+      failed.push(`${item.title}: ${refused?.message ?? result.message}`)
     }
+    setPending(null)
     setSelected(new Set())
     if (failed.length > 0)
       ui.toasts.error(failed.length === 1 ? 'Could not delete one item.' : `Could not delete ${failed.length} items.`, { lines: failed })
@@ -219,16 +231,22 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
         <div class="bm-listing-heading">
           <div class="bm-listing-title-row">
             <h1 class="bm-screen-title">{label}</h1>
-            <button type="button" class="bm-primary bm-listing-new" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+            <button
+              type="button"
+              class="bm-primary bm-listing-new"
+              aria-haspopup="dialog"
+              aria-label={`New ${noun}`}
+              onClick={() => setCreating(true)}
+            >
               <Icon name="plus" size={16} />
-              New {noun}
+              New
             </button>
           </div>
           <p class="bm-screen-file">{storage}</p>
         </div>
       </header>
       {creating && (
-        <NewDocumentDialog noun={noun} storage={storage} onClose={() => setCreating(false)}>
+        <FormDialog label={`New ${noun}`} meta={storage} onClose={() => setCreating(false)}>
           <NewDocumentForm
             type={type}
             path={pagesType ? undefined : info?.path}
@@ -238,7 +256,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
             draftField={draftField}
             onNavigate={open}
           />
-        </NewDocumentDialog>
+        </FormDialog>
       )}
       {/* The status tabs and the search share one row; the tablist holds only tabs. */}
       <div class="bm-listing-toolbar">
@@ -461,32 +479,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
         <span>
           {current.range} {label.toLowerCase()}
         </span>
-        {current.pages > 1 && (
-          <span class="bm-pager-pages">
-            <button type="button" aria-label="Previous page" disabled={current.page === 1} onClick={() => setPage(current.page - 1)}>
-              ‹
-            </button>
-            {Array.from({ length: current.pages }, (_, index) => index + 1).map((number) => (
-              <button
-                key={number}
-                type="button"
-                class={number === current.page ? 'bm-pager-on' : undefined}
-                aria-current={number === current.page ? 'page' : undefined}
-                onClick={() => setPage(number)}
-              >
-                {number}
-              </button>
-            ))}
-            <button
-              type="button"
-              aria-label="Next page"
-              disabled={current.page === current.pages}
-              onClick={() => setPage(current.page + 1)}
-            >
-              ›
-            </button>
-          </span>
-        )}
+        <Pager page={current.page} pages={current.pages} onPage={setPage} />
       </footer>
       {pending && (
         <div
@@ -495,25 +488,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
           }}
         >
           <ScrollLock />
-          <ConfirmDialog
-            label={pending.items.length === 1 ? `Delete ${noun}` : `Delete ${pending.items.length} ${pagesType ? 'pages' : 'entries'}`}
-            body={
-              pending.items.length === 1 ? (
-                <>
-                  Delete <strong>{pending.items[0]?.title}</strong> and its file?
-                </>
-              ) : (
-                <>Delete {pending.items.map((item) => item.title).join(', ')} and their files?</>
-              )
-            }
-            note="The file is removed from disk now, not on the next save. Links to it will stop working."
-            tone="danger"
-            icon="trash"
-            confirmLabel="Delete"
-            danger
-            onConfirm={() => void remove(pending.items)}
-            onCancel={() => setPending(null)}
-          />
+          <DeleteDialog items={pending.items} noun={noun} onDelete={remove} onCancel={() => setPending(null)} />
         </div>
       )}
     </div>
@@ -521,55 +496,106 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
 }
 
 /**
- * The New page and New entry form, as a modal over the listing. Escape, the X and a click on the backdrop close it, and
- * focus goes back to the button that opened it.
+ * Deleting entries, and in the same step what happens to their addresses: nothing, or a redirect. One question and one
+ * write, so a deleted page is never published without the redirect meant for it. Drafts have no public address to keep.
  */
-function NewDocumentDialog({
+function DeleteDialog({
+  items,
   noun,
-  storage,
-  onClose,
-  children,
+  onDelete,
+  onCancel,
 }: {
+  items: PageSummary[]
   noun: 'page' | 'entry'
-  storage: string
-  onClose: () => void
-  children: ComponentChildren
+  onDelete: (items: PageSummary[], redirect?: string) => Promise<string | undefined>
+  onCancel: () => void
 }) {
-  const dialog = useRef<HTMLDivElement>(null)
-  // Before paint, so a key pressed the moment the dialog appears already reaches it.
-  useLayoutEffect(() => {
-    const node = dialog.current
-    const rootNode = node?.getRootNode()
-    const opener = rootNode instanceof ShadowRoot || rootNode instanceof Document ? rootNode.activeElement : null
-    node?.querySelector<HTMLInputElement>('input')?.select()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      onClose()
+  const { doc } = useEditor()
+  const [redirect, setRedirect] = useState(false)
+  const [to, setTo] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
+  const one = items.length === 1 ? items[0] : undefined
+  const published = items.filter((item) => !item.draft)
+
+  async function confirm() {
+    if (busy) return
+    const target = cleanAddress(to, text(doc.site.peek()?.url))
+    if (redirect && target === '') {
+      setError('Enter the address to send visitors to, or untick the redirect.')
+      return
     }
-    node?.addEventListener('keydown', onKey)
-    return () => {
-      node?.removeEventListener('keydown', onKey)
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    // Deleted with the rest a moment later, when the server has already agreed to the first.
+    const path = target.replace(/[?#].*$/, '')
+    if (redirect && items.some((item) => publicPath(documentHref(item)) === publicPath(path))) {
+      setError(one ? 'That is the address being deleted.' : 'That page is being deleted too.')
+      return
     }
-  }, [])
+    setBusy(true)
+    const refused = await onDelete(items, redirect ? target : undefined)
+    if (refused === undefined) return
+    setBusy(false)
+    setError(refused)
+  }
+
   return (
-    <div
-      class="bm-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
-      <ScrollLock />
-      <div class="bm-modal bm-new-document" role="dialog" aria-modal="true" aria-label={`New ${noun}`} ref={dialog}>
-        <div class="bm-modal-head">
-          <h2 class="bm-dialog-title">New {noun}</h2>
-          <span class="bm-meta-tag">{storage}</span>
-          <DialogClose onClose={onClose} />
-        </div>
-        <div class="bm-modal-body">{children}</div>
-      </div>
-    </div>
+    <ConfirmDialog
+      label={one ? `Delete ${noun}` : `Delete ${items.length} ${noun === 'page' ? 'pages' : 'entries'}`}
+      body={
+        one ? (
+          <>
+            Delete <strong>{one.title}</strong> and its file?
+          </>
+        ) : (
+          <>Delete {items.map((item) => item.title).join(', ')} and their files?</>
+        )
+      }
+      extra={
+        published.length > 0 && (
+          <div class="bm-delete-redirect">
+            <label class="bm-checkbox">
+              <input
+                type="checkbox"
+                checked={redirect}
+                onChange={(event) => {
+                  setRedirect(event.currentTarget.checked)
+                  setError('')
+                  if (event.currentTarget.checked) requestAnimationFrame(() => field.current?.focus())
+                }}
+              />
+              {published.length === 1 ? 'Redirect the old address' : 'Redirect the old addresses'}
+            </label>
+            <AddressInput
+              label="Send visitors to"
+              hideLabel
+              inputRef={field}
+              pages={doc.pages.value}
+              except={items}
+              value={to}
+              disabled={!redirect}
+              error={error}
+              onChange={(value) => {
+                setTo(value)
+                setError('')
+              }}
+            />
+          </div>
+        )
+      }
+      wide={published.length > 0}
+      note={
+        redirect || published.length === 0
+          ? 'Deleted now, not on the next save.'
+          : 'Deleted now, not on the next save. Links to it will stop working.'
+      }
+      tone="danger"
+      icon="trash"
+      busy={busy}
+      confirmLabel={busy ? 'Deleting…' : redirect ? 'Delete and redirect' : 'Delete'}
+      danger
+      onConfirm={() => void confirm()}
+      onCancel={onCancel}
+    />
   )
 }

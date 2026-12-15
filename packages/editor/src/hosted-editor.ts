@@ -25,7 +25,7 @@ export interface HostedEditorConfig extends Omit<HostedEditorOptions, 'store'> {
   /** The GitHub App the sign-in uses. `repo` is filled in from the top level. */
   auth: Omit<HostedAuthOptions, 'repo' | 'fetch' | 'now' | 'githubUrl' | 'apiUrl'>
   /** Branch, folders, mode (`direct` or `pr`), commit messages. The token and repo come from sign-in and `repo`. */
-  store?: Omit<GithubStoreOptions, 'repo' | 'token' | 'fetch' | 'apiUrl'>
+  store?: Omit<GithubStoreOptions, 'repo' | 'token' | 'fetch' | 'apiUrl' | 'perRequest'>
   /**
    * The editor overlay as a browser script: `overlaySource` from `bearminion/hosted-overlay`. Served at
    * `/__bearminion/editor.js` to signed-in people only, and added to the site's pages by `inject`.
@@ -78,6 +78,24 @@ export interface HostedScope {
   content: StoreContent
 }
 
+/** Answers that are pages of the site: the 404 page is one, and is edited like any other. */
+const DRAWN = new Set([200, 404])
+
+let fingerprinted: { source: string; hash: string } | undefined
+
+/**
+ * A short name for this build of the overlay, for its address: the browser keeps the script until the name changes. Not
+ * for security (FNV-1a). Kept for the last overlay, since a host may build the editor anew for each request.
+ */
+function fingerprint(source: string): string {
+  if (fingerprinted?.source === source) return fingerprinted.hash
+  let value = 0x811c9dc5
+  for (let index = 0; index < source.length; index += 1) value = Math.imul(value ^ source.charCodeAt(index), 0x01000193)
+  const hash = `${(value >>> 0).toString(36)}${source.length.toString(36)}`
+  fingerprinted = { source, hash }
+  return hash
+}
+
 function unauthenticated(): Response {
   return new Response(JSON.stringify({ error: 'unauthenticated', message: 'Sign in to edit.', login: `${AUTH_PREFIX}/login` }), {
     status: 401,
@@ -124,6 +142,7 @@ export function createHostedEditor(config: HostedEditorConfig): HostedEditor {
       ...config.store,
       repo: config.repo,
       token,
+      perRequest: true,
       ...(config.apiUrl ? { apiUrl: config.apiUrl } : {}),
       ...(config.fetch ? { fetch: config.fetch } : {}),
     })
@@ -151,7 +170,8 @@ export function createHostedEditor(config: HostedEditorConfig): HostedEditor {
     const signIn = await auth.handle(request)
     if (signIn) return signIn
 
-    const pathname = new URL(request.url).pathname.replace(/\/+$/, '')
+    const { pathname: address, searchParams } = new URL(request.url)
+    const pathname = address.replace(/\/+$/, '')
     if (pathname === EDITOR_SCRIPT_PATH) {
       if (config.overlay === undefined) return null
       if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET' } })
@@ -160,7 +180,9 @@ export function createHostedEditor(config: HostedEditorConfig): HostedEditor {
       const script = new Response(config.overlay, {
         headers: {
           'content-type': 'text/javascript; charset=utf-8',
-          'cache-control': 'private, no-cache',
+          // Under its own name the script never changes: without this every page downloaded it again, all 800 kB.
+          'cache-control':
+            searchParams.get('v') === fingerprint(config.overlay) ? 'private, max-age=31536000, immutable' : 'private, no-cache',
           'x-content-type-options': 'nosniff',
         },
       })
@@ -186,17 +208,22 @@ export function createHostedEditor(config: HostedEditorConfig): HostedEditor {
     return response
   }
 
-  const tag = `<script type="module" src="${EDITOR_SCRIPT_PATH}"></script>`
+  // `blocking="render"`: the page waits for the editor, instead of showing without it and then moving into the canvas. A
+  // browser that does not know the attribute shows the page first, as before; a script that fails blocks nothing.
+  const tag = (overlay: string) => `<script type="module" blocking="render" src="${EDITOR_SCRIPT_PATH}?v=${fingerprint(overlay)}"></script>`
 
   async function inject(request: Request, response: Response): Promise<Response> {
-    if (config.overlay === undefined || request.method !== 'GET' || response.status !== 200) return response
+    if (config.overlay === undefined || request.method !== 'GET' || !DRAWN.has(response.status)) return response
     if (!(response.headers.get('content-type') ?? '').toLowerCase().includes('text/html')) return response
     const signedIn = await authenticate(request)
     if (!signedIn) return response
     const html = await response.text()
     if (html.includes(EDITOR_SCRIPT_PATH)) return new Response(html, response)
-    const close = html.search(/<\/body\s*>(?![\s\S]*<\/body\s*>)/i)
-    const body = close === -1 ? html + tag : html.slice(0, close) + tag + html.slice(close)
+    // Only a script in the head can hold back drawing. A page without one gets it at the end of its body.
+    const head = html.search(/<\/head\s*>/i)
+    const close = head === -1 ? html.search(/<\/body\s*>(?![\s\S]*<\/body\s*>)/i) : head
+    const script = tag(config.overlay)
+    const body = close === -1 ? html + script : html.slice(0, close) + script + html.slice(close)
     const headers = new Headers(response.headers)
     headers.delete('content-length')
     headers.delete('etag')

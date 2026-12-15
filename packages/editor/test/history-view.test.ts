@@ -93,20 +93,6 @@ describe('history UI', () => {
     expect(editor.doc.page.value?.sections[0]?.props.heading).toBe('Hello')
   })
 
-  it('lists commits and opens one on the History screen', async () => {
-    draw(h(HistoryDialog, { onClose: () => {} }))
-    await settle()
-    const tab = [...root.querySelectorAll('button')].find((button) => button.textContent === 'Commits')
-    tab?.click()
-    await settle()
-    const pick = root.querySelector<HTMLButtonElement>('.bm-commit-pick')
-    expect(pick?.textContent).toContain('Update content/pages/index.json')
-    expect(pick?.textContent).not.toContain('bbbbbbb')
-    pick?.click()
-    expect(editor.ui.view.value).toBe('history')
-    expect(editor.ui.historyCommit.value).toBe('b'.repeat(40))
-  })
-
   it('compares a commit field by field and restores it', async () => {
     editor.ui.historyCommit.value = 'b'.repeat(40)
     draw(h(HistoryView, {}))

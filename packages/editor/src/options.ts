@@ -66,6 +66,13 @@ export interface BearminionOptions extends ContentModel {
    */
   forms?: false | { dir?: string; prefix?: string }
   /**
+   * Where the built site is uploaded to, for the redirects in `content/redirects.json`. `netlify` and `cloudflare` get a
+   * `_redirects` file; `pages` gets a page at each old address that sends the visitor on, which works anywhere. Needed
+   * only when the site is built outside its host (a CI job, your computer): Netlify's and Cloudflare's own builds are
+   * recognised, and anything else gets pages.
+   */
+  redirects?: 'netlify' | 'cloudflare' | 'pages'
+  /**
    * Show Commit changes in the editor, which commits the changed content and uploads to the local git repository.
    * Off by default. It never pushes, and it does nothing outside a git work tree.
    */

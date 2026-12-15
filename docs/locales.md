@@ -73,7 +73,7 @@ The whole way from a site in one language to a site in two. The example adds Ger
 
 5. **Add the sitemap line** to `astro.config.ts`, if the command says it is missing (see [The sitemap](#the-sitemap)). A site made from the 1.27 starter has it.
 
-6. **Translate the home page.** Start the site (`npm run dev`), open the editor, and pick **DE** in the language picker above the page. You are on the German home page: translate it, set its status to Published, and save.
+6. **Translate the home page.** Start the site (`npm run dev`), open the editor, and pick **Deutsch** in the language menu, first in the top bar. You are on the German home page: translate it, set its status to Published, and save.
 
 7. **Translate the rest.** Open each page you want in German and use **Add translation** on the Page tab: it copies the page as a German draft, at the address you give it (`/de/uber-uns` for `/about`). Translate, publish, save. Pages you do not translate stay in the site's language only; a page can also be German only.
 
@@ -116,7 +116,7 @@ German entries are then at `/de/beitraege/hallo`, the listing at `/de/beitraege`
 - The code must be one of the site's other languages. The site's own language uses the type's options, so `locales.en` on an English site is refused, as is a code the site does not have.
 - The translated addresses must not clash with another type's in that language, as in the site's language.
 - Files do not move: German entries stay in `content/de/<type>/`. Only the addresses change, and the editor, the language switcher, `hreflang` and the sitemap follow them.
-- Changing a translated segment on a live site changes its published addresses. Add redirects from the old ones.
+- Changing a translated segment on a live site changes its published addresses. Add [redirects](redirects.md) from the old ones.
 
 ## Pages in one language or several
 
@@ -144,7 +144,7 @@ The switcher is a menu at the end of the header, after its buttons (on phones, n
 
 It is **off** until you turn it on: **Language switcher** on the Site screen, in the site's own language. Off hides the switcher only: pages in every language are still built, reachable and in the sitemap. So you can publish a language and show the switcher once it is ready.
 
-The editor has its own language picker above the page. It switches what you edit, the same way: to the open page's translation, or to the other language's home page.
+The editor has its own language menu, first in its top bar. It switches what you edit, the same way: to the open page's translation, or to the other language's home page.
 
 ## Site settings in each language
 

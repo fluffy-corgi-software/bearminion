@@ -11,6 +11,7 @@ import type {
   EntryListItem,
   GitInfo,
   PageListItem,
+  RedirectList,
   RestoreResult,
   SiteStatus,
   SaveRequest,
@@ -105,8 +106,22 @@ export const createEntry = (type: string, body: CreatePageRequest) => request<Pa
 export const getEntry = (type: string, slug: string) => request<PageDraft>(`${entriesPath(type)}/${segment(slug)}`)
 export const putEntry = (type: string, slug: string, page: PageDraft) =>
   request<PageDraft>(`${entriesPath(type)}/${segment(slug)}`, sendJson('PUT', page))
-export const deleteEntry = (type: string, slug: string) =>
-  request<{ deleted: true; slug: string }>(`${entriesPath(type)}/${segment(slug)}`, { method: 'DELETE' })
+/** Delete an entry; with `redirect`, its address leads there from then on. */
+export const deleteEntry = (type: string, slug: string, redirect?: string) =>
+  request<{ deleted: true; slug: string }>(
+    `${entriesPath(type)}/${segment(slug)}${redirect === undefined ? '' : `?redirect=${segment(redirect)}`}`,
+    { method: 'DELETE' },
+  )
+
+/** The site's redirects, the same list in every language. */
+export const getRedirects = () => request<RedirectList>('/redirects')
+/** Add a row, or with `editing` (its old address as stored) change one. Every answer is the whole list. */
+export const saveRedirect = (row: Pick<RedirectList['redirects'][number], 'from' | 'to' | 'status'>, editing?: string) =>
+  editing === undefined
+    ? request<RedirectList>('/redirects', sendJson('POST', row))
+    : request<RedirectList>(`/redirects?from=${segment(editing)}`, sendJson('PUT', row))
+export const removeRedirects = (from: readonly string[]) =>
+  request<RedirectList>(`/redirects?${from.map((address) => `from=${segment(address)}`).join('&')}`, { method: 'DELETE' })
 
 /** Validate and write the page (with any rename or move to home) and the site together. */
 export const saveDraft = (body: SaveRequest<PageDraft, SiteDraft>) =>

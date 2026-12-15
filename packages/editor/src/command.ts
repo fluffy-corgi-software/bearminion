@@ -23,6 +23,7 @@ import {
   typeNextSteps,
   typesIndexSource,
 } from './add/type.js'
+import { VERCEL_FILE, VERCEL_SOURCE, vercelConfig } from './add/redirects.js'
 import { addressProblem, askSpec, hasShapeFlags, idProblem, specFromFlags, declaredLocales } from './add/type-input.js'
 import { languageNames, localeFilesNextSteps, planLocale } from './add/locale.js'
 import {
@@ -50,6 +51,7 @@ Usage
   npx bearminion add --list
   npx bearminion add form [<service>] [--host <host>]
   npx bearminion add hosted [--host vercel]
+  npx bearminion add redirects [--host vercel]
   npx bearminion add type [<id>] [--kind multi|single] [--field name:kind ...]
   npx bearminion add type --files-only
   npx bearminion add blog
@@ -64,6 +66,7 @@ Usage
 Commands
   add               Copy sections into this site, with the files they need
   add hosted        Set the site up for the hosted editor: the starter files it needs, the editor module, and a build for the editor deployment
+  add redirects     Have Vercel answer the redirects of the editor itself. Netlify and Cloudflare need nothing
   add type          Declare a content type: posts, projects, an About page. Asks what it is in a terminal, or takes flags.
                     First brings the site's own files up to the ones that publish types (a site made before 1.21 needs that)
   add blog          add type with a ready blog: posts at /blog/<slug> with a date, excerpt, cover and draft switch, newest first
@@ -277,6 +280,7 @@ function diffAgainstRelease(root: string, registryDir: string, file: string): st
 
 async function runAdd(root: string, names: string[], values: Values, io: Io): Promise<number> {
   if (names[0] === 'form') return runAddForm(root, names.slice(1), values, io)
+  if (names[0] === 'redirects') return runAddRedirects(root, names.slice(1), values, io)
   if (names[0] === 'hosted') return runAddHosted(root, names.slice(1), values, io)
   if (names[0] === 'type') return runAddTypes(root, names.slice(1), values, io, values['files-only'] ? 'files' : 'type')
   if (names[0] === 'blog') return runAddTypes(root, names.slice(1), values, io, 'blog')
@@ -439,6 +443,45 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
     if (installed === 'failed') log(`Installing failed. Run it yourself: ${formatCommand(installPlan as NonNullable<typeof installPlan>)}`)
   }
   return installed === 'failed' ? 1 : 0
+}
+
+/** Hosts whose `_redirects` the build writes by itself. */
+const REDIRECTS_BUILT_IN = ['netlify', 'cloudflare']
+
+/** `add redirects`: one new file, never over an existing Vercel config, so there is nothing to ask before. */
+function runAddRedirects(root: string, names: string[], values: Values, io: Io): number {
+  const { log } = io
+  const answer = (ok: boolean, message: string, code: number, written: string[] = []) => {
+    log(values.json === true ? JSON.stringify({ ok, ...(ok ? { message } : { error: message }), written }, null, 2) : message)
+    return code
+  }
+  if (names.length > 0) return answer(false, '`add redirects` takes no names. For example: npx bearminion add redirects --host vercel', 2)
+  const host = values.host ?? 'vercel'
+  if (REDIRECTS_BUILT_IN.includes(host)) {
+    return answer(true, `Nothing to add: a build on ${host} writes the redirects into _redirects by itself.`, 0)
+  }
+  if (host !== 'vercel') {
+    return answer(false, `There is no host called "${host}". The hosts are: vercel, ${REDIRECTS_BUILT_IN.join(', ')}.`, 1)
+  }
+  if (!fs.existsSync(path.join(root, 'package.json'))) return answer(false, "Run this in the site's folder, where its package.json is.", 1)
+  const existing = vercelConfig(root)
+  if (existing?.redirects) return answer(true, `Nothing to write: ${existing.file} already hands the redirects to Vercel.`, 0)
+  if (existing) {
+    return answer(
+      false,
+      `This site has its own ${existing.file}, and Vercel reads one config only. Nothing was written. ` +
+        `Move its settings into the \`config\` of a ${VERCEL_FILE} with this in it:\n\n${VERCEL_SOURCE}`,
+      1,
+    )
+  }
+  if (values['dry-run']) return answer(true, `Would write ${VERCEL_FILE}.`, 0)
+  fs.writeFileSync(path.join(root, VERCEL_FILE), VERCEL_SOURCE)
+  return answer(
+    true,
+    `Wrote ${VERCEL_FILE}. Commit it: from the next deploy Vercel answers old addresses with the type chosen in the editor.`,
+    0,
+    [VERCEL_FILE],
+  )
 }
 
 async function runAddHosted(root: string, names: string[], values: Values, io: Io): Promise<number> {

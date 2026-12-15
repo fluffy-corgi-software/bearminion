@@ -67,7 +67,10 @@ export default defineConfig({
       },
       sidebar: [
         { label: 'Start here', items: ['getting-started', 'updating'] },
-        { label: 'Using BearMinion', items: ['editor', 'hosted-editor', 'content', 'content-types', 'taxonomies', 'locales', 'cli'] },
+        {
+          label: 'Using BearMinion',
+          items: ['editor', 'hosted-editor', 'content', 'content-types', 'taxonomies', 'locales', 'redirects', 'cli'],
+        },
         {
           label: 'Forms',
           items: [

@@ -42,6 +42,7 @@ const fileOf = (item: PageSummary): string => `${item.fixed === 'single' ? 'sing
 /** A content file by what people call it: "Site settings", the page's title, or its path. */
 export function documentLabel(key: string | undefined, path: string, pages: readonly PageSummary[]): string {
   if (key === 'site.json') return 'Site settings'
+  if (key === 'redirects.json') return 'Redirects'
   const found = key ? pages.find((item) => fileOf(item) === key) : undefined
   return found?.title || path
 }

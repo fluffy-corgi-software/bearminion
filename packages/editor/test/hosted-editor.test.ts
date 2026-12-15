@@ -539,6 +539,25 @@ describe('taxonomies', () => {
     expect(deleted.body).toMatchObject({ error: 'term_in_use', count: 1, pendingNotCounted: true })
   })
 
+  it('deletes an entry with its redirect in one commit, and in PR mode in the entry’s own pull request', async () => {
+    const redirects = { redirects: [{ from: '/blog/opening', to: '/blog', createdAt: expect.any(String) }] }
+    const direct = await signedIn()
+    expect((await direct.api('DELETE', '/types/blog/entries/opening?redirect=%2Fblog')).status).toBe(200)
+    expect(direct.github.text('content/blog/opening.json')).toBeUndefined()
+    expect(JSON.parse(direct.github.text('content/redirects.json') ?? '{}')).toEqual(redirects)
+
+    const { api, github } = await signedIn({ mode: 'pr' })
+    expect((await api('DELETE', '/types/blog/entries/opening?redirect=%2Fblog')).status).toBe(200)
+    expect(github.text('content/blog/opening.json')).toBeDefined()
+    expect(github.text('content/redirects.json')).toBeUndefined()
+    expect(JSON.parse(github.text('content/redirects.json', 'bearminion/blog-opening') ?? '{}')).toEqual(redirects)
+    expect((await api('POST', '/redirects?locale=de', { from: '/old', to: '/blog' })).status).toBe(201)
+    expect(github.pulls.map((pull) => [pull.head, pull.title])).toEqual([
+      ['bearminion/blog-opening', 'Edit blog: opening'],
+      ['bearminion/redirects', 'Edit redirects'],
+    ])
+  })
+
   it('writes a tag typed in an entry’s picker with the entry: one commit, one pull request', async () => {
     const { api, github } = await signedIn({ mode: 'pr' })
     const opening = JSON.parse(github.text('content/blog/opening.json') ?? '{}') as Record<string, unknown>
@@ -656,6 +675,29 @@ describe('images from the repository', () => {
 })
 
 describe('the overlay', () => {
+  /** The tag the editor adds; its `v` names the overlay the tests use. */
+  const SCRIPT = `<script type="module" blocking="render" src="${EDITOR_SCRIPT_PATH}?v=bj94cmn"></script>`
+
+  it('lets the browser keep the script under its own name, and only there', async () => {
+    const { call, signIn } = world()
+    const { session } = await signIn('tok-ann')
+    const cacheOf = async (query: string) =>
+      (await call('GET', `${EDITOR_SCRIPT_PATH}${query}`, { cookie: session ?? '' })).headers.get('cache-control')
+    expect(await cacheOf('?v=bj94cmn')).toBe('private, max-age=31536000, immutable')
+    // A page drawn by the deployment before this one asks by the old name: it gets this script, but does not keep it.
+    expect(await cacheOf('?v=older')).toBe('private, no-cache')
+    expect((await call('GET', `${EDITOR_SCRIPT_PATH}?v=bj94cmn`)).status).toBe(401)
+  })
+
+  it('goes in the head, where it can hold back drawing, and on the 404 page too', async () => {
+    const { signIn, inject } = world()
+    const { session } = await signIn('tok-ann')
+    const page = '<html><head><title>Not found</title></head><body><h1>404</h1></body></html>'
+    const out = await inject(session, new Response(page, { status: 404, headers: { 'content-type': 'text/html' } }))
+    expect(out.status).toBe(404)
+    expect(await out.text()).toBe(page.replace('</head>', `${SCRIPT}</head>`))
+  })
+
   const page = () =>
     new Response('<!doctype html><html><body><h1>About</h1></body></html>', {
       headers: { 'content-type': 'text/html; charset=utf-8', etag: '"abc"', 'content-length': '57' },
@@ -677,9 +719,7 @@ describe('the overlay', () => {
     const { signIn, inject } = world()
     const { session } = await signIn('tok-ann')
     const out = await inject(session, page())
-    expect(await out.text()).toBe(
-      `<!doctype html><html><body><h1>About</h1><script type="module" src="${EDITOR_SCRIPT_PATH}"></script></body></html>`,
-    )
+    expect(await out.text()).toBe(`<!doctype html><html><body><h1>About</h1>${SCRIPT}</body></html>`)
     expect(out.headers.get('cache-control')).toBe('private, no-store')
     expect(out.headers.get('vary')).toBe('Cookie')
     expect(out.headers.get('content-length')).toBeNull()
@@ -695,7 +735,7 @@ describe('the overlay', () => {
       await inject(undefined, html()),
       await inject('__Host-bm-session=nope', html()),
       await inject(session, new Response('{}', { headers: { 'content-type': 'application/json' } })),
-      await inject(session, new Response(original, { status: 404, headers: { 'content-type': 'text/html' } })),
+      await inject(session, new Response(original, { status: 500, headers: { 'content-type': 'text/html' } })),
       await inject(session, html(), 'POST'),
     ]) {
       expect(await out.text()).not.toContain(EDITOR_SCRIPT_PATH)
@@ -710,7 +750,7 @@ describe('the overlay', () => {
     const again = await (await inject(session, await inject(session, page()))).text()
     expect(again.split(EDITOR_SCRIPT_PATH)).toHaveLength(2)
     const bare = await inject(session, new Response('<p>fragment</p>', { headers: { 'content-type': 'text/html' } }))
-    expect(await bare.text()).toBe(`<p>fragment</p><script type="module" src="${EDITOR_SCRIPT_PATH}"></script>`)
+    expect(await bare.text()).toBe(`<p>fragment</p>${SCRIPT}`)
   })
 
   it('is not served when no overlay is configured', async () => {

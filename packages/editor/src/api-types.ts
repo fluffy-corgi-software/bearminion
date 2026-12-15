@@ -238,9 +238,22 @@ export interface SaveRequest<TPage = unknown, TSite = unknown> {
     archive?: string
     /** Terms of flat taxonomies to create with an entry that names them (a tag typed in its picker). */
     newTerms?: { taxonomy: string; slug: string; title: string }[]
+    /** With a changed slug: send the old address to the new one. */
+    redirect?: boolean
     document: TPage
   }
   site?: TSite
+}
+
+/** How the site's redirects reach visitors: see `redirectDelivery()`. */
+export type RedirectDelivery = 'own' | 'ready' | 'vercel'
+
+/** Every answer of `/redirects`: the rows, and what stops any of them from working (`redirects.0.to`). */
+export interface RedirectList {
+  redirects: { from: string; to: string; status?: 301 | 302 | 307 | 308; createdAt?: string; updatedAt?: string }[]
+  issues: ApiIssue[]
+  /** Absent when the API cannot tell. */
+  delivery?: RedirectDelivery
 }
 
 /** `POST /save` response: the documents as stored. */

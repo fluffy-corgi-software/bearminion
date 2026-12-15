@@ -104,6 +104,14 @@ Your `astro.config.ts` is never edited. The editor build is a separate config, s
 
 The command ends with what is left to do outside the repository: the GitHub App, a second Vercel project whose Build Command is `npm run build:editor`, and four environment variables. Today the only host is `vercel` (the default); for Cloudflare see the [integration guide](integration.md#the-editor-deployment-on-astro). `--dry-run`, `-y`, `--overwrite`, `--install`, `--diff`, `--json` and `--cwd` work as for sections.
 
+## Real redirects on Vercel
+
+```sh
+npx bearminion add redirects
+```
+
+Writes `vercel.ts`, so Vercel answers the [redirects](redirects.md) made in the editor itself instead of showing a page that sends visitors on. New sites have the file already. It never touches a Vercel config you have: it then shows what to add to it. On Netlify and Cloudflare there is nothing to add.
+
 ## Add a content type
 
 ```sh

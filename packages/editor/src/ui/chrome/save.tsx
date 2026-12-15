@@ -1,66 +1,77 @@
 import { Icon } from '../icons.js'
 import { POPOVER_TRIGGER } from '../shell/popover.js'
 
-export type SaveStage = 'idle' | 'saving' | 'reloading'
+export type SaveStage = 'idle' | 'loading' | 'saving' | 'reloading'
 
-const STAGE_LABEL: Record<SaveStage, string> = { idle: 'Save', saving: 'Saving…', reloading: 'Reloading…' }
+const STAGE_LABEL: Record<Exclude<SaveStage, 'idle'>, string> = { loading: 'Loading…', saving: 'Saving…', reloading: 'Reloading…' }
 
-/** Save, with ⌘S. Disabled while there is nothing to save, and while a save is written and the page reloads. */
-export function SaveButton({ onSave, dirty, stage = 'idle' }: { onSave: () => void; dirty: boolean; stage?: SaveStage }) {
+/**
+ * The save state and Save in one block, flush with the corner of the window: "Saved" while there is nothing to write,
+ * then Save with ⌘S, and beside it how many changes wait, which opens the list of them. The block keeps its width in
+ * every state, so nothing in the bar moves.
+ */
+export function SaveControl({
+  dirty,
+  stage = 'idle',
+  changes,
+  reviewing,
+  onSave,
+  onReview,
+}: {
+  dirty: boolean
+  stage?: SaveStage
+  changes: number
+  /** The list of changes is open. */
+  reviewing: boolean
+  onSave: () => void
+  /** Left out where there is no list: a screen's own file (a term), whose form already shows it. */
+  onReview?: () => void
+}) {
   const busy = stage !== 'idle'
-  return (
-    <button type="button" class="bm-save" aria-keyshortcuts="Control+S Meta+S" aria-busy={busy} disabled={busy || !dirty} onClick={onSave}>
-      {/* All three faces share one grid cell, so the button is as wide as the widest and never jumps. */}
-      <span class="bm-faces">
-        <span class="bm-face" hidden-face={busy ? '' : undefined}>
-          Save
-          <kbd aria-hidden="true">⌘S</kbd>
-        </span>
-        {(['saving', 'reloading'] as const).map((name) => (
-          <span key={name} class="bm-face" hidden-face={stage === name ? undefined : ''}>
-            <span class="bm-spin" aria-hidden="true" />
-            {STAGE_LABEL[name]}
-          </span>
-        ))}
-      </span>
-    </button>
-  )
-}
-
-/** "Saved", or "Unsaved · N changes", which opens the list of them. */
-export function SavePill({ dirty, changes, open, onReview }: { dirty: boolean; changes: number; open: boolean; onReview?: () => void }) {
-  const dot = <span class="bm-dot" aria-hidden="true" />
-  if (!dirty) {
-    return (
-      <span class="bm-pill">
-        {dot}
-        Saved
-      </span>
-    )
-  }
-  if (!onReview) {
-    // A screen's own file (a term): nothing to list, the screen shows it.
-    return (
-      <span class="bm-pill bm-pill-dirty">
-        {dot}
-        Unsaved
-      </span>
-    )
-  }
   const count = changes > 0 ? ` · ${changes} ${changes === 1 ? 'change' : 'changes'}` : ''
   return (
-    <button
-      type="button"
-      class="bm-pill bm-pill-dirty bm-pill-btn"
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      title="Review unsaved changes"
-      onClick={onReview}
-      {...{ [POPOVER_TRIGGER]: '' }}
-    >
-      {dot}
-      Unsaved{count}
-    </button>
+    <div class="bm-save-block">
+      <button
+        type="button"
+        class={stage !== 'loading' && (busy || dirty) ? 'bm-save' : 'bm-save bm-save-clean'}
+        aria-keyshortcuts="Control+S Meta+S"
+        aria-busy={busy}
+        disabled={busy || !dirty}
+        onClick={onSave}
+      >
+        {busy ? (
+          <>
+            <span class="bm-spin" aria-hidden="true" />
+            {STAGE_LABEL[stage]}
+          </>
+        ) : dirty ? (
+          <>
+            Save
+            <kbd aria-hidden="true">⌘S</kbd>
+          </>
+        ) : (
+          <>
+            <span class="bm-dot" aria-hidden="true" />
+            Saved
+          </>
+        )}
+      </button>
+      {dirty && !busy && onReview && (
+        <button
+          type="button"
+          class={reviewing ? 'bm-save-review bm-save-review-on' : 'bm-save-review'}
+          aria-haspopup="dialog"
+          aria-expanded={reviewing}
+          aria-label={`Unsaved${count}`}
+          title="Review unsaved changes"
+          onClick={onReview}
+          {...{ [POPOVER_TRIGGER]: '' }}
+        >
+          {changes > 0 && <span>{changes}</span>}
+          <Icon name="chevron-down" size={14} />
+        </button>
+      )}
+    </div>
   )
 }
 

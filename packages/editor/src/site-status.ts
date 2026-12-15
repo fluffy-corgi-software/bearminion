@@ -1,3 +1,4 @@
+import type { RedirectDelivery } from './api-types.js'
 import type { SectionRegistry } from './model.js'
 import type { Registry } from './registry/types.js'
 
@@ -56,6 +57,17 @@ export function setReleaseSections(sections: readonly ReleaseSection[]): void {
 export function releaseCatalog(): { items: Record<string, ReleaseSection> } | undefined {
   const sections = (globalThis as Record<symbol, unknown>)[RELEASE_SECTIONS] as readonly ReleaseSection[] | undefined
   return sections ? { items: Object.fromEntries(sections.map((section) => [section.dir, section])) } : undefined
+}
+
+const REDIRECT_DELIVERY = Symbol.for('bearminion.redirectDelivery')
+
+/** The same for how the site's redirects reach visitors, which a hosted editor's build reads from the project's files. */
+export function setBuiltRedirectDelivery(delivery: RedirectDelivery): void {
+  ;(globalThis as Record<symbol, unknown>)[REDIRECT_DELIVERY] = delivery
+}
+
+export function builtRedirectDelivery(): RedirectDelivery | undefined {
+  return (globalThis as Record<symbol, unknown>)[REDIRECT_DELIVERY] as RedirectDelivery | undefined
 }
 
 /** Per section, the states of its files as `bearminion status` counts them. */

@@ -5,6 +5,7 @@ import { foldDiff, lineDiff } from '../../line-diff.js'
 import { getVersion, getVersionText, restoreVersion, versionFileUrl } from '../api-client.js'
 import { ConfirmDialog } from '../dialogs/dialog.js'
 import { type CommitsState, documentLabel, fullDate, timelineDate, useCommits } from '../history/shared.js'
+import { SkeletonLine, SkeletonLines } from './loading.js'
 import { ScrollLock } from '../scroll-lock.js'
 import { useEditor } from '../state/editor.js'
 
@@ -44,7 +45,8 @@ function useFileDiff(commit: VersionCommit, file: VersionFile, labels: Record<st
         setDiff({ kind: 'failed' })
         return
       }
-      if (file.key?.endsWith('.json')) {
+      // The redirects are a plain list: its lines say more than a page's fields would.
+      if (file.key?.endsWith('.json') && file.key !== 'redirects.json') {
         const described =
           file.key === 'site.json' ? describeSiteDiff(parse(old), parse(next)) : describePageDiff(parse(old), parse(next), labels)
         if (described.summary !== '') {
@@ -159,7 +161,12 @@ function DiffRows({ diff }: { diff: DocumentDiff }) {
 }
 
 function ContentDiff({ diff }: { diff: FileDiff }) {
-  if (diff.kind === 'loading') return <p class="bm-note bm-diff-pad">Loading…</p>
+  if (diff.kind === 'loading')
+    return (
+      <div class="bm-diff-pad">
+        <SkeletonLines label="Loading what changed." />
+      </div>
+    )
   if (diff.kind === 'failed') return <p class="bm-note bm-diff-pad">Could not read this file at that version.</p>
   if (diff.kind === 'lines') return <LinesView before={diff.before} after={diff.after} />
   return <DiffRows diff={diff.diff} />
@@ -242,6 +249,50 @@ function AssetDiff({ commit, file }: { commit: VersionCommit; file: VersionFile 
 
 type Pending = { files: VersionFile[] } | null
 
+/** The versions and the one picked, as grey shapes, until they are read. */
+function TimelineSkeleton() {
+  return (
+    <div class="bm-timeline">
+      <p class="bm-visually-hidden" role="status">
+        Loading the versions.
+      </p>
+      <ul aria-hidden="true">
+        {[70, 85, 60, 90, 65].map((width) => (
+          <li key={width}>
+            <span class="bm-timeline-item bm-timeline-skeleton">
+              <span class="bm-timeline-dot" />
+              <span class="bm-timeline-text">
+                <SkeletonLine width={40} />
+                <SkeletonLine width={width} />
+                <SkeletonLine width={30} />
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function CommitSkeleton() {
+  return (
+    <div class="bm-commit" aria-busy="true">
+      <p class="bm-visually-hidden" role="status">
+        Loading the version.
+      </p>
+      <div class="bm-commit-skeleton-head">
+        <SkeletonLine width={45} />
+        <SkeletonLine width={30} />
+      </div>
+      <div class="bm-commit-file bm-diff-pad" aria-hidden="true">
+        {[25, 80, 70, 55].map((width) => (
+          <SkeletonLine key={width} width={width} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** One commit: what it changed, file by file, with Restore for all of it or one file. */
 function CommitDetail({ sha, restoreCommits, onRestored }: { sha: string; restoreCommits: boolean; onRestored: () => void }) {
   const { doc, ui, session } = useEditor()
@@ -260,7 +311,7 @@ function CommitDetail({ sha, restoreCommits, onRestored }: { sha: string; restor
     }
   }, [sha])
 
-  if (detail === null) return <p class="bm-note">Loading the commit…</p>
+  if (detail === null) return <CommitSkeleton />
   if (detail === 'failed') return <p class="bm-note">Could not load this commit.</p>
   const { commit, files } = detail
   const pages = doc.pages.value
@@ -297,6 +348,7 @@ function CommitDetail({ sha, restoreCommits, onRestored }: { sha: string; restor
     if (!restorable.includes(file) || files.length < 2) return null
     if (file.asset) return 'Restore image'
     if (file.key === 'site.json') return 'Restore settings'
+    if (file.key === 'redirects.json') return 'Restore redirects'
     return file.key?.endsWith('.json') ? 'Restore page' : 'Restore file'
   }
 
@@ -356,6 +408,7 @@ function CommitDetail({ sha, restoreCommits, onRestored }: { sha: string; restor
                 ? 'This adds a new commit on top; nothing in the history is rewritten.'
                 : 'The files are written to the project; commit them yourself.'
             }${dirtyNote(pending.files)}`}
+            busy={busy}
             confirmLabel={busy ? 'Restoring…' : 'Restore'}
             onConfirm={() => void restore(pending.files)}
             onCancel={() => setPending(null)}
@@ -439,7 +492,12 @@ export function HistoryView() {
           </p>
         </div>
       </header>
-      {state.status === 'loading' && <p class="bm-note">Loading the versions…</p>}
+      {state.status === 'loading' && (
+        <div class="bm-history-body">
+          <TimelineSkeleton />
+          <CommitSkeleton />
+        </div>
+      )}
       {state.status === 'failed' && (
         <p class="bm-note">{state.missing ? 'There is no commit history here: the content is not in a git repository.' : state.message}</p>
       )}

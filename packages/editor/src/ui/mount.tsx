@@ -5,7 +5,7 @@ import { EDITOR_HOST_ID } from './dom.js'
 import { editorCss } from './styles.js'
 
 /** Mount the overlay once. The host does not take clicks; controls inside the shadow root do. */
-export function mountEditor(): void {
+export function mountEditor({ devServer = true }: { devServer?: boolean } = {}): void {
   if (document.getElementById(EDITOR_HOST_ID)) return
   // Inside the editor's own tablet or phone frame there is no editor: the page only mirrors the draft.
   if (inDeviceFrame()) {
@@ -37,5 +37,5 @@ export function mountEditor(): void {
     'html[data-bearminion-resizing] body { pointer-events: none; user-select: none; }',
   ].join('\n')
   document.head.append(page)
-  render(<EditorApp />, root)
+  render(<EditorApp devServer={devServer} />, root)
 }

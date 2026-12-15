@@ -2,11 +2,15 @@
  * The editor shell's geometry and the pure logic its screens run on: the left navigation, the top bar, the inspector,
  * the canvas the page is framed in, and the content listings. No DOM here, so all of it is tested without a browser.
  */
+import { DEFAULT_REDIRECT_STATUS, type RedirectStatus } from './redirects.js'
 import { formatJsonLd, jsonLdWarnings, parseJsonLdInput, type JsonLdBlock } from './json-ld.js'
 
 export const NAV_OPEN_WIDTH = 248
-export const NAV_RAIL_WIDTH = 64
+/** A column of squares as wide as the top bar is high. */
+export const NAV_RAIL_WIDTH = 56
 export const TOP_BAR_HEIGHT = 56
+/** In preview the bar only switches the width and leaves, so it gives the page the rest. `.bm-topbar-preview` has the same height. */
+export const PREVIEW_BAR_HEIGHT = 40
 
 export const INSPECTOR_DEFAULT = 352
 export const INSPECTOR_MIN = 280
@@ -49,11 +53,21 @@ export function showsPage(view: string): boolean {
   return view === 'canvas' || isSideView(view)
 }
 
+/** A screen that edits the site's files through Save although it covers the page. The others write what they change themselves. */
+export function savesFromTopBar(view: string): boolean {
+  return showsPage(view) || view === 'seo'
+}
+
+/** Where the document stands in its undo steps: 3 of 4 is three steps to undo and one to redo. 0 of 0 before the first edit. */
+export function undoPosition({ steps, current }: { steps: readonly unknown[]; current: number }): { step: number; of: number } {
+  return { step: Math.max(0, current), of: Math.max(0, steps.length - 1) }
+}
+
 /**
- * What covers the canvas: nothing (`canvas`), the Media library, the commit history, a settings screen, or the listing of a content type
+ * What covers the canvas: nothing (`canvas`), the Media library, the commit history, the redirects, a settings screen, or the listing of a content type
  * (`listing:pages`, `listing:blog`).
  */
-export type View = 'canvas' | 'media' | 'history' | 'status' | SettingsView | `listing:${string}` | `taxonomy:${string}`
+export type View = 'canvas' | 'media' | 'history' | 'redirects' | 'status' | SettingsView | `listing:${string}` | `taxonomy:${string}`
 
 export function listingView(type: string): View {
   return `listing:${type}`
@@ -92,7 +106,7 @@ export function listingType(view: View): string | null {
 /** A view read back from storage, or `canvas` when it is not one. */
 export function parseView(value: string | null): View {
   if (value === null) return 'canvas'
-  if (value === 'canvas' || value === 'media' || value === 'history' || value === 'status') return value
+  if (value === 'canvas' || value === 'media' || value === 'history' || value === 'redirects' || value === 'status') return value
   if ((SETTINGS_VIEWS as readonly string[]).includes(value)) return value as SettingsView
   if (/^(?:listing|taxonomy):[a-z0-9][a-z0-9-]*$/.test(value)) return value as View
   if (/^taxonomy:[a-z0-9][a-z0-9-]*\/(?:[a-z0-9][a-z0-9-]*|\+)$/.test(value)) return value as View
@@ -123,12 +137,26 @@ export interface CanvasRect {
 /** Where the page sits: below the top bar, between the navigation and the inspector. */
 export function canvasRect({ windowWidth, windowHeight, nav, inspector }: CanvasInput): CanvasRect {
   const left = nav === 'open' ? NAV_OPEN_WIDTH : nav === 'rail' ? NAV_RAIL_WIDTH : 0
+  const top = nav === 'hidden' ? PREVIEW_BAR_HEIGHT : TOP_BAR_HEIGHT
   return {
-    top: TOP_BAR_HEIGHT,
+    top,
     left,
     width: Math.max(0, windowWidth - left - Math.max(0, inspector)),
-    height: Math.max(0, windowHeight - TOP_BAR_HEIGHT),
+    height: Math.max(0, windowHeight - top),
   }
+}
+
+export interface ScrollThumb {
+  size: number
+  offset: number
+}
+
+/** The bar of a list `view` high that shows `content` from `top` down, or null when all of it fits. Never too short to grab. */
+export function scrollThumb({ view, content, top }: { view: number; content: number; top: number }): ScrollThumb | null {
+  const hidden = content - view
+  if (view <= 0 || hidden < 1) return null
+  const size = Math.min(view, Math.max(32, Math.round((view * view) / content)))
+  return { size, offset: Math.round((Math.min(hidden, Math.max(0, top)) / hidden) * (view - size)) }
 }
 
 /** "20 min ago", "3 h ago", "Yesterday", then the date ("12 Nov 2026"). Empty for a missing or broken time. */
@@ -193,9 +221,15 @@ export function statusCounts(rows: readonly ListingRow[]): Record<ListingFilter,
   return counts
 }
 
+/** Without accents and case, for searching. */
+const fold = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
 /** Rows whose title or slug holds the query (case and accents ignored), with the given status. */
 export function filterRows<T extends ListingRow>(rows: readonly T[], query: string, filter: ListingFilter): T[] {
-  const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   const needle = fold(query.trim())
   return rows.filter(
     (row) =>
@@ -259,6 +293,56 @@ export function paginate<T>(rows: readonly T[], page: number, size: number = LIS
     pages,
     range: rows.length === 0 ? '0 of 0' : `${start + 1}–${start + slice.length} of ${rows.length}`,
   }
+}
+
+/** The page numbers a pager shows, `null` for a gap: all up to seven, then the ends and the ones beside the current. */
+export function pagerNumbers(page: number, pages: number): (number | null)[] {
+  if (pages <= 7) return Array.from({ length: pages }, (_, index) => index + 1)
+  const [from, to] = page <= 4 ? [2, 5] : page >= pages - 3 ? [pages - 4, pages - 1] : [page - 1, page + 1]
+  const middle = Array.from({ length: to - from + 1 }, (_, index) => from + index)
+  return [1, ...(from > 2 ? [null] : []), ...middle, ...(to < pages - 1 ? [null] : []), pages]
+}
+
+// ---------- redirects ----------
+
+export interface RedirectRow {
+  from: string
+  to: string
+  status?: RedirectStatus
+  createdAt?: string
+  updatedAt?: string
+  /** Why it does not work, when it does not. */
+  problem?: string
+}
+
+/** `created` is the order the list opens in; `date` is the column, the date each row shows. */
+export type RedirectSortKey = 'created' | 'from' | 'to' | 'type' | 'date'
+export interface RedirectSort {
+  key: RedirectSortKey
+  dir: 'asc' | 'desc'
+}
+export const DEFAULT_REDIRECT_SORT: RedirectSort = { key: 'created', dir: 'desc' }
+
+/** The date a row shows: when it last changed, or when it was added while it has not. */
+export const redirectDate = (row: RedirectRow): string | undefined => row.updatedAt ?? row.createdAt
+
+export function filterRedirects<T extends RedirectRow>(rows: readonly T[], query: string, broken: boolean): T[] {
+  const needle = fold(query.trim())
+  return rows.filter((row) => (!broken || row.problem !== undefined) && (fold(row.from).includes(needle) || fold(row.to).includes(needle)))
+}
+
+/** A stable sort. Rows without a date come last either way. */
+export function sortRedirects<T extends RedirectRow>(rows: readonly T[], { key, dir }: RedirectSort): T[] {
+  const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
+  const sign = dir === 'asc' ? 1 : -1
+  const time = (row: T) => Date.parse((key === 'created' ? row.createdAt : redirectDate(row)) ?? '')
+  return [...rows].sort((a, b) => {
+    if (key === 'from' || key === 'to') return collator.compare(a[key], b[key]) * sign
+    if (key === 'type') return ((a.status ?? DEFAULT_REDIRECT_STATUS) - (b.status ?? DEFAULT_REDIRECT_STATUS)) * sign
+    const [x, y] = [time(a), time(b)]
+    if (Number.isNaN(x) || Number.isNaN(y)) return Number(Number.isNaN(x)) - Number(Number.isNaN(y))
+    return (x - y) * sign
+  })
 }
 
 /** "about-copy", then "about-copy-2", … : the first slug for a duplicate that is not taken yet. */

@@ -111,7 +111,7 @@ export function localeOfPath(locales: { default: string; list: readonly string[]
 const MODEL_KEY = 'bearminion:model'
 
 /** Loading, saving, and leaving the page: the editor's conversation with the dev server and the browser. */
-export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, drafts: LocalDrafts) {
+export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, drafts: LocalDrafts, devServer = true) {
   let ready = false
   let markReady: () => void = () => {}
   const loaded = new Promise<void>((resolve) => {
@@ -209,6 +209,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
         doc.savedSiteJson.value = savedSiteJson
       }
       doc.page.value = nextPage
+      doc.redirectOld.value = true
       doc.savedPageJson.value = nextPage ? savedPageJson : ''
       if (nextPage) {
         ui.selectedId.value = nextPage.sections[0]?.id ?? null
@@ -221,6 +222,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     })
     if (typesRes.ok) rememberModel(types, taxonomies)
     ready = true
+    ui.loaded.value = true
     markReady()
     document.documentElement.setAttribute('data-bearminion-ready', '')
   }
@@ -332,7 +334,10 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     const newTerms = Object.entries(doc.newTerms.peek()).flatMap(([taxonomy, list]) =>
       list.map((term) => ({ taxonomy, slug: term.slug, title: term.title })),
     )
-    const pending = newTerms.length > 0 ? { newTerms } : {}
+    const pending = {
+      ...(newTerms.length > 0 ? { newTerms } : {}),
+      ...(document.slug !== from && doc.redirectOld.peek() ? { redirect: true } : {}),
+    }
     return type === 'pages' ? { from, document, ...pending } : { type, from, document, ...pending }
   }
 
@@ -423,7 +428,8 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       location.assign(address)
       return
     }
-    if (!reloadQueued) await waitForContentReload()
+    // Online nobody announces the new content: the save's answer means it is committed.
+    if (devServer && !reloadQueued) await waitForContentReload()
     reloadQueued = false
     nativeReload()
   }

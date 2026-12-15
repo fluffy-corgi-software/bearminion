@@ -28,6 +28,8 @@ Run these in your site's folder.
 
    A site made before 1.28 that wants archive pages for its categories or tags runs `npx bearminion add taxonomy --files-only` once, or simply `npx bearminion add taxonomy <id> ...`, which does it first ([Taxonomies](taxonomies.md#updating-a-site-made-before-128)).
 
+   A site on Vercel made before 1.30 runs `npx bearminion add redirects` once, so Vercel answers the [redirects](redirects.md#vercel) made in the editor itself.
+
 3. **See which of your files are behind**:
 
    ```sh

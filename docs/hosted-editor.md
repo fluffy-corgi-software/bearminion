@@ -154,7 +154,7 @@ The [integration guide](integration.md#sign-in-createhostededitor) is the refere
 
 - **Vercel is the tested host.** The same build runs in the Cloudflare Workers runtime in BearMinion's tests, but it has not been run on a Cloudflare account, and the command does not set Cloudflare up. The [integration guide](integration.md#the-editor-deployment-on-astro) has the pieces.
 - **Screens can outlive access by a few hours.** A person removed from the repository cannot save from that moment, but pages they already have a session for keep loading until GitHub's token is renewed (at most 8 hours) or the session ends. To cut it short, change `SESSION_SECRET` and redeploy: that signs everyone out.
-- **Each page view reads from GitHub.** That is a few API calls and a few hundred milliseconds. Fine for an editor, and the reason the public site stays a static build.
+- **Each page view reads from GitHub.** Every request asks where the branch is; files that did not change since the last one come from the server's memory. The first view after a pause or a deploy reads them all and takes longest. A save makes a commit, which is about ten calls one after another: expect a few seconds. That is fine for an editor, and the reason the public site stays a static build.
 - **A page that exists only in an open pull request** is not in the page list (pull request mode).
 
 Security model, in short: the editor lives on its own origin so that nothing on the public site can reach its session; the session is one encrypted, `HttpOnly` cookie; the GitHub token never reaches browser JavaScript; requests from other sites are refused. [SECURITY.md](../SECURITY.md) has the full statement.

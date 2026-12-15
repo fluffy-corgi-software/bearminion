@@ -4,11 +4,11 @@ import type { ContentStore, StoreOperation } from './store-core.js'
 /*
  * The editor API in another locale. The handlers read and write `pages/about.json`, `blog/hello.json`, as they always
  * have; in `de` the store under them puts those keys one folder down (`de/pages/about.json`). The site settings
- * (`site.json`, `site.<code>.json`), root keys (`/src/...`) and the uploads are the same in every language and pass
+ * (`site.json`, `site.<code>.json`), the redirects (`redirects.json`), root keys (`/src/...`) and the uploads are the same in every language and pass
  * through.
  */
 
-const SHARED = /^site(?:\.[a-z0-9-]+)?\.json$/
+const SHARED = /^(?:site(?:\.[a-z0-9-]+)?|redirects)\.json$/
 
 /** True for a key that is the same in every locale. */
 export function isSharedKey(key: string): boolean {

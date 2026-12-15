@@ -1,5 +1,6 @@
 import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { usePanelBox } from './forms/panel-box.js'
 import { Icon } from './icons.js'
 import {
   MAX_NAV_DEPTH,
@@ -110,10 +111,10 @@ function TargetCombobox({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  const [box, setBox] = useState<{ top?: number; bottom?: number; left: number; width: number } | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const box = usePanelBox(open, () => trigger.current?.closest('.bm-linkfield') ?? trigger.current)
   const needle = query.trim().toLowerCase()
   const shown = groups
     .map((group) => ({
@@ -125,33 +126,18 @@ function TargetCombobox({
   const everyOption = groups.flatMap((group) => group.options)
   const listId = useRef(`bm-combo-${Math.random().toString(36).slice(2, 8)}`).current
 
+  // The box that is searched exists once the panel has its place.
+  useEffect(() => {
+    if (box !== null) search.current?.focus()
+  }, [box !== null])
+
   useEffect(() => {
     if (!open) return
-    search.current?.focus()
     const close = (event: Event) => {
       if (!event.composedPath().includes(root.current as EventTarget)) setOpen(false)
     }
-    // The panel floats over the page (fixed), so it follows the trigger and flips up when the sidebar edge is too close.
-    const place = () => {
-      const rect = (trigger.current?.closest('.bm-linkfield') ?? trigger.current)?.getBoundingClientRect()
-      if (!rect) return
-      const room = window.innerHeight - rect.bottom
-      const flip = room < 280 && rect.top > room
-      setBox(
-        flip
-          ? { bottom: window.innerHeight - rect.top + 4, left: rect.left, width: rect.width }
-          : { top: rect.bottom + 4, left: rect.left, width: rect.width },
-      )
-    }
-    place()
     document.addEventListener('pointerdown', close, true)
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
-    return () => {
-      document.removeEventListener('pointerdown', close, true)
-      window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
-    }
+    return () => document.removeEventListener('pointerdown', close, true)
   }, [open])
 
   useEffect(() => {
@@ -212,10 +198,7 @@ function TargetCombobox({
         <Icon name="chevron-down" size={14} />
       </button>
       {open && box && (
-        <div
-          class="bm-combo-panel"
-          style={`left:${box.left}px;width:${box.width}px;${box.top !== undefined ? `top:${box.top}px;` : `bottom:${box.bottom}px;`}`}
-        >
+        <div class="bm-combo-panel" style={box}>
           <input
             ref={search}
             type="search"

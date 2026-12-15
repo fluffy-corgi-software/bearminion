@@ -74,6 +74,7 @@ export function navGroups(
         { view: 'site', label: 'Site', icon: 'globe' },
         { view: 'design', label: 'Design', icon: 'palette' },
         { view: 'seo', label: 'SEO', icon: 'search' },
+        { view: 'redirects', label: 'Redirects', icon: 'corner-down-right' },
       ],
     },
     { label: 'Developer', items: [{ view: 'status', label: 'Site status', icon: 'info' }] },
@@ -91,13 +92,4 @@ export function isCurrentItem(item: NavItem, view: View, ref: DocumentRef): bool
   // A term's archive is where its term is edited: its taxonomy is current, not the content type it lists.
   if (ref.kind === 'archive' && ref.taxonomy) return item.view === taxonomyView(ref.taxonomy)
   return listingType(item.view) === listedType(ref)
-}
-
-/** "Settings / Design" in the top bar: the group a view belongs to and its own name. */
-export function viewTitle(groups: readonly NavGroup[], view: View): { group: string; label: string } {
-  for (const group of groups) {
-    const item = group.items.find((candidate) => candidate.view === baseView(view))
-    if (item) return { group: group.label, label: item.label }
-  }
-  return { group: '', label: '' }
 }

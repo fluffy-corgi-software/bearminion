@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { TranslationsInfo } from '../../api-types.js'
 import type { DocumentRef } from '../types.js'
 import { suggestPageSlug } from '../../draft.js'
+import { showsPage } from '../../shell.js'
 import {
   createTranslation,
   currentLocale,
@@ -14,9 +15,10 @@ import {
 import { Field } from '../forms/fields.js'
 import { Icon } from '../icons.js'
 import { useEditor } from '../state/editor.js'
+import { POPOVER_TRIGGER } from './popover.js'
 
 /*
- * The editor's side of locales: a language picker over the canvas, and on the Page tab the open document in every
+ * The editor's side of locales: a language picker in the top bar, and on the Page tab the open document in every
  * language, with what can be done about a missing one. Both draw nothing on a site in one language.
  */
 
@@ -40,31 +42,105 @@ function translationQuery(ref: DocumentRef, slug: string): TranslationQuery | nu
   return ref.kind === 'single' ? { type: ref.type } : { type: ref.type, slug }
 }
 
-/** Switch the language being edited: to the open document's translation there, or to that language's home page. */
+/**
+ * The language being edited, first in the top bar on every screen. Opens the list of the site's languages. With the page
+ * in view the bar holds much more, so there it is the code alone.
+ */
 export function LanguagePicker() {
-  const { doc, session } = useEditor()
+  const { doc, ui } = useEditor()
   const locales = doc.catalog.value?.locales
   if (!locales || locales.list.length < 2) return null
-  const current = locales.current
-  const go = async (code: string) => {
-    if (code === current) return
+  const open = ui.dialog.value?.kind === 'language'
+  const name = languageName(locales.current)
+  return (
+    <button
+      type="button"
+      class={open ? 'bm-language bm-language-open' : 'bm-language'}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      aria-label={`Language: ${name}`}
+      title={`Language being edited: ${name}`}
+      data-language={locales.current}
+      onClick={() => {
+        ui.dialog.value = open ? null : { kind: 'language' }
+      }}
+      {...{ [POPOVER_TRIGGER]: '' }}
+    >
+      <span class="bm-language-code">{locales.current.toUpperCase()}</span>
+      {!showsPage(ui.view.value) && <span class="bm-language-name">{name}</span>}
+      <Icon name="chevron-down" size={16} />
+    </button>
+  )
+}
+
+/** The site's languages. Picking one goes to the open document's translation there, or to that language's home page. */
+export function LanguageMenu({ onClose }: { onClose: () => void }) {
+  const { doc, session } = useEditor()
+  const root = useRef<HTMLDivElement>(null)
+  const locales = doc.catalog.value?.locales
+
+  // The focus goes to the current language, and back to the button when the list closes.
+  useLayoutEffect(() => {
+    const scope = root.current?.getRootNode()
+    root.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus()
+    return () => {
+      if (scope instanceof ShadowRoot || scope instanceof Document) scope.querySelector<HTMLElement>('[data-language]')?.focus()
+    }
+  }, [])
+
+  if (!locales) return null
+
+  async function go(code: string) {
+    onClose()
+    if (!locales || code === locales.current) return
     const home = code === locales.default ? '/' : `/${code}`
     const query = translationQuery(doc.ref.peek(), doc.savedSlug.peek())
     const found = query ? await getTranslations(query) : null
     const row = found?.ok ? found.value.locales.find((item) => item.locale === code) : undefined
     session.requestLeave(row?.linked && row.path ? row.path : home)
   }
+
+  function onKeyDown(event: KeyboardEvent) {
+    const items = [...(root.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [])]
+    const at = items.indexOf(event.target as HTMLElement)
+    const next =
+      event.key === 'ArrowDown'
+        ? (at + 1) % items.length
+        : event.key === 'ArrowUp'
+          ? (at - 1 + items.length) % items.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? items.length - 1
+              : null
+    if (next === null) return
+    event.preventDefault()
+    items[next]?.focus()
+  }
+
   return (
-    <label class="bm-language-picker" title="Language being edited">
-      <span class="bm-visually-hidden">Language</span>
-      <select value={current} onChange={(event) => void go(event.currentTarget.value)}>
-        {locales.list.map((code) => (
-          <option key={code} value={code}>
-            {code.toUpperCase()} · {languageName(code)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div class="bm-language-menu" role="menu" aria-label="Language" ref={root} onKeyDown={onKeyDown}>
+      {locales.list.map((code) => (
+        <button
+          key={code}
+          type="button"
+          role="menuitemradio"
+          aria-checked={code === locales.current}
+          tabIndex={code === locales.current ? 0 : -1}
+          lang={code}
+          onClick={() => void go(code)}
+        >
+          <span class="bm-language-code">{code.toUpperCase()}</span>
+          <span class="bm-language-name">{languageName(code)}</span>
+          {code === locales.default && (
+            <span class="bm-language-note" lang="en">
+              default
+            </span>
+          )}
+          {code === locales.current && <Icon name="check" size={16} />}
+        </button>
+      ))}
+    </div>
   )
 }
 

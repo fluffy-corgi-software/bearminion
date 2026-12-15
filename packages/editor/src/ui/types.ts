@@ -40,6 +40,8 @@ export interface Catalog {
   pageRules?: { rename: boolean; delete: boolean }
   /** Whether the site's addresses end in a slash, from its Astro config. Absent on an older API: they do. */
   slashPolicy?: SlashPolicy
+  /** Each entry's unpublished edits are kept apart (a pull request per entry), so a draft can differ from what the site draws. */
+  separateDrafts?: boolean
   sectionLabels: Record<string, string>
   /** One line per type for the Add section picker, from each section's definition. */
   sectionDescriptions?: Record<string, string>

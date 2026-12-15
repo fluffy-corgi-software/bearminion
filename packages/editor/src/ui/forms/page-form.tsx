@@ -21,6 +21,7 @@ export function PageForm({
   canRename,
   kind = 'page',
   fixedReason,
+  oldAddress,
   address,
   fields,
   images = [],
@@ -49,6 +50,8 @@ export function PageForm({
   kind?: 'page' | 'entry' | 'single' | 'listing' | 'archive'
   /** Why the slug cannot change, when `canRename` is false. */
   fixedReason?: string
+  /** A published document whose slug was changed: its address until the save, and whether that will lead to the new one. */
+  oldAddress?: { path: string; redirect: boolean; onChange: (redirect: boolean) => void }
   /** The document's address when it is not `/<slug>`. */
   address?: string
   /** The fields the document's content type declares, or none. */
@@ -132,6 +135,14 @@ export function PageForm({
                     : (fixedReason ?? 'Renaming pages is turned off for this site, so this address stays as it is.')
             }
           />
+        )}
+        {oldAddress && !isDraft && (
+          <label class="bm-label bm-check">
+            <input type="checkbox" checked={oldAddress.redirect} onChange={(event) => oldAddress.onChange(event.currentTarget.checked)} />
+            <span>
+              Redirect <code>{oldAddress.path}</code> to the new address
+            </span>
+          </label>
         )}
         {hasStatus && (
           <div class="bm-stack bm-stack-tight">

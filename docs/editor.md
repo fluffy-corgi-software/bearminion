@@ -95,26 +95,31 @@ The left column has four groups, and a fifth, **Taxonomies**, on a site that dec
 | Content | **Pages**, then one item for every multi content type the site declares (see [Content types](content-types.md)), then **Media** and **[History](#history)**. Each content item shows how many documents it has |
 | Taxonomies | One item per [taxonomy](taxonomies.md) (Categories, Tags), with how many terms it has. Only on a site that declares taxonomies |
 | Layout | **Navigation**, **Footer** |
-| Settings | **Site**, **Design**, **SEO** |
+| Settings | **Site**, **Design**, **SEO**, **[Redirects](#redirects)** |
 | Developer | **[Site status](#site-status)** |
 
 An item opens its [full-screen view](#full-screen-views) over the page. On the page, the content type of the open document is highlighted. **Collapse** at the bottom (Ctrl+\\ or Cmd+\\) turns the column into an icon rail with a tooltip on each icon. The choice is kept in `localStorage` as `bearminion:shell-nav-open`.
 
 ### The top bar
 
-On the page, the left side shows where you are: the content type (it opens that listing), the document's title and its address. Undo and Redo follow, the same as Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z. In a full-screen view the left side is a **Back to** button and the view's name instead.
+On a site with more than one language, **the language you are editing** comes first, on every screen: its code beside the page's title, with its name on the other screens. Picking another goes to the open page's translation there, or to that language's home page. See [Locales](locales.md).
+
+With the page in view, and that includes the Navigation, Footer, Site and Design sidebars, the left side has:
+
+- **The document's title**, cut short when it does not fit. Hover it for the whole title and the address.
+- **Undo** and **Redo**, the same as Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z.
+- Between them, **where you are in the undo steps**: `3/4` is three steps to undo and one to redo. Click it for the [list of steps](#history).
 
 In the middle, the [viewport switch](#viewport) picks Desktop, Tablet or Mobile. The right side has:
 
-- **Language**, on a site with more than one language: what you are editing. Picking another goes to the open page's translation there, or to that language's home page. See [Locales](locales.md).
-- **History**, a popover with this tab's undo steps and the repository's commits. See [History](#history).
 - **The inspector button**, which shows or hides the inspector (Ctrl/Cmd+E).
 - **Commit changes**, with the number of changed files, when [git](#git) is on.
 - **Preview** ([details](#preview)).
-- **Saved**, or **Unsaved · N changes**, which opens the list of changes with Save and Discard.
-- **Save** (Ctrl/Cmd+S). It is greyed out while there is nothing to save.
+- **Save** (Ctrl/Cmd+S). It reads **Saved** while there is nothing to save. With unsaved changes, the number beside it opens the list of them, with Save and Discard.
 
-Below 1180px of window width Preview shows its icon only, and below 1000px the viewport switch and the content type are hidden.
+A screen that covers the page (a listing, a taxonomy, Media, History, Redirects, Site status) has its own heading and no page to show, so the title and the steps are gone, and so is Preview. Save appears there while something is unsaved, such as the page you left open. To go back to that page, pick it under Pages, or press Esc. SEO keeps Preview and Save, because Save writes what you change there.
+
+Below 1180px of window width the buttons are narrower, Preview shows its icon only and the language its code only on every screen, and below 1000px the viewport switch is hidden.
 
 ### The inspector
 
@@ -124,7 +129,7 @@ It starts at 352px. Drag its left edge, use the arrow keys on it (16px a step, H
 
 #### Page
 
-**Title and slug.** A rename is applied on save. The home page is a fixed page at `/`: it has no slug to change and no other page can take its place, so to change what visitors see first, edit its sections. A new page's slug is made from its title as you type it (accents are dropped, so `Łódź` becomes `lodz`, and an existing slug gets a number), until you edit the slug yourself. Changing a title later never changes the slug. A site whose addresses must not change can lock this with `pages: { rename: false, delete: false }` in the `bearminion()` options: the slug field becomes read-only and Delete is hidden. Creating pages and editing their content still work. See [Integration](integration.md).
+**Title and slug.** A rename is applied on save, and on a published page **Redirect … to the new address** keeps the old one working ([Redirects](redirects.md)). The home page is a fixed page at `/`: it has no slug to change and no other page can take its place, so to change what visitors see first, edit its sections. A new page's slug is made from its title as you type it (accents are dropped, so `Łódź` becomes `lodz`, and an existing slug gets a number), until you edit the slug yourself. Changing a title later never changes the slug. A site whose addresses must not change can lock this with `pages: { rename: false, delete: false }` in the `bearminion()` options: the slug field becomes read-only and Delete is hidden. Creating pages and editing their content still work. See [Integration](integration.md).
 
 **Status.** Published or Draft. A draft is left out of `astro build`, the listings and the sitemap, and still shows in `astro dev` and the editor. Published is the default and is stored as no `status` at all, so files from before this setting read as published. The home and 404 pages, singles and listing pages are always published. A content type with its own `draft` field keeps using that field instead.
 
@@ -189,11 +194,11 @@ A content listing, Media and the settings screens cover the page and the inspect
 
 **Pages** lists every page, the home and 404 pages and the site's singles. Every declared multi type has a listing of its own, with its entries and its listing page.
 
-- **New page** (or New entry) asks for a title, a slug and the section the document starts from, then opens it. It starts as a draft unless you turn that off.
+- **New** asks for a title, a slug and the section the document starts from, then opens it. It starts as a draft unless you turn that off.
 - **Search** matches the title and the slug.
 - **All, Published, Draft, Unsaved** filter by status, each with a count. Unsaved is the document open on the page while it has unsaved changes.
 - Click a column header to sort by it. The default is Last updated, newest first. The time is the file's, so it shows what changed on disk.
-- Hover a row for **Edit**, **Duplicate** (a draft copy called “… (copy)” at `<slug>-copy`), **View** (the page in a new tab) and **Delete**. Select rows with their checkboxes for a bar that acts on all of them: **Publish**, **Unpublish** and **Delete**. Publish and Unpublish write each selected file at once (the status, or the type's own `draft` field) and leave out the home and 404 pages, singles and listing pages, which are always published, and the open document, whose status is changed on its Page tab. The home and 404 pages, singles, listing pages and the open document are never deleted, and a type that turns deleting off has no Delete at all. Deleting asks first and removes the file at once, not on the next save.
+- Hover a row for **Edit**, **Duplicate** (a draft copy called “… (copy)” at `<slug>-copy`), **View** (the page in a new tab) and **Delete**. Select rows with their checkboxes for a bar that acts on all of them: **Publish**, **Unpublish** and **Delete**. Publish and Unpublish write each selected file at once (the status, or the type's own `draft` field) and leave out the home and 404 pages, singles and listing pages, which are always published, and the open document, whose status is changed on its Page tab. The home and 404 pages, singles, listing pages and the open document are never deleted, and a type that turns deleting off has no Delete at all. Deleting asks first and removes the file at once, not on the next save. For published entries the same dialog has **Redirect the old address**, off until you tick it, to send its visitors to another page.
 - Ten rows a page.
 
 A listing page and a single are marked `listing` and `single`: their content is edited like any page, but their address is set in the content model. A listing page also has a **Description**, shown under its title above the list; its sections come under the list. On a term's archive address the editor opens the taxonomy's **archive template**: its sections (under the list) and shared SEO apply to every term's archive, while the title and description are the term's, edited under Taxonomies. See [Taxonomies](taxonomies.md). Unsaved drafts, undo steps and saved versions are kept per document, so the page `contact` and the post `contact` never mix.
@@ -202,7 +207,7 @@ A listing page and a single are marked `listing` and `single`: their content is 
 
 ![A taxonomy's screen: its terms with how many entries use each.](images/editor-taxonomy.webp)
 
-A taxonomy's terms, each parent followed by the terms under it, with how many pages and entries of this language use each ("Used by 3 entries", "Not used"). Beside the title, **Archive pages** or **No archive pages** says whether terms have pages of their own; the line under it says which content types use the taxonomy and how, with the archive's address. Where terms have archive pages, the list shows each term's **SEO**: **Custom** (set on its screen, with `noindex` when it is not indexed) or **Auto** (from its title and description), and a term's **View** opens its archive. On a site in more than one language, **Translations** shows each other language: green where the term is translated, **None** (or `DE: none` with more languages) where it is not, with the translation's title on hover. Where the taxonomy has archive pages, **Edit** or a term's title opens the term's archive page, with the taxonomy current in the navigation: its Page tab is where the term is edited (below). **New term**, and any term of a taxonomy without archive pages, opens as a screen of its own, like the site settings, with **‹ Categories** above its title to go back; a new term with an archive opens on it once saved. What every archive of a taxonomy shares (title and description patterns, the social image, indexing, JSON-LD) is set in Settings → SEO, under **Archive SEO**, and written at once; the canonical is each archive's own. Its cards: **Term** (title, a description and, in a hierarchical taxonomy, a parent: at most three levels, terms that would go deeper are not offered); where the taxonomy has archive pages, the slug and an **SEO** card like a page's: the archive's search result, and **Edit SEO** opening the same dialog with every setting a page has (SEO title, description, canonical, OG image, noindex, nofollow, JSON-LD); an empty SEO description falls back to the term's. Apply hands the SEO to the screen. A change marks the top bar **Unsaved**, and the editor's **Save** (⌘S) writes the term, as it does a page or the site settings; leaving with changes, by **‹ Categories** or the navigation, asks first. On a site with more than one language the screen shows the term's **Translations**: the term in each other language, **Add translation** (a copy at the top level of that language's terms), **Link existing…** to a term there that has no translation yet, and **Unlink** on a translation's row. An archive page's Page tab is the term's: **Archive · <title>** with its fields, its SEO, the **Shared sections** of the archive template (every archive shows them, under its list) and, under them as on every page, its **Translations**; the editor's **Save** writes the term and the template together. Its SEO preview shows what the archive is built with: the shared Archive SEO, then the term's words, then the term's own SEO, with noindex from any of them; and the language picker goes from a term's archive to its translation's. A hover on a term shows **Edit** and **Delete**. Ticking terms shows a bar with **Delete** for all of them: the confirmation names the ones that stay (a term entries use, a parent with a term under it that is not deleted too), and a parent goes after the terms under it. Changing a title never touches an entry. A term that entries use is not deleted, given a new slug or moved to another parent: a dialog names the entries.
+A taxonomy's terms, each parent followed by the terms under it, with how many pages and entries of this language use each ("Used by 3 entries", "Not used"). Beside the title, **Archive pages** or **No archive pages** says whether terms have pages of their own; the line under it says which content types use the taxonomy and how, with the archive's address. Where terms have archive pages, the list shows each term's **SEO**: **Custom** (set on its screen, with `noindex` when it is not indexed) or **Auto** (from its title and description), and a term's **View** opens its archive. On a site in more than one language, **Translations** shows each other language: green where the term is translated, **None** (or `DE: none` with more languages) where it is not, with the translation's title on hover. Where the taxonomy has archive pages, **Edit** or a term's title opens the term's archive page, with the taxonomy current in the navigation: its Page tab is where the term is edited (below). **New**, and any term of a taxonomy without archive pages, opens as a screen of its own, like the site settings, with **‹ Categories** above its title to go back; a new term with an archive opens on it once saved. What every archive of a taxonomy shares (title and description patterns, the social image, indexing, JSON-LD) is set in Settings → SEO, under **Archive SEO**, and written at once; the canonical is each archive's own. Its cards: **Term** (title, a description and, in a hierarchical taxonomy, a parent: at most three levels, terms that would go deeper are not offered); where the taxonomy has archive pages, the slug and an **SEO** card like a page's: the archive's search result, and **Edit SEO** opening the same dialog with every setting a page has (SEO title, description, canonical, OG image, noindex, nofollow, JSON-LD); an empty SEO description falls back to the term's. Apply hands the SEO to the screen. A change marks the top bar **Unsaved**, and the editor's **Save** (⌘S) writes the term, as it does a page or the site settings; leaving with changes, by **‹ Categories** or the navigation, asks first. On a site with more than one language the screen shows the term's **Translations**: the term in each other language, **Add translation** (a copy at the top level of that language's terms), **Link existing…** to a term there that has no translation yet, and **Unlink** on a translation's row. An archive page's Page tab is the term's: **Archive · <title>** with its fields, its SEO, the **Shared sections** of the archive template (every archive shows them, under its list) and, under them as on every page, its **Translations**; the editor's **Save** writes the term and the template together. Its SEO preview shows what the archive is built with: the shared Archive SEO, then the term's words, then the term's own SEO, with noindex from any of them; and the language picker goes from a term's archive to its translation's. A hover on a term shows **Edit** and **Delete**. Ticking terms shows a bar with **Delete** for all of them: the confirmation names the ones that stay (a term entries use, a parent with a term under it that is not deleted too), and a parent goes after the terms under it. Changing a title never touches an entry. A term that entries use is not deleted, given a new slug or moved to another parent: a dialog names the entries.
 
 The **key** is the term's slug, the part entries store. It is made from the title when the term is created and never changes with the title afterwards. It is shown only when the taxonomy has archive pages, where it is the term's address.
 
@@ -340,6 +345,12 @@ A site created before these switches existed keeps working as it was: the switch
 
 Page status needs no change in your files: drafts are left out by `siteRoutes`, which the starter's routes and sitemap already use.
 
+#### Redirects
+
+Old addresses of the site and where each goes now, in `content/redirects.json`, as a list like the [content listings](#content-listings): search over both addresses, ten rows a page, a click on a column header to sort, checkboxes to delete several at once. It opens with the newest added first. The date says when a row was **Added** until it first changes, then when it was **Updated**; hover it for both.
+
+**New**, and **Edit** on a row, open a dialog that writes the row when you press its **Save**, apart from the editor's own Save. **To** lists the published pages and narrows as you type; a link can be typed or pasted. **Type** says whether the move is permanent or temporary ([which to pick](redirects.md#permanent-or-temporary)). A row that cannot work is refused with the reason. One that stopped working since is marked in the list, and **Not working** shows only those. Redirects are published with the next build. The tooltip at the top right says which hosts answer them by themselves, and the line beside it says when Vercel still needs its file ([How your host answers](redirects.md#how-your-host-answers)).
+
 ### Viewport
 
 Desktop is the page itself, where you edit. **Tablet** (820px) and **Mobile** (390px) show the same address in a frame of that width, with the unsaved draft, so the site's own media queries apply. Nothing in the frame is editable and its links do not navigate; switch back to Desktop to edit. The inspector stays beside the frame, and its edits show in the frame a moment later.
@@ -377,7 +388,7 @@ In dev, a `src/assets/` path that is not in the eager `import.meta.glob` is rend
 
 ## Preview
 
-**Preview** in the top bar hides the navigation, the inspector and every outline and bar, so the page looks as visitors see it across the whole width. The top bar stays with one button, **Exit preview**; Esc does the same. Preview mode survives a reload until you leave it.
+**Preview** in the top bar hides the navigation, the inspector and every outline and bar, so the page looks as visitors see it across the whole width. A slimmer bar stays, with the [viewport switch](#viewport) to see the page at a tablet's or a phone's width, and **Exit preview**; Esc does the same. Preview starts at the width you were on. Preview mode survives a reload until you leave it.
 
 ## Save, drafts and history
 
@@ -397,12 +408,12 @@ Header, navigation, footer and other `site.json` fields appear after you save an
 
 Save in the top bar, or Ctrl or Cmd+S, is the only way to write the draft to disk. It sends the page and the site in one `POST /save`.
 
-- The server validates both, including a rename, before it writes anything. Then it writes them together. The page reloads only after that succeeds, and comes back at the same scroll position, view and inspector.
+- The server validates both, including a rename, before it writes anything. Then it writes them together. The page reloads only after that succeeds, and comes back at the same scroll position, view and inspector. Opening the address anew (typed, a bookmark, after signing in) starts on the page instead.
 - A validation error stays on the page. The inspector and the open full-screen view list the field errors, repeated next to the matching control.
 - Closing or reloading the tab with unsaved edits triggers the browser's beforeunload warning.
 - Save does not create a git commit. Use **Commit changes** in the top bar ([git](#git)).
 
-**Unsaved · N changes** in the top bar opens the list of what differs from the files, field by field, with Save and **Discard**. Discard asks first, then reloads the page and the site from disk.
+The number beside Save opens the list of what differs from the files, field by field, with Save and **Discard**. Discard asks first, then reloads the page and the site from disk.
 
 A content-file change, a Vite full reload, a link to another page, or a document opened from a listing goes through the same choice when the draft is dirty: save and reload, discard changes, or cancel.
 
@@ -422,15 +433,13 @@ Another tab that saves the same page raises “Another tab saved this page.”
 
 ### History
 
-History in the top bar has two tabs.
-
-**This session** is the undo history of the open document: every settled edit is a step, and a burst of typing is one. Pick a step to go back to it, or forward again; it is the same as pressing Undo or Redo that many times.
+**Undo history**, between Undo and Redo in the top bar, lists the steps of the open document and the site settings: every settled edit is a step, and a burst of typing is one. Pick a step to go back to it, or forward again; it is the same as pressing Undo or Redo that many times.
 
 - The steps are kept in the tab's `sessionStorage` (`bearminion:undo:<projectId>:<document>`), one stack per document. They survive a reload, a save and a visit to another page, and are gone when the tab closes. Another tab has its own.
 - Coming back to a document records it as it is now, so the first Undo returns to where you left it.
 - Each document keeps up to 100 steps and about 1 MB; the oldest go first, and the least recently used documents go when the tab's storage is full. With storage blocked, undo still works until the next reload.
 
-**Commits** lists the repository's commits that changed the content, the uploads, the videos or a [collection](collections.md); commits of code only are left out, and so are the code files of a commit that changed both. **Open full history**, or **History** in the navigation, opens the History screen:
+**History** in the navigation is the repository's commits that changed the content, the uploads, the videos or a [collection](collections.md); commits of code only are left out, and so are the code files of a commit that changed both. The screen has:
 
 - The commits, newest first, with their message, short hash, author and time. In a hosted editor with `mode: 'pr'`, the saves on open `bearminion/*` pull requests come first, marked **not published**.
 - The commit you pick, file by file: for a page or `site.json` the fields it changed, the way **Unsaved changes** shows them; for other text files the changed lines; for images, before and after.
@@ -438,7 +447,7 @@ History in the top bar has two tabs.
 - Locally, a restore refuses to overwrite files with uncommitted changes. With `git` off it writes the files and leaves the commit to you.
 - When a restore touches the open document or `site.json`, the editor reloads them; unsaved edits to them are discarded, and the confirmation says so.
 
-A project that is not in a git repository has no Commits tab content: it says so.
+In a project that is not in a git repository the screen says so.
 
 ### Git
 

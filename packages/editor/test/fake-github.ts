@@ -43,6 +43,8 @@ export class FakeGithub {
   mode: 'ok' | 'unauthorized' | 'forbidden' | 'rate-limited' | 'offline' = 'ok'
   /** Refuse ref updates the way a protected branch does. */
   protectedBranch = false
+  /** Cut the recursive tree short, as GitHub does for a very large repository. */
+  truncated = false
   /** Runs just before a ref update; use it to push another commit and make the update a non-fast-forward. */
   beforeRefUpdate: (() => void) | undefined
   private readonly trees = new Map<string, Map<string, Uint8Array>>()
@@ -293,6 +295,25 @@ export class FakeGithub {
     if (commitRoute && method === 'GET') {
       const commit = this.commits.find((candidate) => candidate.sha === commitRoute[1])
       return commit ? json(200, { tree: { sha: `t-${commit.sha}` } }) : json(404, { message: 'Not Found' })
+    }
+
+    const treeRoute = /^\/git\/trees\/(.+)$/.exec(rest)
+    if (treeRoute && method === 'GET') {
+      const commit = this.commits.find((candidate) => candidate.sha === treeRoute[1])
+      const files = commit?.files ?? this.trees.get(treeRoute[1] ?? '')
+      if (!files) return json(404, { message: 'Not Found' })
+      const tree = [...files].map(([path, bytes]) => {
+        const sha = `f-${hash(bytes)}-${bytes.length}`
+        this.blobs.set(sha, bytes)
+        return { path, mode: '100644', type: 'blob', sha }
+      })
+      return json(200, { sha: treeRoute[1], truncated: this.truncated, tree: this.truncated ? tree.slice(0, 1) : tree })
+    }
+
+    const blobRoute = /^\/git\/blobs\/(.+)$/.exec(rest)
+    if (blobRoute && method === 'GET') {
+      const bytes = this.blobs.get(blobRoute[1] ?? '')
+      return bytes ? new Response(bytes as BodyInit, { status: 200 }) : json(404, { message: 'Not Found' })
     }
 
     if (rest === '/git/blobs' && method === 'POST') {

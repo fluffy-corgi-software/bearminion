@@ -69,8 +69,8 @@ describe('dev integration hooks', () => {
         middlewares: { use: (handler: unknown) => used.push(handler) },
       },
     } as never)
-    // The save marker for the reload filter, the video watcher notice, the forms route, then the editor API.
-    expect(used).toHaveLength(4)
+    // The save marker for the reload filter, the video watcher notice, the redirects, the forms route, then the editor API.
+    expect(used).toHaveLength(5)
 
     // `forms: false` leaves the forms route out.
     const withoutForms: unknown[] = []
@@ -83,7 +83,7 @@ describe('dev integration hooks', () => {
         middlewares: { use: (handler: unknown) => withoutForms.push(handler) },
       },
     } as never)
-    expect(withoutForms).toHaveLength(3)
+    expect(withoutForms).toHaveLength(4)
     fs.rmSync(root, { recursive: true, force: true })
   })
 })

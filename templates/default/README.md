@@ -194,6 +194,8 @@ The site's own images (`logo.png`, `favicon.png`, `og.png`, `hero.png`) live in 
 
 `astro.config.ts` sets `site` from `site.json` and adds `@astrojs/sitemap`. The filter keeps content pages whose `seo.noindex` is false. `content/pages/preview.json` is the sample noindex page: it is built, it emits `noindex`, and it is absent from the sitemap. `src/pages/robots.txt.ts` points crawlers at `sitemap-index.xml`.
 
+Redirects made in the editor (Settings → Redirects) are in `content/redirects.json`. On Vercel `vercel.ts` hands them over; it runs before the packages are installed, so it imports from Node only. On another host you can delete it. See [How your host answers](../../docs/redirects.md#how-your-host-answers).
+
 The style guide at `/style-guide` renders every typography size and button variant. `/variants` renders every section, header, and footer variant. `/section-preview/<section>/<variant>` (such as `/section-preview/text-image/right`) renders one section alone with its default content: the docs show these pages live. They live in `src/dev/` and only `npm run dev` serves them (the `devPages` integration in `astro.config.ts`), so they never reach the built site. Delete that integration and the folder if you do not want them.
 
 ## Categories and tags

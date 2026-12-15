@@ -78,7 +78,7 @@ describe('taxonomies in the editor UI', () => {
     const form = page.getByRole('region', { name: 'New term in Tags' })
     await form.getByRole('textbox', { name: 'Title' }).fill('Family days')
     // The term is saved with the editor's Save, like a page or the site settings.
-    await expect.poll(() => page.locator('.bm-pill').textContent()).toContain('Unsaved')
+    await expect.poll(() => page.locator('.bm-save:enabled').count()).toBe(1)
     await page.locator('.bm-save').click()
     await expect.poll(() => site.readJson('content/taxonomies/tags/family-days.json')?.title).toBe('Family days')
     const added = page.getByRole('region', { name: 'Edit term · Family days' })
@@ -140,7 +140,7 @@ describe('taxonomies in the editor UI', () => {
       })
     expect(site.readJson('content/taxonomies/categories/theatre.json')?.parent).toBe('culture')
     // Saved, the screen is clean again and the top bar says so.
-    await expect.poll(() => page.locator('.bm-pill').textContent()).toContain('Saved')
+    await expect.poll(() => page.locator('.bm-save-clean').count()).toBe(1)
     // The list tells a term with its own SEO from one that takes it from its words, and shows noindex.
     await reloaded
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'), null, { timeout: 30_000 })
@@ -269,6 +269,8 @@ describe('taxonomies in the editor UI', () => {
     const term = page.locator('[data-term-frame="panel"]')
     await expect.poll(() => term.locator('.bm-group').first().textContent()).toContain('Archive · Culture')
     expect(await term.getByRole('textbox', { name: 'Title' }).inputValue()).toBe('Culture')
+    // Every archive of the taxonomy shares the template, so the top bar names the term.
+    expect(await page.locator('.bm-topbar-title').textContent()).toBe('Culture')
     const groups = await page.locator('.bm-group').allTextContents()
     expect(groups.some((group) => group.includes('Archive template') || group.includes('Shared SEO'))).toBe(false)
     expect(groups.findIndex((group) => group.includes('Shared sections'))).toBeGreaterThan(
@@ -280,7 +282,7 @@ describe('taxonomies in the editor UI', () => {
     await expect.poll(() => page.locator('.bm-serp-title').textContent()).toMatch(/^Culture/)
     // Saving the term from here writes its file, with the editor's Save.
     await term.getByRole('textbox', { name: 'Description' }).fill('Plays and concerts.')
-    await expect.poll(() => page.locator('.bm-pill').textContent()).toContain('Unsaved')
+    await expect.poll(() => page.locator('.bm-save:enabled').count()).toBe(1)
     const reloaded = page.waitForEvent('load', { timeout: 15_000 }).catch(() => undefined)
     await page.keyboard.press('Control+s')
     await expect.poll(() => site.readJson('content/taxonomies/categories/culture.json')?.description).toBe('Plays and concerts.')

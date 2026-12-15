@@ -39,6 +39,7 @@ export function NewDocumentForm({
   /** True once the slug was typed by hand: from then on the title no longer changes it. */
   const [slugTyped, setSlugTyped] = useState(false)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const templates = Object.entries(labels)
   const [template, setTemplate] = useState(() => (labels.hero !== undefined ? 'hero' : (templates[0]?.[0] ?? '')))
   const [draft, setDraft] = useState(true)
@@ -84,9 +85,11 @@ export function NewDocumentForm({
       <button
         type="button"
         class="bm-primary"
-        disabled={slug === ''}
+        disabled={slug === '' || busy}
+        aria-busy={busy}
         onClick={() => {
           setError('')
+          setBusy(true)
           void createEntry(type, {
             slug,
             title,
@@ -94,11 +97,15 @@ export function NewDocumentForm({
             ...(canDraft && draft ? (draftField ? { fields: { draft: true } } : { status: 'draft' as const }) : {}),
           }).then((result) => {
             if (result.ok) onNavigate(path === undefined ? localeHref(pageHref(slug)) : path.replace('{slug}', slug))
-            else setError(result.status === 0 ? `Could not create the ${noun}.` : result.message)
+            else {
+              setBusy(false)
+              setError(result.status === 0 ? `Could not create the ${noun}.` : result.message)
+            }
           })
         }}
       >
-        Create {noun}
+        {busy && <span class="bm-spin" aria-hidden="true" />}
+        {busy ? 'Creating…' : `Create ${noun}`}
       </button>
       {error && <p class="bm-error">{error}</p>}
     </div>
