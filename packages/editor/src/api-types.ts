@@ -245,9 +245,9 @@ export interface SaveRequest<TPage = unknown, TSite = unknown> {
   site?: TSite
 }
 
-/** `GET` and `PUT /redirects`: the rows, and what stops any of them from working (`redirects.0.to`). */
+/** Every answer of `/redirects`: the rows, and what stops any of them from working (`redirects.0.to`). */
 export interface RedirectList {
-  redirects: { from: string; to: string; status?: 301 | 302 }[]
+  redirects: { from: string; to: string; status?: 301 | 302; createdAt?: string; updatedAt?: string }[]
   issues: ApiIssue[]
 }
 

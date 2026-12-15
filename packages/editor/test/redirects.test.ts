@@ -17,7 +17,9 @@ import {
   redirectIssues,
   redirectsSchema,
   siteRedirects,
+  stampRedirects,
   withoutTarget,
+  type Redirect,
 } from '../src/redirects.js'
 import { stableStringify } from '../src/stable-json.js'
 import { createFileStore } from '../src/store.js'
@@ -165,11 +167,16 @@ function seed(redirects?: unknown): EditorContext {
 }
 
 const has = (context: EditorContext, key: string) => fs.existsSync(path.join(context.contentDir, key))
-const stored = (context: EditorContext) =>
+const raw = (context: EditorContext) =>
   has(context, 'redirects.json') ? JSON.parse(fs.readFileSync(path.join(context.contentDir, 'redirects.json'), 'utf8')) : undefined
+/** The file without its dates, which have tests of their own. */
+const stored = (context: EditorContext) => {
+  const file = raw(context) as { redirects: Redirect[] } | undefined
+  return { redirects: (file?.redirects ?? []).map(({ createdAt: _createdAt, updatedAt: _updatedAt, ...row }) => row) }
+}
 
 interface Answer {
-  redirects: unknown[]
+  redirects: Redirect[]
   issues: { path: string; message: string }[]
 }
 
@@ -187,24 +194,78 @@ async function call(context: EditorContext, method: string, route: string, body?
   return { status: response.status, body: (await response.json()) as Answer }
 }
 
-describe('GET and PUT /redirects', () => {
-  it('answers an empty list without a file, and writes one list for every language, unversioned', async () => {
+describe('/redirects', () => {
+  const T1 = '2026-12-01T10:00:00.000Z'
+  const T2 = '2026-12-05T10:00:00.000Z'
+  const at = (time: string) => vi.useFakeTimers({ now: new Date(time), toFake: ['Date'] })
+  afterEach(() => vi.useRealTimers())
+
+  it('answers an empty list without a file, and adds a row to one list for every language, unversioned', async () => {
     const context = seed()
     expect((await call(context, 'GET', '/redirects')).body).toEqual({ redirects: [], issues: [] })
-    const saved = await call(context, 'PUT', '/redirects?locale=de', { redirects: rows(['/old/', '/de/kontakt/'], ['/older', '/old']) })
-    expect(saved).toEqual({ status: 200, body: { redirects: rows(['/old', '/de/kontakt'], ['/older', '/de/kontakt']), issues: [] } })
-    expect(stored(context)).toEqual({ redirects: rows(['/old', '/de/kontakt'], ['/older', '/de/kontakt']) })
+    at(T1)
+    const added = await call(context, 'POST', '/redirects?locale=de', { from: '/old/', to: '/de/kontakt/' })
+    const row = { from: '/old', to: '/de/kontakt', createdAt: T1 }
+    expect(added).toEqual({ status: 201, body: { redirects: [row], issues: [] } })
+    expect(raw(context)).toEqual({ redirects: [row] })
     expect(has(context, 'de/redirects.json')).toBe(false)
+    // To an address that is itself redirected: the chain is shortened.
+    expect((await call(context, 'POST', '/redirects', { from: '/older', to: '/old' })).body.redirects[1]?.to).toBe('/de/kontakt')
   })
 
-  it('refuses a published old address and a page that is missing or a draft, and writes nothing', async () => {
-    const context = seed()
-    const { status, body } = await call(context, 'PUT', '/redirects', {
-      redirects: rows(['/about', '/'], ['/a', '/nope'], ['/b', '/hidden'], ['/c', '/blog/first'], ['/d', '/blog']),
-    })
+  it('changes a row and keeps when it was added; saving it unchanged writes nothing', async () => {
+    const context = seed([{ from: '/old', to: '/about', status: 302, createdAt: T1 }, ...rows(['/x', '/team'])])
+    at(T2)
+    const apply = vi.spyOn(context.store, 'apply')
+    expect((await call(context, 'PUT', '/redirects?from=%2Fold', { from: '/old', to: '/about/' })).status).toBe(200)
+    expect(apply).not.toHaveBeenCalled()
+    await call(context, 'PUT', '/redirects?from=%2Fold', { from: '/old', to: '/team' })
+    expect(raw(context).redirects[0]).toEqual({ from: '/old', to: '/team', status: 302, createdAt: T1, updatedAt: T2 })
+    // Another old address is the same row, changed.
+    await call(context, 'PUT', '/redirects?from=%2Fold', { from: '/former', to: '/team' })
+    expect(raw(context).redirects).toEqual([
+      { from: '/former', to: '/team', status: 302, createdAt: T1, updatedAt: T2 },
+      { from: '/x', to: '/team' },
+    ])
+    expect((await call(context, 'PUT', '/redirects?from=%2Fnone', { from: '/a', to: '/team' })).status).toBe(404)
+  })
+
+  it('dates what a delete and a rename change, and only that', async () => {
+    const context = seed([
+      { from: '/who', to: '/about', createdAt: T1 },
+      { from: '/x', to: '/', createdAt: T1 },
+    ])
+    at(T2)
+    await call(context, 'DELETE', '/pages/about?redirect=%2Fteam')
+    expect(raw(context).redirects).toEqual([
+      { from: '/who', to: '/team', createdAt: T1, updatedAt: T2 },
+      { from: '/x', to: '/', createdAt: T1 },
+      { from: '/about', to: '/team', createdAt: T2 },
+    ])
+    expect(stampRedirects([], rows(['/a', '/b']), T2)).toEqual([{ from: '/a', to: '/b', createdAt: T2 }])
+  })
+
+  it.each([
+    ['from', '/about', '/'],
+    ['from', '/x', '/'],
+    ['from', 'nope', '/'],
+    ['to', '/a', '/nope'],
+    ['to', '/a', '/hidden'],
+    ['to', '/a', '/a'],
+  ])('refuses a row for its %s: %s to %s', async (field, from, to) => {
+    const context = seed(rows(['/x', '/team'], ['/stale', '/nope']))
+    const { status, body } = await call(context, 'POST', '/redirects', { from, to })
     expect(status).toBe(400)
-    expect(body.issues.map((issue) => issue.path)).toEqual(['redirects.0.from', 'redirects.1.to', 'redirects.2.to'])
-    expect(stored(context)).toBeUndefined()
+    expect(body.issues.map((issue) => issue.path)).toEqual([field])
+    expect(stored(context).redirects).toHaveLength(2)
+  })
+
+  it('removes several rows in one write, or none when one is unknown', async () => {
+    const context = seed(rows(['/a', '/team'], ['/b', '/team'], ['/c', '/team']))
+    expect((await call(context, 'DELETE', '/redirects?from=%2Fa&from=%2Fnone')).status).toBe(404)
+    const apply = vi.spyOn(context.store, 'apply')
+    expect((await call(context, 'DELETE', '/redirects?from=%2Fa&from=%2Fc')).body.redirects).toEqual(rows(['/b', '/team']))
+    expect(apply).toHaveBeenCalledTimes(1)
   })
 
   it('still lists rows that stopped working, with why', async () => {
@@ -234,7 +295,7 @@ describe('deleting', () => {
     expect(status).toBe(400)
     expect(body.issues[0]?.path).toBe('redirect')
     expect(has(context, 'pages/about.json')).toBe(true)
-    expect(stored(context)).toBeUndefined()
+    expect(has(context, 'redirects.json')).toBe(false)
   })
 
   it('uses the address of the entry in its type and language', async () => {

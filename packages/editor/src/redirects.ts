@@ -20,6 +20,10 @@ export interface Redirect {
   to: string
   /** `302` for a move that is temporary. Absent means `301`. */
   status?: 301 | 302
+  /** When the row was added (ISO 8601). The editor writes both dates; a row written by hand may have neither. */
+  createdAt?: string
+  /** When it last changed. Absent while it is as it was added. */
+  updatedAt?: string
 }
 
 // Only characters that mean the same to every host. `:`, `*` and `(` start a pattern in `_redirects` and `vercel.json`.
@@ -75,14 +79,33 @@ const toSchema = z
     return `${normalizePath(path)}${to.slice(path.length)}`
   })
 
+const dateSchema = z.iso.datetime({ offset: true }).optional()
+
 const redirectSchema = z
-  .object({ from: fromSchema, to: toSchema, status: z.union([z.literal(301), z.literal(302)]).optional() })
+  .object({
+    from: fromSchema,
+    to: toSchema,
+    status: z.union([z.literal(301), z.literal(302)]).optional(),
+    createdAt: dateSchema,
+    updatedAt: dateSchema,
+  })
   .strict()
-  .transform(({ from, to, status }): Redirect => ({ from, to, ...(status === 302 ? { status } : {}) }))
+  .transform(
+    ({ from, to, status, createdAt, updatedAt }): Redirect => ({
+      from,
+      to,
+      ...(status === 302 ? { status } : {}),
+      ...(createdAt ? { createdAt } : {}),
+      ...(updatedAt ? { updatedAt } : {}),
+    }),
+  )
+
+/** What a person fills in for a row: its two addresses. */
+export const redirectInputSchema = z.object({ from: fromSchema, to: toSchema }).strict()
 
 /** `redirects.json`: every row well formed, and one row per old address. Whether the addresses exist is {@link redirectIssues}. */
 export const redirectsSchema = z
-  .object({ redirects: z.array(redirectSchema).max(2000) })
+  .object({ redirects: z.array(redirectSchema) })
   .strict()
   .superRefine(({ redirects }, context) => {
     const seen = new Set<string>()
@@ -126,7 +149,9 @@ function checkRedirects(list: readonly Redirect[], live: ReadonlySet<string>): C
   })
 }
 
-const flat = ({ from }: Redirect, to: string, temporary: boolean): Redirect => ({ from, to, ...(temporary ? { status: 302 } : {}) })
+function flat({ status: _status, ...row }: Redirect, to: string, temporary: boolean): Redirect {
+  return { ...row, to, ...(temporary ? { status: 302 } : {}) }
+}
 
 function explain({ redirect: { from, to }, problem }: Checked): { field: 'from' | 'to'; message: string } | null {
   if (problem === 'live') return { field: 'from', message: `${from} is a published page, so it cannot redirect.` }
@@ -163,6 +188,21 @@ export function retarget(list: readonly Redirect[], from: string, to: string): R
 /** {@link retarget}, with a row for `from` itself. */
 export function addRedirect(list: readonly Redirect[], from: string, to: string): Redirect[] {
   return [...retarget(list, from, to).filter((item) => item.from !== from), { from, to }]
+}
+
+/**
+ * `after` with its dates, given the list it came from: a row that was not there is created `now`, one that leads
+ * somewhere else is updated `now`, any other keeps what it had. A row given a new old address brings its `createdAt`.
+ */
+export function stampRedirects(before: readonly Redirect[], after: readonly Redirect[], now: string): Redirect[] {
+  const known = new Map(before.map((item) => [item.from, item] as const))
+  return after.map((item) => {
+    const old = known.get(item.from)
+    const { createdAt: _createdAt, updatedAt: _updatedAt, ...row } = item
+    if (!old) return item.createdAt ? { ...row, createdAt: item.createdAt, updatedAt: now } : { ...row, createdAt: now }
+    if (old.to === item.to && old.status === item.status) return old
+    return { ...row, ...(old.createdAt ? { createdAt: old.createdAt } : {}), updatedAt: now }
+  })
 }
 
 /** One redirect as a host needs it: {@link siteRedirects}. */

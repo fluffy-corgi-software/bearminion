@@ -13,6 +13,11 @@ import {
   relativeTime,
   sortRows,
   statusCounts,
+  DEFAULT_REDIRECT_SORT,
+  filterRedirects,
+  pagerNumbers,
+  sortRedirects,
+  type RedirectSortKey,
 } from '../src/shell.js'
 
 const row = (slug: string, extra: Partial<ListingRow> = {}): ListingRow => ({
@@ -117,5 +122,37 @@ describe('JSON-LD cards', () => {
   it('names a card by its @type and @id', () => {
     expect(blockLabel('{"@type":"WebSite","@id":"#website"}')).toEqual({ type: 'WebSite', id: '#website' })
     expect(blockLabel('nope')).toEqual({ type: 'Block', id: '' })
+  })
+})
+
+describe('the redirects list', () => {
+  const rows = [
+    { from: '/b', to: '/z', createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-09T00:00:00Z' },
+    { from: '/hand-written', to: '/y' },
+    { from: '/a10', to: '/x', createdAt: '2026-12-03T00:00:00Z' },
+    { from: '/a2', to: '/Łódź', createdAt: '2026-12-02T00:00:00Z', problem: 'gone' },
+  ]
+  const order = (key: RedirectSortKey, dir: 'asc' | 'desc') => sortRedirects(rows, { key, dir }).map((row) => row.from)
+
+  it('opens newest added first, and sorts by the date each row shows', () => {
+    expect(sortRedirects(rows, DEFAULT_REDIRECT_SORT).map((row) => row.from)).toEqual(['/a10', '/a2', '/b', '/hand-written'])
+    expect(order('date', 'desc')).toEqual(['/b', '/a10', '/a2', '/hand-written'])
+    expect(order('date', 'asc')).toEqual(['/a2', '/a10', '/b', '/hand-written'])
+    expect(order('from', 'asc')).toEqual(['/a2', '/a10', '/b', '/hand-written'])
+    expect(order('to', 'desc')[0]).toBe('/b')
+  })
+
+  it('searches both addresses and can show only what does not work', () => {
+    expect(filterRedirects(rows, ' A1', false).map((row) => row.from)).toEqual(['/a10'])
+    expect(filterRedirects(rows, '/Y', false).map((row) => row.from)).toEqual(['/hand-written'])
+    expect(filterRedirects(rows, '', true).map((row) => row.from)).toEqual(['/a2'])
+  })
+
+  it('shortens a long pager around the current page', () => {
+    expect(pagerNumbers(3, 7)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(pagerNumbers(1, 20)).toEqual([1, 2, 3, 4, 5, null, 20])
+    expect(pagerNumbers(10, 20)).toEqual([1, null, 9, 10, 11, null, 20])
+    expect(pagerNumbers(5, 8)).toEqual([1, null, 4, 5, 6, 7, 8])
+    expect(pagerNumbers(20, 20)).toEqual([1, null, 16, 17, 18, 19, 20])
   })
 })

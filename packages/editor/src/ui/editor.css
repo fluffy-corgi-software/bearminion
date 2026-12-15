@@ -4237,22 +4237,104 @@ details[open] > summary .bm-chevron {
 .bm-col-translations {
   width: 136px;
 }
-/* Redirects: two address fields side by side, each with its own error under it. */
+/* Redirects: the two addresses share the width, the date keeps its own. */
 .bm-table-redirects {
-  min-width: 560px;
+  min-width: 640px;
 }
-.bm-table-redirects tbody .bm-td {
-  vertical-align: top;
+.bm-col-redirect-date {
+  width: 190px;
 }
-.bm-table-redirects .bm-error {
-  margin-top: 6px;
+.bm-panel .bm-redirect-address {
+  font-family: var(--mono);
+  font-size: 13px;
+  white-space: nowrap;
 }
-.bm-col-remove {
-  width: 60px;
+.bm-redirect-to {
+  display: block;
+}
+.bm-redirect-to + .bm-error {
+  margin-top: 4px;
+}
+.bm-redirect-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.bm-redirect-form .bm-actions {
+  padding-top: 16px;
+  border-top: 1px solid var(--bm-divider);
+}
+.bm-redirect-form .bm-hint {
+  margin: 0;
+}
+/* An address field with its list: the input, and the chevron a select has. */
+.bm-address {
+  font-size: 13px;
+}
+.bm-address-box {
+  position: relative;
+}
+:is(.bm-panel, .bm-dialog, .bm-modal) .bm-address-box input {
+  padding-right: 40px;
+}
+:is(.bm-panel, .bm-dialog, .bm-modal) .bm-address-box input:disabled {
+  background: var(--bm-fill);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+:is(.bm-panel, .bm-dialog, .bm-modal) button.bm-address-toggle,
+:is(.bm-panel, .bm-dialog, .bm-modal) button.bm-address-toggle:hover:not(:disabled) {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--bm-icon);
+}
+.bm-address-list {
+  max-height: 260px;
+}
+.bm-address-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Deleting a published page: the choice in a box of its own, the width of the dialog. */
+.bm-dialog-confirm-wide {
+  width: min(480px, calc(100vw - 32px));
 }
 .bm-delete-redirect {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  margin: 8px 0 4px;
+  padding: 16px;
+  border: 1px solid var(--bm-divider);
+  border-radius: 10px;
+}
+.bm-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+}
+.bm-checkbox input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
 }
 /*
  * The title keeps a fixed, wide column: the address (or a term's slug) has no width and takes what is left, so it is
@@ -4489,6 +4571,12 @@ tbody .bm-tr-on:hover {
 .bm-pager-pages {
   display: flex;
   gap: 4px;
+}
+.bm-pager-gap {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  color: var(--muted);
 }
 .bm-panel .bm-pager-pages button {
   min-width: 32px;

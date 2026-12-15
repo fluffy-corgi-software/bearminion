@@ -17,8 +17,15 @@ let site: StarterCopy
 let server: DevServer | undefined
 let browser: Browser
 
-const redirects = () =>
-  fs.existsSync(path.join(site.root, 'content/redirects.json')) ? site.readJson('content/redirects.json').redirects : []
+interface Row {
+  from: string
+  to: string
+  createdAt?: string
+  updatedAt?: string
+}
+const rows = () => (exists('content/redirects.json') ? site.readJson('content/redirects.json').redirects : []) as Row[]
+/** The rows without their dates. */
+const redirects = () => rows().map(({ from, to }) => ({ from, to }))
 const exists = (file: string) => fs.existsSync(path.join(site.root, file))
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Editor' })
 
@@ -54,31 +61,83 @@ async function askDelete(page: Page, title: string) {
 }
 
 describe('redirects', () => {
-  it('are added by hand on their own screen, which keeps a refused row and says why', async () => {
+  it('are added and changed in a dialog, which stays open with the reason when a row is refused', async () => {
     const page = await browser.newPage()
     await openClean(page, origin, '/')
     await nav(page).getByRole('button', { name: 'Redirects' }).click()
     const screen = page.getByRole('main', { name: 'Redirects' })
     await screen.getByText('No redirects yet.').waitFor()
-    await screen.getByRole('button', { name: 'Add redirect' }).click()
-    await screen.getByRole('combobox', { name: 'New address, row 1' }).fill('/nope')
-    await screen.getByRole('textbox', { name: 'Old address, row 1' }).fill('/summer-2024/')
-    await page.locator('.bm-save').click()
-    await screen.getByText('There is no published page at /nope.').waitFor()
+    await screen.getByRole('button', { name: 'New redirect' }).click()
+    let dialog = page.getByRole('dialog', { name: 'New redirect' })
+    await dialog.getByRole('textbox', { name: 'From' }).fill('/summer-2024/')
+    const to = dialog.getByRole('combobox', { name: 'To' })
+    await to.fill('/nope')
+    await dialog.getByText('No published page matches.').waitFor()
+    // Escape closes the list, not the dialog.
+    await to.press('Escape')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await dialog.getByText('There is no published page at /nope.').waitFor()
     expect(redirects()).toEqual([])
-    await screen.getByRole('combobox', { name: 'New address, row 1' }).fill('/offer/')
-    await page.locator('.bm-save').click()
+    // The list narrows by title; drafts are not in it.
+    await to.fill('the ')
+    await expect.poll(() => dialog.getByRole('option').allTextContents()).toEqual(['The news/news/', 'The offer/offer/'])
+    await dialog.getByRole('option', { name: /The news/ }).click()
+    expect(await to.inputValue()).toBe('/news/')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(redirects).toEqual([{ from: '/summer-2024', to: '/news' }])
+    const row = screen.locator('[data-redirect="/summer-2024"]')
+    await expect.poll(() => row.textContent()).toContain('Added just now')
+
+    await row.hover()
+    await row.getByRole('button', { name: 'Edit /summer-2024' }).click()
+    dialog = page.getByRole('dialog', { name: 'Edit redirect' })
+    await dialog.getByRole('combobox', { name: 'To' }).click()
+    // Opened on a filled field, the list is whole. Arrows and Enter pick without saving.
+    await expect.poll(() => dialog.getByRole('option').count()).toBeGreaterThan(2)
+    await dialog.getByRole('combobox', { name: 'To' }).fill('offer')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    expect(await dialog.getByRole('combobox', { name: 'To' }).inputValue()).toBe('/offer/')
+    await page.keyboard.press('Enter')
     await expect.poll(redirects).toEqual([{ from: '/summer-2024', to: '/offer' }])
-    // Leaving with a change asks first.
-    await screen.getByRole('button', { name: 'Add redirect' }).click()
-    await nav(page)
-      .getByRole('button', { name: /^Pages/ })
-      .click()
-    await page.getByRole('alertdialog', { name: 'Discard changes' }).getByRole('button', { name: 'Discard' }).click()
-    await page.getByRole('main', { name: 'Pages' }).waitFor()
+    await expect.poll(() => row.textContent()).toContain('Updated just now')
+    expect(Object.keys(rows()[0] ?? {}).sort()).toEqual(['createdAt', 'from', 'to', 'updatedAt'])
     // The dev server already sends visitors on.
     const answer = await fetch(`${origin}/summer-2024`, { redirect: 'manual' })
     expect([answer.status, answer.headers.get('location')]).toEqual([302, '/offer/'])
+    await page.close()
+  }, 60_000)
+
+  it('are searched, sorted, paged and deleted together', async () => {
+    const before = site.readJson('content/redirects.json')
+    const many = Array.from({ length: 120 }, (_, index) => ({
+      from: `/old-${index}`,
+      to: index === 7 ? '/gone' : '/offer',
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+    }))
+    site.writeJson('content/redirects.json', { redirects: many })
+    const page = await browser.newPage()
+    await openClean(page, origin, '/')
+    await nav(page).getByRole('button', { name: 'Redirects' }).click()
+    const screen = page.getByRole('main', { name: 'Redirects' })
+    const first = () => screen.locator('[data-redirect]').first().getAttribute('data-redirect')
+    await expect.poll(first).toBe('/old-119')
+    await screen.getByText('1–10 of 120 redirects').waitFor()
+    await screen.getByRole('button', { name: '12', exact: true }).click()
+    await expect.poll(first).toBe('/old-9')
+    await screen.getByRole('button', { name: 'From' }).click()
+    await expect.poll(first).toBe('/old-0')
+    await screen.getByRole('tab', { name: /Not working/ }).click()
+    await screen.getByText('1–1 of 1 redirects').waitFor()
+    await screen.getByText('There is no published page at /gone.').waitFor()
+    await screen.getByRole('tab', { name: /^All/ }).click()
+    await screen.getByRole('searchbox', { name: 'Search redirects' }).fill('old-11')
+    await screen.getByText('1–10 of 11 redirects').waitFor()
+    await screen.getByRole('checkbox', { name: 'Select every row on this page' }).check()
+    await screen.getByRole('region', { name: 'Selection' }).getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('alertdialog', { name: 'Delete 10 redirects' }).getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect.poll(() => rows().length).toBe(110)
+    site.writeJson('content/redirects.json', before)
     await page.close()
   }, 60_000)
 
@@ -86,7 +145,8 @@ describe('redirects', () => {
     const page = await browser.newPage()
     await openClean(page, origin, '/')
     const dialog = await askDelete(page, 'The offer')
-    await dialog.getByRole('radio', { name: 'Add redirect' }).click()
+    expect(await dialog.getByRole('combobox').isDisabled()).toBe(true)
+    await dialog.getByRole('checkbox', { name: 'Redirect the old address' }).check()
     await dialog.getByRole('combobox').fill('/nope')
     await dialog.getByRole('button', { name: 'Delete and redirect' }).click()
     await dialog.getByText('There is no published page at /nope.').waitFor()
@@ -105,10 +165,10 @@ describe('redirects', () => {
     const page = await browser.newPage()
     await openClean(page, origin, '/')
     let dialog = await askDelete(page, 'The draft')
-    expect(await dialog.getByRole('radiogroup').count()).toBe(0)
+    expect(await dialog.getByRole('checkbox').count()).toBe(0)
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     dialog = await askDelete(page, 'The news')
-    expect(await dialog.getByRole('radio', { name: 'Skip' }).getAttribute('aria-checked')).toBe('true')
+    expect(await dialog.getByRole('checkbox', { name: 'Redirect the old address' }).isChecked()).toBe(false)
     await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect.poll(() => exists('content/pages/news.json')).toBe(false)
     expect(redirects()).toHaveLength(2)

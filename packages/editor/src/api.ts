@@ -38,9 +38,11 @@ import {
   REDIRECTS_KEY,
   addRedirect,
   flattenRedirects,
+  redirectInputSchema,
   redirectIssues,
   redirectsSchema,
   retarget,
+  stampRedirects,
   withoutTarget,
   type Redirect,
 } from './redirects.js'
@@ -241,8 +243,10 @@ async function route(request: Request, baseContext: EditorContext, meta: HandleM
     // One list for every language, so it is read and written through the default's context and its one scope.
     const shared = scoped(rootOf(context), 'redirects')
     if (method === 'GET') return getRedirects(shared)
-    if (method === 'PUT') return putRedirects(request, shared)
-    return methodNotAllowed(['GET', 'PUT'])
+    if (method === 'POST') return saveRedirect(request, shared, null)
+    if (method === 'PUT') return saveRedirect(request, shared, url.searchParams.get('from') ?? '')
+    if (method === 'DELETE') return removeRedirects(shared, url.searchParams.getAll('from'))
+    return methodNotAllowed(['GET', 'POST', 'PUT', 'DELETE'])
   }
 
   if (parts.length === 1 && parts[0] === 'save') {
@@ -1290,8 +1294,9 @@ async function renamePage(request: Request, context: EditorContext, slug: string
 }
 
 /*
- * Redirects: `GET` and `PUT /redirects`, the whole list at once. A delete and a rename change the list too, in their own
- * write, so no redirect is ever committed without the change that needs it.
+ * Redirects: `GET /redirects`, `POST` to add a row, `PUT` and `DELETE` with `?from=` to change and remove. Deleting and
+ * renaming an entry change the list too, in their own write, so no redirect is ever committed without the change that
+ * needs it.
  */
 
 /** The rows of `redirects.json`, none while there is no such file, or why they cannot be read. */
@@ -1310,8 +1315,11 @@ async function readRedirects(context: EditorContext): Promise<Redirect[] | Respo
   return json(422, { error: 'validation', message: `Invalid content in ${REDIRECTS_KEY}.`, issues: fieldIssues(parsed.error) })
 }
 
-const redirectWrites = (stored: readonly Redirect[], next: readonly Redirect[]): [string, unknown][] =>
-  JSON.stringify(stored) === JSON.stringify(next) ? [] : [[REDIRECTS_KEY, { redirects: next }]]
+/** The write that turns the stored rows into `next`, dated now where they changed. None when nothing did. */
+function redirectWrites(stored: readonly Redirect[], next: readonly Redirect[]): [string, unknown][] {
+  const dated = stampRedirects(stored, next, new Date().toISOString())
+  return stableStringify(stored) === stableStringify(dated) ? [] : [[REDIRECTS_KEY, { redirects: dated }]]
+}
 
 /** An entry about to be deleted, or stored under another slug as `added`. */
 interface EntryChange {
@@ -1386,27 +1394,59 @@ async function movedRedirects(
   return redirectWrites(stored, flattenRedirects(addRedirect(stored, from, to), live))
 }
 
-async function getRedirects(context: EditorContext): Promise<Response> {
+/** The rows, and what stops any of them from working. */
+async function getRedirects(context: EditorContext, status = 200): Promise<Response> {
   const redirects = await readRedirects(context)
   if (redirects instanceof Response) return redirects
-  if (redirects.length === 0) return json(200, { redirects, issues: [] })
+  if (redirects.length === 0) return json(status, { redirects, issues: [] })
   const live = await publishedAddresses(context)
   if (live instanceof Response) return live
-  return json(200, { redirects, issues: redirectIssues(redirects, live) })
+  return json(status, { redirects, issues: redirectIssues(redirects, live) })
 }
 
-async function putRedirects(request: Request, context: EditorContext): Promise<Response> {
+/**
+ * Adds a row (`editing` null), or changes the one whose old address is `editing`. Answers the whole list. Only this row
+ * is checked: another that no longer works does not stop the save.
+ */
+async function saveRedirect(request: Request, context: EditorContext, editing: string | null): Promise<Response> {
   const body = await readJsonBody(request)
   if (body.response) return body.response
-  const parsed = redirectsSchema.safeParse(body.value)
+  const parsed = redirectInputSchema.safeParse(body.value)
   if (!parsed.success) return validation(fieldIssues(parsed.error))
+  const stored = await readRedirects(context)
+  if (stored instanceof Response) return stored
+  const { from, to } = parsed.data
+  const at = editing === null ? stored.length : stored.findIndex((item) => item.from === editing)
+  if (at === -1) return problem(404, 'not_found', `There is no redirect from "${editing}".`)
+  if (stored.some((item, index) => index !== at && item.from === from)) {
+    return validation([{ path: 'from', message: `${from} already has a redirect.` }])
+  }
+  const next = [...stored]
+  next[at] = { ...stored[at], from, to }
   const live = await publishedAddresses(context)
   if (live instanceof Response) return live
-  const issues = redirectIssues(parsed.data.redirects, live)
-  if (issues.length > 0) return validation(issues)
-  const redirects = flattenRedirects(parsed.data.redirects, live)
-  await writeDocuments(context, [[REDIRECTS_KEY, { redirects }]])
-  return json(200, { redirects, issues: [] })
+  const issue = redirectIssues(next, live).find((item) => item.path.startsWith(`redirects.${at}.`))
+  if (issue) return validation([{ path: issue.path.slice(issue.path.lastIndexOf('.') + 1), message: issue.message }])
+  await saveRedirects(context, stored, flattenRedirects(next, live))
+  return getRedirects(context, editing === null ? 201 : 200)
+}
+
+async function removeRedirects(context: EditorContext, from: readonly string[]): Promise<Response> {
+  const stored = await readRedirects(context)
+  if (stored instanceof Response) return stored
+  const missing = from.find((address) => !stored.some((item) => item.from === address))
+  if (from.length === 0 || missing !== undefined) return problem(404, 'not_found', `There is no redirect from "${missing ?? ''}".`)
+  await saveRedirects(
+    context,
+    stored,
+    stored.filter((item) => !from.includes(item.from)),
+  )
+  return getRedirects(context)
+}
+
+async function saveRedirects(context: EditorContext, stored: readonly Redirect[], next: readonly Redirect[]): Promise<void> {
+  const writes = redirectWrites(stored, next)
+  if (writes.length > 0) await writeDocuments(context, writes)
 }
 
 /** The pull-request scope of a type's listing page. */

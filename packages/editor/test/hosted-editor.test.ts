@@ -540,7 +540,7 @@ describe('taxonomies', () => {
   })
 
   it('deletes an entry with its redirect in one commit, and in PR mode in the entry’s own pull request', async () => {
-    const redirects = { redirects: [{ from: '/blog/opening', to: '/blog' }] }
+    const redirects = { redirects: [{ from: '/blog/opening', to: '/blog', createdAt: expect.any(String) }] }
     const direct = await signedIn()
     expect((await direct.api('DELETE', '/types/blog/entries/opening?redirect=%2Fblog')).status).toBe(200)
     expect(direct.github.text('content/blog/opening.json')).toBeUndefined()
@@ -551,7 +551,7 @@ describe('taxonomies', () => {
     expect(github.text('content/blog/opening.json')).toBeDefined()
     expect(github.text('content/redirects.json')).toBeUndefined()
     expect(JSON.parse(github.text('content/redirects.json', 'bearminion/blog-opening') ?? '{}')).toEqual(redirects)
-    expect((await api('PUT', '/redirects?locale=de', { redirects: [{ from: '/old', to: '/blog' }] })).status).toBe(200)
+    expect((await api('POST', '/redirects?locale=de', { from: '/old', to: '/blog' })).status).toBe(201)
     expect(github.pulls.map((pull) => [pull.head, pull.title])).toEqual([
       ['bearminion/blog-opening', 'Edit blog: opening'],
       ['bearminion/redirects', 'Edit redirects'],

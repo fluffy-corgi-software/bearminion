@@ -115,7 +115,13 @@ export const deleteEntry = (type: string, slug: string, redirect?: string) =>
 
 /** The site's redirects, the same list in every language. */
 export const getRedirects = () => request<RedirectList>('/redirects')
-export const putRedirects = (redirects: RedirectList['redirects']) => request<RedirectList>('/redirects', sendJson('PUT', { redirects }))
+/** Add a row, or with `editing` (its old address as stored) change one. Every answer is the whole list. */
+export const saveRedirect = (row: { from: string; to: string }, editing?: string) =>
+  editing === undefined
+    ? request<RedirectList>('/redirects', sendJson('POST', row))
+    : request<RedirectList>(`/redirects?from=${segment(editing)}`, sendJson('PUT', row))
+export const removeRedirects = (from: readonly string[]) =>
+  request<RedirectList>(`/redirects?${from.map((address) => `from=${segment(address)}`).join('&')}`, { method: 'DELETE' })
 
 /** Validate and write the page (with any rename or move to home) and the site together. */
 export const saveDraft = (body: SaveRequest<PageDraft, SiteDraft>) =>

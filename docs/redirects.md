@@ -9,8 +9,8 @@ Redirects are rows of an old address and where it goes now. Editors manage them 
 
 ## Add a redirect
 
-- **By hand.** Settings → **Redirects** in the editor, then **Add redirect**. **From** is an address on this site (`/old-page`), **To** a published page (`/new-page`, `/new-page#team`) or a whole link (`https://…`). The editor's **Save** (⌘S) writes the list.
-- **When you delete a page.** The confirmation asks what happens to the old address: **Skip**, or **Add redirect** and an address. The delete and the redirect are one change: one commit in the hosted editor, one pull request in pull-request mode. Drafts have no public address, so nothing is asked for them.
+- **By hand.** Settings → **Redirects** in the editor, then **New redirect**. **From** is an address on this site (`/old-page`). **To** is a published page, picked from the list that narrows as you type, or anything you type or paste: `/new-page#team`, or a whole link (`https://…`). **Save** writes it at once; **Edit** on a row opens it again.
+- **When you delete a page.** Tick **Redirect the old address** in the confirmation and choose where to. Leave it unticked and the address is simply gone. The delete and the redirect are one change: one commit in the hosted editor, one pull request in pull-request mode. Drafts have no public address, so nothing is asked for them.
 - **When you change a slug.** **Redirect … to the new address** under the slug is on. Turn it off if nobody had the old address.
 
 You can paste a whole link to your own site: the domain is dropped.
@@ -34,13 +34,13 @@ An old address may hold letters `a` to `z`, digits, dots, hyphens, underscores a
 ```json
 {
   "redirects": [
-    { "from": "/old-page", "to": "/new-page" },
+    { "from": "/old-page", "to": "/new-page", "createdAt": "2026-12-15T09:00:00.000Z" },
     { "from": "/sale", "to": "https://shop.example.com/", "status": 302 }
   ]
 }
 ```
 
-`status` is `301` (permanent) when absent, or `302` (temporary). The editor does not show it and keeps it. The list is one for the whole site: in another language, write the address with its prefix (`/de/alte-seite`).
+`status` is `301` (permanent) when absent, or `302` (temporary). The editor does not show it and keeps it. `createdAt` and `updatedAt` are written by the editor, `updatedAt` from the first change on; both may be left out of a row you write by hand. The list is one for the whole site: in another language, write the address with its prefix (`/de/alte-seite`).
 
 ## What gets published
 
@@ -53,6 +53,8 @@ In `astro dev` old addresses redirect at once, always with a `302`, so your brow
 ## Real 301s from your host
 
 `siteRedirects(model, content)` gives the rows that work, checked and shortened like above: `{ from, sources, to, status }`. `sources` is the old address with and without a trailing slash, since many hosts compare addresses exactly.
+
+Hosts cap how many rules they take, and each redirect is two here, so check your host's limit for a list of many hundreds.
 
 In `astro.config.ts`, write the host's file after the build and turn off the pages, which are then not needed:
 

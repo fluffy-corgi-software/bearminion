@@ -193,9 +193,15 @@ export function statusCounts(rows: readonly ListingRow[]): Record<ListingFilter,
   return counts
 }
 
+/** Without accents and case, for searching. */
+const fold = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
 /** Rows whose title or slug holds the query (case and accents ignored), with the given status. */
 export function filterRows<T extends ListingRow>(rows: readonly T[], query: string, filter: ListingFilter): T[] {
-  const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   const needle = fold(query.trim())
   return rows.filter(
     (row) =>
@@ -259,6 +265,54 @@ export function paginate<T>(rows: readonly T[], page: number, size: number = LIS
     pages,
     range: rows.length === 0 ? '0 of 0' : `${start + 1}–${start + slice.length} of ${rows.length}`,
   }
+}
+
+/** The page numbers a pager shows, `null` for a gap: all up to seven, then the ends and the ones beside the current. */
+export function pagerNumbers(page: number, pages: number): (number | null)[] {
+  if (pages <= 7) return Array.from({ length: pages }, (_, index) => index + 1)
+  const [from, to] = page <= 4 ? [2, 5] : page >= pages - 3 ? [pages - 4, pages - 1] : [page - 1, page + 1]
+  const middle = Array.from({ length: to - from + 1 }, (_, index) => from + index)
+  return [1, ...(from > 2 ? [null] : []), ...middle, ...(to < pages - 1 ? [null] : []), pages]
+}
+
+// ---------- redirects ----------
+
+export interface RedirectRow {
+  from: string
+  to: string
+  createdAt?: string
+  updatedAt?: string
+  /** Why it does not work, when it does not. */
+  problem?: string
+}
+
+/** `created` is the order the list opens in; `date` is the column, the date each row shows. */
+export type RedirectSortKey = 'created' | 'from' | 'to' | 'date'
+export interface RedirectSort {
+  key: RedirectSortKey
+  dir: 'asc' | 'desc'
+}
+export const DEFAULT_REDIRECT_SORT: RedirectSort = { key: 'created', dir: 'desc' }
+
+/** The date a row shows: when it last changed, or when it was added while it has not. */
+export const redirectDate = (row: RedirectRow): string | undefined => row.updatedAt ?? row.createdAt
+
+export function filterRedirects<T extends RedirectRow>(rows: readonly T[], query: string, broken: boolean): T[] {
+  const needle = fold(query.trim())
+  return rows.filter((row) => (!broken || row.problem !== undefined) && (fold(row.from).includes(needle) || fold(row.to).includes(needle)))
+}
+
+/** A stable sort. Rows without a date come last either way. */
+export function sortRedirects<T extends RedirectRow>(rows: readonly T[], { key, dir }: RedirectSort): T[] {
+  const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
+  const sign = dir === 'asc' ? 1 : -1
+  const time = (row: T) => Date.parse((key === 'created' ? row.createdAt : redirectDate(row)) ?? '')
+  return [...rows].sort((a, b) => {
+    if (key === 'from' || key === 'to') return collator.compare(a[key], b[key]) * sign
+    const [x, y] = [time(a), time(b)]
+    if (Number.isNaN(x) || Number.isNaN(y)) return Number(Number.isNaN(x)) - Number(Number.isNaN(y))
+    return (x - y) * sign
+  })
 }
 
 /** "about-copy", then "about-copy-2", … : the first slug for a duplicate that is not taken yet. */
