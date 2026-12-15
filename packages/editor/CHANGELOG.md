@@ -1,5 +1,38 @@
 # bearminion
 
+## 1.30.0
+
+### Minor Changes
+
+- c496919: Editor: a calmer top bar and navigation.
+  
+  - **Save and its state are one button**, full height in the corner of the window: "Saved" while there is nothing to write, then Save, with the number of unsaved changes beside it, which opens the list of them.
+  - **Undo history sits between Undo and Redo** as your place in it (`3/4`). It lists this tab's steps, as before; the commits stay under History in the navigation, so the History button is gone from the top bar.
+  - **The top bar shows the page's title only.** The content type, the address and, on the other screens, "Back to …" and "Settings / …" repeated what the navigation, the inspector and the heading already say. To go back to the page, pick it under Pages or press Esc.
+  - Title, undo and redo stay in the bar while Navigation, Footer, Site and Design are open beside the page. On screens that cover the page, Preview is gone and Save appears only while something is unsaved. SEO keeps both.
+  - The navigation marks its current item across its full width, its icons stay in place when it collapses, and in a short window it scrolls under a thin bar that covers no icons.
+  - **The language being edited** comes first in the top bar, beside the navigation, on every screen of a site with more than one.
+  - **Preview** has a slimmer bar, with the desktop, tablet and mobile switch, and starts at the width you were on.
+  - **New** is all the button says on every list, and the Redirects screen keeps its note about hosts in a tooltip.
+- 499f0ff: The hosted editor is much faster, and shows what it is waiting for.
+  
+  - **Far fewer calls to GitHub.** A request looks the branch up once and reads everything from that commit, and files that did not change since an earlier request come from the server's memory. On a small site, saving one redirect went from 62 calls in a row to 10. `githubStore({ perRequest: true })` does the same for a store you make per request yourself.
+  - **A save online no longer waits 2.5 seconds** for a reload signal only the dev server sends.
+  - **Opening the editor's address starts on the page**, not on the screen that was open last in that tab. A reload still comes back to where you were.
+  - **Tablet and Mobile** stay covered by a loading note until the draft is in the frame, instead of showing the page twice. Switching between the two no longer loads the page again, and an unchanged draft is not drawn again. An edited listing or archive keeps its list of entries there.
+  - **Lists, History and the settings screens show grey placeholders while they load**, where a click did nothing visible before. New on Redirects works at once.
+  - **Saving and deleting a redirect, creating a page and deleting entries** show a spinner in the button; a redirect that takes longer says that it is being written to the repository.
+  - **The editor is there when the page appears.** Its script was downloaded again on every page and the page showed without it for a second. The browser now keeps it until the editor is updated, and draws the page with the editor in place (Firefox versions without render-blocking scripts may still show the page a moment earlier).
+  - **The 404 page can be edited online**, and an address that leads nowhere keeps the editor: it was left out of every page answered with 404.
+- 5c601f2: Redirects: send visitors of an old address to a page that exists. They are kept in `content/redirects.json`, a site without that file builds exactly as before, and no file of your site has to change.
+  
+  - **Settings → Redirects:** a list of old addresses and where each goes, a page on the site or a whole link, searched, sorted and paged like the content lists. A row is added and changed in a dialog, where the new address is picked from the published pages or typed and the type is permanent (301, 308) or temporary (302, 307; a new one starts as 307), and carries the dates it was added and last changed. A row whose old address is a published page, or whose new one is no published page, is refused with the reason; chains are shortened and loops refused.
+  - **Deleting a published page or entry** can redirect its old address in the same dialog. The delete and the redirect are one write, so one commit, or one pull request with `mode: 'pr'`.
+  - **Changing the slug** of a published page or entry redirects the old address to the new one, unless you turn that off under the slug.
+  - **Real redirects from the host:** a build on Netlify or Cloudflare writes the list into `_redirects`, beside the rules you have there. On Vercel a `vercel.ts` hands it over: new sites start with one, and `npx bearminion add redirects` adds it to a site made before. Other hosts get a page at each old address that sends the visitor on, and `siteRedirects(model, content)` from `bearminion` gives the checked list for a server of your own, with an nginx example in the docs. The `redirects` option of `bearminion()` names the host when the site is built elsewhere.
+  - **The build** leaves out a row that stopped working, with a warning. `astro dev` follows the list as it is, without a restart. `loadContent()` returns the stored rows as `redirects`.
+  - **API:** `GET`, `POST`, `PUT` and `DELETE /redirects`, `?redirect=` on the delete of a page or entry, and `redirect: true` with a rename (`/save` and `/rename`).
+
 ## 1.29.0
 
 ### Minor Changes
