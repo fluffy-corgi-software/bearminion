@@ -9,6 +9,8 @@ export const NAV_OPEN_WIDTH = 248
 /** A column of squares as wide as the top bar is high. */
 export const NAV_RAIL_WIDTH = 56
 export const TOP_BAR_HEIGHT = 56
+/** In preview the bar only switches the width and leaves, so it gives the page the rest. `.bm-topbar-preview` has the same height. */
+export const PREVIEW_BAR_HEIGHT = 40
 
 export const INSPECTOR_DEFAULT = 352
 export const INSPECTOR_MIN = 280
@@ -135,11 +137,12 @@ export interface CanvasRect {
 /** Where the page sits: below the top bar, between the navigation and the inspector. */
 export function canvasRect({ windowWidth, windowHeight, nav, inspector }: CanvasInput): CanvasRect {
   const left = nav === 'open' ? NAV_OPEN_WIDTH : nav === 'rail' ? NAV_RAIL_WIDTH : 0
+  const top = nav === 'hidden' ? PREVIEW_BAR_HEIGHT : TOP_BAR_HEIGHT
   return {
-    top: TOP_BAR_HEIGHT,
+    top,
     left,
     width: Math.max(0, windowWidth - left - Math.max(0, inspector)),
-    height: Math.max(0, windowHeight - TOP_BAR_HEIGHT),
+    height: Math.max(0, windowHeight - top),
   }
 }
 

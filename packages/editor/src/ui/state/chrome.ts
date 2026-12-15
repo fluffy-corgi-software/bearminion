@@ -40,13 +40,12 @@ const session = () => sessionStorage
  * reload: opening another document or saving reloads the page, and the shell comes back as it was.
  */
 export function createChrome(ui: UiState) {
-  /** Hide the navigation, the inspector and every outline and bar, so the page looks as visitors see it. Esc returns. */
+  /** Hide the navigation, the inspector and every outline and bar, so the page looks as visitors see it, at the width picked. Esc returns. */
   function enterPreview() {
     writeStorage(session, PREVIEW_KEY, '1')
     batch(() => {
       ui.previewing.value = true
       ui.view.value = 'canvas'
-      ui.viewport.value = 'desktop'
       ui.dialog.value = null
       ui.closePopovers()
       ui.rich.value = null

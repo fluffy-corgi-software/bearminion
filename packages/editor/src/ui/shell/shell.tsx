@@ -25,7 +25,7 @@ export function Shell({ catalog }: { catalog: Catalog | null }) {
     <div class="bm-shell" style={`--bm-nav-w:${navWidth}px;--bm-insp-w:${inspector || side ? ui.inspectorWidth.value : 0}px;`}>
       {!previewing && <NavSidebar groups={groups} />}
       <TopBar />
-      {!previewing && showsPage(view) && viewport !== 'desktop' && <DeviceFrame key={viewport} viewport={viewport} />}
+      {showsPage(view) && viewport !== 'desktop' && <DeviceFrame key={viewport} viewport={viewport} />}
       {catalog && inspector && <Inspector catalog={catalog} />}
       {catalog && side && isSideView(view) && <SettingsSidebar key={view} view={view} catalog={catalog} />}
       {catalog && !previewing && view !== 'canvas' && !isSideView(view) && <FullView view={view} catalog={catalog} />}

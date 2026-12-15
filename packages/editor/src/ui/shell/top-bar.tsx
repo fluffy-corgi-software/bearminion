@@ -112,9 +112,10 @@ function ViewportSwitch() {
 }
 
 /**
- * The bar over the canvas. The language being edited comes first on every screen. With the page in view: its title, undo and redo, the viewport, the inspector, preview and
- * Save. A screen that covers the page has its own heading and the navigation marks it, so there nothing follows the language,
- * Preview has nothing to show, and Save appears only while something waits to be written.
+ * The bar over the canvas. The language being edited comes first on every screen. With the page in view: its title,
+ * undo and redo, the viewport, the inspector, preview and Save. A screen that covers the page has its own heading and
+ * the navigation marks it, so there nothing follows the language, Preview has nothing to show, and Save appears only
+ * while something waits to be written. In preview a slimmer bar has the viewport and the way out.
  */
 export function TopBar() {
   const editor = useEditor()
@@ -137,10 +138,12 @@ export function TopBar() {
         <div class="bm-topbar-left">
           <span class="bm-topbar-preview-note">Preview · how visitors see this page</span>
         </div>
+        <ViewportSwitch />
         <div class="bm-topbar-right">
-          <button type="button" class="bm-exit-preview" title="Exit preview (Esc)" onClick={chrome.exitPreview}>
-            <Icon name="x" size={16} />
+          <button type="button" class="bm-exit-preview" onClick={chrome.exitPreview}>
+            <Icon name="x" size={14} />
             Exit preview
+            <kbd aria-hidden="true">Esc</kbd>
           </button>
         </div>
       </header>

@@ -12,7 +12,8 @@ const SEND_DEBOUNCE_MS = 200
  * the unsaved draft. Editing happens on the desktop canvas; this frame is for looking.
  */
 export function DeviceFrame({ viewport }: { viewport: Exclude<Viewport, 'desktop'> }) {
-  const { doc } = useEditor()
+  const { doc, ui } = useEditor()
+  const previewing = ui.previewing.value
   const frame = useRef<HTMLIFrameElement>(null)
 
   useEffect(() => {
@@ -49,7 +50,10 @@ export function DeviceFrame({ viewport }: { viewport: Exclude<Viewport, 'desktop
 
   const width = DEVICE_WIDTHS[viewport]
   return (
-    <section class="bm-device bm-chrome" aria-label={`${viewport === 'tablet' ? 'Tablet' : 'Mobile'} preview`}>
+    <section
+      class={previewing ? 'bm-device bm-device-preview bm-chrome' : 'bm-device bm-chrome'}
+      aria-label={`${viewport === 'tablet' ? 'Tablet' : 'Mobile'} preview`}
+    >
       <iframe
         ref={frame}
         class="bm-device-frame"
@@ -58,7 +62,7 @@ export function DeviceFrame({ viewport }: { viewport: Exclude<Viewport, 'desktop
         style={`width:${width}px;`}
         {...{ [DEVICE_FRAME_ATTR]: '' }}
       />
-      <p class="bm-device-note">{width}px preview of the unsaved draft. Switch to Desktop to edit on the page.</p>
+      {!previewing && <p class="bm-device-note">{width}px preview of the unsaved draft. Switch to Desktop to edit on the page.</p>}
     </section>
   )
 }

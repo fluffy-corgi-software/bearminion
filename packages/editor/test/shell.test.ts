@@ -41,7 +41,13 @@ describe('shell geometry', () => {
       height: 844,
     })
     expect(canvasRect({ windowWidth: 1440, windowHeight: 900, nav: 'rail', inspector: 0 }).left).toBe(56)
-    expect(canvasRect({ windowWidth: 1440, windowHeight: 900, nav: 'hidden', inspector: 0 }).width).toBe(1440)
+    // Preview: the whole width, under a slimmer bar.
+    expect(canvasRect({ windowWidth: 1440, windowHeight: 900, nav: 'hidden', inspector: 0 })).toEqual({
+      top: 40,
+      left: 0,
+      width: 1440,
+      height: 860,
+    })
   })
 
   it('keeps the inspector between 280 and 560px', () => {

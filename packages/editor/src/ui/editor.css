@@ -3794,28 +3794,42 @@ details[open] > summary .bm-chevron {
 .bm-topbar :is(.bm-save, .bm-save-review):focus-visible {
   outline-color: #fff;
 }
+.bm-topbar-preview {
+  --bm-cell: 40px;
+  height: 40px;
+}
 .bm-exit-preview {
-  align-self: center;
-  margin-right: 12px;
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 0;
-  border-radius: 8px;
   background: var(--ink);
   color: #fff;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
+  white-space: nowrap;
 }
 .bm-exit-preview:hover {
   background: oklch(0.3 0.012 255);
 }
+.bm-topbar .bm-exit-preview:focus-visible {
+  outline-color: #fff;
+}
+.bm-exit-preview kbd {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 400;
+  opacity: 0.75;
+}
 .bm-topbar-preview-note {
   align-self: center;
-  padding-left: 20px;
+  min-width: 0;
+  padding: 0 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--bm-help);
   font-size: 13px;
 }
@@ -3851,7 +3865,7 @@ details[open] > summary .bm-chevron {
   }
 }
 @media (max-width: 999px) {
-  .bm-viewport {
+  .bm-topbar:not(.bm-topbar-preview) .bm-viewport {
     display: none;
   }
 }
@@ -4958,6 +4972,14 @@ tbody .bm-tr-on:hover {
   box-shadow:
     0 0 0 1px oklch(0.86 0.005 250),
     0 24px 48px -24px oklch(0.2 0.02 255 / 0.3);
+}
+/* In preview: under the slimmer bar, and nothing but the page. */
+.bm-device-preview {
+  top: 40px;
+}
+.bm-device-preview .bm-device-frame {
+  height: calc(100% - 32px);
+  margin: 16px 0;
 }
 .bm-device-note {
   margin: 0 0 8px;

@@ -388,7 +388,7 @@ In dev, a `src/assets/` path that is not in the eager `import.meta.glob` is rend
 
 ## Preview
 
-**Preview** in the top bar hides the navigation, the inspector and every outline and bar, so the page looks as visitors see it across the whole width. The top bar stays with one button, **Exit preview**; Esc does the same. Preview mode survives a reload until you leave it.
+**Preview** in the top bar hides the navigation, the inspector and every outline and bar, so the page looks as visitors see it across the whole width. A slimmer bar stays, with the [viewport switch](#viewport) to see the page at a tablet's or a phone's width, and **Exit preview**; Esc does the same. Preview starts at the width you were on. Preview mode survives a reload until you leave it.
 
 ## Save, drafts and history
 

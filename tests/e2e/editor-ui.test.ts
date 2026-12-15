@@ -928,6 +928,26 @@ describe('editor overlay', () => {
     expect(await page.getByRole('toolbar').count()).toBe(0)
     expect(await page.getByRole('complementary', { name: 'Inspector' }).count()).toBe(0)
     expect(await editorNav(page).count()).toBe(0)
+    // The slimmer bar: the page starts right under it, and Exit preview fills its corner.
+    const [bar, button, top] = await Promise.all([
+      page.locator('.bm-topbar').boundingBox(),
+      exit.boundingBox(),
+      page.evaluate(() => Math.round(document.body.getBoundingClientRect().top)),
+    ])
+    expect(top).toBe(bar?.height)
+    expect((button?.x ?? 0) + (button?.width ?? 0)).toBe(1280)
+    // The same widths as in the editor, and the one picked stays on the way out and back in.
+    await page.getByRole('radio', { name: /^Mobile/ }).click()
+    const frame = page.getByRole('region', { name: 'Mobile preview' })
+    expect((await frame.locator('iframe').boundingBox())?.width).toBe(390)
+    await exit.click()
+    await editorNav(page).waitFor()
+    expect(await frame.count()).toBe(1)
+    await page.getByRole('button', { name: 'Preview', exact: true }).click()
+    await exit.waitFor()
+    expect(await frame.count()).toBe(1)
+    await page.getByRole('radio', { name: 'Desktop' }).click()
+    expect(await frame.count()).toBe(0)
     await exit.click()
     await page.getByRole('tab', { name: 'Page', exact: true }).waitFor()
     await page.getByRole('button', { name: 'Preview', exact: true }).click()
