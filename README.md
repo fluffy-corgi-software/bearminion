@@ -33,7 +33,7 @@ It asks for the site's name and web address, then installs everything and makes 
 
 **2. Edit it**
 
-Open the address it prints (usually http://localhost:4321) The editor opens around the page. Click any text to change it, hover a section to move, add or remove it, and use the shell around the page for pages, menus, colors, media and SEO. Press **Ctrl/Cmd+S** to save.
+Open the address it prints (usually http://localhost:4321). The editor opens around the page. Click any text to change it, hover a section to move, add or remove it, and use the shell around the page for pages, menus, colors, media and SEO. Press **Ctrl/Cmd+S** to save.
 
 **3. Put it online**
 
