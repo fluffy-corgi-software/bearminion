@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { RedirectList } from '../../api-types.js'
 import { publicPath } from '../../public-path.js'
-import { cleanAddress } from '../../redirects.js'
+import { cleanAddress, DEFAULT_REDIRECT_STATUS, isTemporary, type RedirectStatus } from '../../redirects.js'
 import {
   DEFAULT_REDIRECT_SORT,
   filterRedirects,
@@ -16,6 +16,7 @@ import {
 import { getRedirects, removeRedirects, saveRedirect, type ApiResult } from '../api-client.js'
 import { ConfirmDialog, FormDialog } from '../dialogs/dialog.js'
 import { AddressInput } from '../forms/address-input.js'
+import { OptionSelect } from '../forms/option-select.js'
 import { Icon } from '../icons.js'
 import { ScrollLock } from '../scroll-lock.js'
 import { text } from '../shared.js'
@@ -25,7 +26,18 @@ import { Pager } from './pager.js'
 const COLUMNS: readonly { key: RedirectSortKey; label: string }[] = [
   { key: 'from', label: 'From' },
   { key: 'to', label: 'To' },
+  { key: 'type', label: 'Type' },
   { key: 'date', label: 'Date' },
+]
+
+/** The type a new redirect starts with: a browser does not remember it, so a mistake can be put right. */
+const NEW_REDIRECT_STATUS: RedirectStatus = 307
+
+const TYPES: readonly { value: RedirectStatus; label: string; description: string }[] = [
+  { value: 307, label: 'Temporary', description: 'The old address may be back. Search engines keep showing it.' },
+  { value: 308, label: 'Permanent', description: 'The page moved for good. Search engines switch to the new address.' },
+  { value: 302, label: 'Temporary (classic)', description: 'Same as 307 for links to pages. Every host supports it.' },
+  { value: 301, label: 'Permanent (classic)', description: 'Same as 308 for links to pages. Every host supports it.' },
 ]
 
 /** Addresses go in the query of a delete, so a large selection goes in parts. */
@@ -198,6 +210,7 @@ export function RedirectsView() {
             <col class="bm-col-check" />
             <col />
             <col />
+            <col class="bm-col-redirect-type" />
             <col class="bm-col-redirect-date" />
           </colgroup>
           <thead>
@@ -232,7 +245,7 @@ export function RedirectsView() {
           <tbody>
             {current.rows.length === 0 && (
               <tr>
-                <td colSpan={4} class="bm-table-empty">
+                <td colSpan={5} class="bm-table-empty">
                   {rows === null
                     ? failure === ''
                       ? 'Loading the redirects.'
@@ -268,10 +281,6 @@ export function RedirectsView() {
                         Edit
                       </button>
                       <span aria-hidden="true">|</span>
-                      <a href={publicPath(row.to)} target="_blank" rel="noopener" aria-label={`View ${row.to}`}>
-                        View
-                      </a>
-                      <span aria-hidden="true">|</span>
                       <button type="button" class="bm-row-delete" aria-label={`Delete ${row.from}`} onClick={() => setDeleting([row.from])}>
                         Delete
                       </button>
@@ -282,6 +291,10 @@ export function RedirectsView() {
                       {publicPath(row.to)}
                     </span>
                     {row.problem !== undefined && <p class="bm-error">{row.problem}</p>}
+                  </td>
+                  <td class="bm-td">
+                    {isTemporary(row.status ?? DEFAULT_REDIRECT_STATUS) ? 'Temporary' : 'Permanent'}{' '}
+                    <span class="bm-mono-muted">{row.status ?? DEFAULT_REDIRECT_STATUS}</span>
                   </td>
                   <td class="bm-td bm-td-time">
                     <RowDate row={row} />
@@ -354,13 +367,14 @@ function RedirectDialog({
   const { doc } = useEditor()
   const [from, setFrom] = useState(row?.from ?? '')
   const [to, setTo] = useState(row ? publicPath(row.to) : '')
+  const [status, setStatus] = useState<RedirectStatus>(row ? (row.status ?? DEFAULT_REDIRECT_STATUS) : NEW_REDIRECT_STATUS)
   const [errors, setErrors] = useState<{ from?: string; to?: string; form?: string }>({})
   const [busy, setBusy] = useState(false)
 
   async function submit() {
     if (busy) return
     const siteUrl = text(doc.site.peek()?.url)
-    const values = { from: cleanAddress(from, siteUrl), to: cleanAddress(to, siteUrl) }
+    const values = { from: cleanAddress(from, siteUrl), to: cleanAddress(to, siteUrl), status }
     if (values.from === '' || values.to === '') {
       setErrors({
         ...(values.from === '' ? { from: 'Enter the old address.' } : {}),
@@ -424,6 +438,12 @@ function RedirectDialog({
             setTo(value)
             setErrors(({ to: _to, ...rest }) => rest)
           }}
+        />
+        <OptionSelect
+          label="Type"
+          value={status}
+          options={TYPES.map((type) => ({ ...type, tag: String(type.value) }))}
+          onChange={setStatus}
         />
         {errors.form && (
           <p class="bm-error" role="alert">

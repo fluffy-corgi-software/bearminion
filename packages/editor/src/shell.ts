@@ -2,6 +2,7 @@
  * The editor shell's geometry and the pure logic its screens run on: the left navigation, the top bar, the inspector,
  * the canvas the page is framed in, and the content listings. No DOM here, so all of it is tested without a browser.
  */
+import { DEFAULT_REDIRECT_STATUS, type RedirectStatus } from './redirects.js'
 import { formatJsonLd, jsonLdWarnings, parseJsonLdInput, type JsonLdBlock } from './json-ld.js'
 
 export const NAV_OPEN_WIDTH = 248
@@ -280,6 +281,7 @@ export function pagerNumbers(page: number, pages: number): (number | null)[] {
 export interface RedirectRow {
   from: string
   to: string
+  status?: RedirectStatus
   createdAt?: string
   updatedAt?: string
   /** Why it does not work, when it does not. */
@@ -287,7 +289,7 @@ export interface RedirectRow {
 }
 
 /** `created` is the order the list opens in; `date` is the column, the date each row shows. */
-export type RedirectSortKey = 'created' | 'from' | 'to' | 'date'
+export type RedirectSortKey = 'created' | 'from' | 'to' | 'type' | 'date'
 export interface RedirectSort {
   key: RedirectSortKey
   dir: 'asc' | 'desc'
@@ -309,6 +311,7 @@ export function sortRedirects<T extends RedirectRow>(rows: readonly T[], { key, 
   const time = (row: T) => Date.parse((key === 'created' ? row.createdAt : redirectDate(row)) ?? '')
   return [...rows].sort((a, b) => {
     if (key === 'from' || key === 'to') return collator.compare(a[key], b[key]) * sign
+    if (key === 'type') return ((a.status ?? DEFAULT_REDIRECT_STATUS) - (b.status ?? DEFAULT_REDIRECT_STATUS)) * sign
     const [x, y] = [time(a), time(b)]
     if (Number.isNaN(x) || Number.isNaN(y)) return Number(Number.isNaN(x)) - Number(Number.isNaN(y))
     return (x - y) * sign

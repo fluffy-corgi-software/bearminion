@@ -15,6 +15,21 @@ Redirects are rows of an old address and where it goes now. Editors manage them 
 
 You can paste a whole link to your own site: the domain is dropped.
 
+## Permanent or temporary
+
+**Type** in the dialog, `307` for a new redirect unless you choose another:
+
+| Type | Use it when |
+| --- | --- |
+| Temporary `307` | The old address may be back. Search engines keep showing it |
+| Permanent `308` | The page moved for good. Search engines switch to the new address |
+| Temporary (classic) `302` | Same as `307` for links to pages. The older code, which every host supports |
+| Permanent (classic) `301` | Same as `308` for links to pages. The older code, which every host supports |
+
+`307` and `308` also send a submitted form on as it was, which `301` and `302` do not promise. Browsers remember a permanent redirect, so temporary is the safe start; once you know the page is not coming back, change it to permanent, or search engines keep the old address.
+
+A redirect made by deleting or renaming a page is a permanent `301`. Change it in the list if the page is coming back.
+
 ## What is checked
 
 The editor refuses a row that cannot work, and says why:
@@ -40,11 +55,11 @@ An old address may hold letters `a` to `z`, digits, dots, hyphens, underscores a
 }
 ```
 
-`status` is `301` (permanent) when absent, or `302` (temporary). The editor does not show it and keeps it. `createdAt` and `updatedAt` are written by the editor, `updatedAt` from the first change on; both may be left out of a row you write by hand. The list is one for the whole site: in another language, write the address with its prefix (`/de/alte-seite`).
+`status` is one of the [types](#permanent-or-temporary), `301` when absent. `createdAt` and `updatedAt` are written by the editor, `updatedAt` from the first change on; both may be left out of a row you write by hand. The list is one for the whole site: in another language, write the address with its prefix (`/de/alte-seite`).
 
 ## What gets published
 
-With no setup, `astro build` writes a small page at each old address that sends the visitor on at once. It works on every static host, is `noindex`, names the new address as canonical and stays out of the sitemap. Nothing in your site's files has to change: the `bearminion()` integration adds the rows to Astro's [`redirects`](https://docs.astro.build/en/reference/configuration-reference/#redirects). An address already in your own `redirects` in `astro.config.ts` keeps your rule.
+With no setup, `astro build` writes a small page at each old address that sends the visitor on at once. It works on every static host, is `noindex`, names the new address as canonical and stays out of the sitemap. The page of a temporary redirect waits two seconds first: that is how search engines tell the two apart without a status code. Nothing in your site's files has to change: the `bearminion()` integration adds the rows to Astro's [`redirects`](https://docs.astro.build/en/reference/configuration-reference/#redirects). An address already in your own `redirects` in `astro.config.ts` keeps your rule.
 
 It is a page that says "go there", though, not an HTTP `301`: a folder of files cannot answer with a status code. For real ones, have the build write the file your host reads.
 
@@ -82,7 +97,13 @@ export default defineConfig({
 
 ### Netlify and Cloudflare
 
-The example above, as it is: both read `_redirects` from the published folder. If you have a `public/_redirects` of your own, add to it instead of writing over it.
+The example above: both read `_redirects` from the published folder. Cloudflare takes all four types. Netlify does not take `307`, so write `301` and `302` there:
+
+```ts
+sources.map((from) => `${from} ${to} ${status === 302 || status === 307 ? 302 : 301}\n`)
+```
+
+If you have a `public/_redirects` of your own, add to it instead of writing over it.
 
 ### nginx
 

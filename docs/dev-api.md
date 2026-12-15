@@ -64,8 +64,8 @@ On a site with locales, every route takes `?locale=<code>` to edit another langu
 | `POST` | `/taxonomies/:id/terms/:slug/rename` | `{ slug }` | The term under its new slug. Refused like `DELETE` while it is used or has children, since entries and children store the slug |
 | `GET` `PUT` | `/taxonomies/:id/archive` | The template on `PUT`: `{ title, description?, seo, sections }` | The taxonomy's archive template (`content/taxonomies/<id>/_archive.json`), a default until it is first saved |
 | `GET` | `/redirects` | | `{ redirects: [{ from, to, status?, createdAt?, updatedAt? }], issues }`, the same list in every language. `issues` says what stops a stored row from working (paths such as `redirects.0.to`). See [Redirects](redirects.md) |
-| `POST` | `/redirects` | `{ from, to }` | `201` and the whole list. A row that cannot work is a `400` on `from` or `to`. Chains are shortened |
-| `PUT` | `/redirects?from=` | `{ from, to }` | The whole list, with the row whose old address is `from` changed. Its `status` and `createdAt` stay |
+| `POST` | `/redirects` | `{ from, to, status? }` | `201` and the whole list. A row that cannot work is a `400` on `from` or `to`. Chains are shortened |
+| `PUT` | `/redirects?from=` | `{ from, to, status? }` | The whole list, with the row whose old address is `from` changed. Its `createdAt` stays, and its `status` when none is sent (`301`, `302`, `307` or `308`) |
 | `DELETE` | `/redirects?from=` | | The whole list without the row; repeat `from` to remove several in one write. `404` when one is unknown, and nothing is removed |
 | `GET` | `/collections` | | `{ collections: [{ id, label, path, rename, delete, fields }] }`. Only when the `collections` option is set. The entry routes (`/collections/:id/entries`, `/entries/:slug`, `/rename`) are in [Markdown collections](collections.md) |
 | `GET` | `/images` | | `{ images: [{ filename, path }] }` |

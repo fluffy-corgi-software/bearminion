@@ -344,7 +344,7 @@ Page status needs no change in your files: drafts are left out by `siteRoutes`, 
 
 Old addresses of the site and where each goes now, in `content/redirects.json`, as a list like the [content listings](#content-listings): search over both addresses, ten rows a page, a click on a column header to sort, checkboxes to delete several at once. It opens with the newest added first. The date says when a row was **Added** until it first changes, then when it was **Updated**; hover it for both.
 
-**New redirect**, and **Edit** on a row, open a dialog that writes the row when you press its **Save**, apart from the editor's own Save. **To** lists the published pages and narrows as you type; a link can be typed or pasted. A row that cannot work is refused with the reason. One that stopped working since is marked in the list, and **Not working** shows only those. Redirects are published with the next build. See [Redirects](redirects.md).
+**New redirect**, and **Edit** on a row, open a dialog that writes the row when you press its **Save**, apart from the editor's own Save. **To** lists the published pages and narrows as you type; a link can be typed or pasted. **Type** says whether the move is permanent or temporary ([which to pick](redirects.md#permanent-or-temporary)). A row that cannot work is refused with the reason. One that stopped working since is marked in the list, and **Not working** shows only those. Redirects are published with the next build. See [Redirects](redirects.md).
 
 ### Viewport
 

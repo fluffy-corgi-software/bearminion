@@ -12,14 +12,22 @@ import type { FieldIssue } from './validate.js'
 /** The store key of the list. */
 export const REDIRECTS_KEY = 'redirects.json'
 
+/** `301` and `308` are permanent, `302` and `307` temporary; `307` and `308` also keep the method of a form that is sent. */
+export const REDIRECT_STATUSES = [301, 302, 307, 308] as const
+export type RedirectStatus = (typeof REDIRECT_STATUSES)[number]
+/** What a row without a status is: a page that is gone or renamed does not come back. */
+export const DEFAULT_REDIRECT_STATUS = 301 satisfies RedirectStatus
+
+export const isTemporary = (status: RedirectStatus): boolean => status === 302 || status === 307
+
 /** One row of `redirects.json`. */
 export interface Redirect {
   /** An address on this site, without a trailing slash: `/old-page`. */
   from: string
   /** Where it goes: an address on this site (`/new-page`, `/new-page#team`) or a whole URL. */
   to: string
-  /** `302` for a move that is temporary. Absent means `301`. */
-  status?: 301 | 302
+  /** Absent means `301`. */
+  status?: RedirectStatus
   /** When the row was added (ISO 8601). The editor writes both dates; a row written by hand may have neither. */
   createdAt?: string
   /** When it last changed. Absent while it is as it was added. */
@@ -79,13 +87,18 @@ const toSchema = z
     return `${normalizePath(path)}${to.slice(path.length)}`
   })
 
+const statusSchema = z.union(REDIRECT_STATUSES.map((status) => z.literal(status)))
 const dateSchema = z.iso.datetime({ offset: true }).optional()
+
+/** The status as a row stores it: not at all when it is the default. */
+export const storedStatus = (status: RedirectStatus | undefined): { status?: RedirectStatus } =>
+  status === undefined || status === DEFAULT_REDIRECT_STATUS ? {} : { status }
 
 const redirectSchema = z
   .object({
     from: fromSchema,
     to: toSchema,
-    status: z.union([z.literal(301), z.literal(302)]).optional(),
+    status: statusSchema.optional(),
     createdAt: dateSchema,
     updatedAt: dateSchema,
   })
@@ -94,14 +107,14 @@ const redirectSchema = z
     ({ from, to, status, createdAt, updatedAt }): Redirect => ({
       from,
       to,
-      ...(status === 302 ? { status } : {}),
+      ...storedStatus(status),
       ...(createdAt ? { createdAt } : {}),
       ...(updatedAt ? { updatedAt } : {}),
     }),
   )
 
-/** What a person fills in for a row: its two addresses. */
-export const redirectInputSchema = z.object({ from: fromSchema, to: toSchema }).strict()
+/** What a person fills in for a row. Without a status, a stored row keeps the one it has. */
+export const redirectInputSchema = z.object({ from: fromSchema, to: toSchema, status: statusSchema.optional() }).strict()
 
 /** `redirects.json`: every row well formed, and one row per old address. Whether the addresses exist is {@link redirectIssues}. */
 export const redirectsSchema = z
@@ -133,24 +146,25 @@ function checkRedirects(list: readonly Redirect[], live: ReadonlySet<string>): C
     if (live.has(item.from)) return { redirect: item, problem: 'live' }
     const seen = new Set([item.from])
     let { to } = item
-    let temporary = item.status === 302
+    let status = item.status ?? DEFAULT_REDIRECT_STATUS
     while (isInternal(to)) {
       const path = targetPath(to)
       if (live.has(path)) break
       if (seen.has(path)) return { redirect: item, problem: 'loop' }
       const next = bySource.get(path)
       // A file (`/menu.pdf`) is not a page, so nothing here knows whether it exists.
-      if (!next) return isFile(path) ? { redirect: flat(item, to, temporary) } : { redirect: item, problem: 'missing' }
+      if (!next) return isFile(path) ? { redirect: flat(item, to, status) } : { redirect: item, problem: 'missing' }
       seen.add(path)
       to = next.to
-      temporary ||= next.status === 302
+      // One temporary step makes the whole way temporary.
+      if (!isTemporary(status) && next.status && isTemporary(next.status)) status = next.status
     }
-    return { redirect: flat(item, to, temporary) }
+    return { redirect: flat(item, to, status) }
   })
 }
 
-function flat({ status: _status, ...row }: Redirect, to: string, temporary: boolean): Redirect {
-  return { ...row, to, ...(temporary ? { status: 302 } : {}) }
+function flat({ status: _status, ...row }: Redirect, to: string, status: RedirectStatus): Redirect {
+  return { ...row, to, ...storedStatus(status) }
 }
 
 function explain({ redirect: { from, to }, problem }: Checked): { field: 'from' | 'to'; message: string } | null {
@@ -213,7 +227,7 @@ export interface SiteRedirect {
   sources: string[]
   /** Where it goes, in the form the site publishes its pages, or a whole URL. */
   to: string
-  status: 301 | 302
+  status: RedirectStatus
 }
 
 /** {@link siteRedirects}, and a line for the build log for each row it leaves out. */
@@ -240,7 +254,7 @@ export function resolveRedirects(
       from: published,
       sources: [...new Set([published, from, ...(isFile(from) ? [] : [`${from}/`])])],
       to: publicPath(to, slash),
-      status: status ?? 301,
+      status: status ?? DEFAULT_REDIRECT_STATUS,
     })
   }
   return { redirects, skipped }

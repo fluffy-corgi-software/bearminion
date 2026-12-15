@@ -3,7 +3,7 @@ import path from 'node:path'
 import { loadContent } from './load.js'
 import type { ContentModel } from './model.js'
 import { slashPolicy, type SlashConfig } from './public-path.js'
-import { REDIRECTS_KEY, resolveRedirects } from './redirects.js'
+import { REDIRECTS_KEY, isTemporary, resolveRedirects, type RedirectStatus } from './redirects.js'
 import { normalizePath } from './routing.js'
 
 /*
@@ -14,9 +14,10 @@ import { normalizePath } from './routing.js'
 interface BuildConfig extends SlashConfig {
   redirects?: Record<string, unknown>
   integrations?: readonly { name: string }[]
+  adapter?: unknown
 }
 
-type AstroRedirects = Record<string, { status: 301 | 302; destination: string }>
+type AstroRedirects = Record<string, { status: RedirectStatus; destination: string }>
 
 /**
  * The site's redirects as Astro's `redirects` option. Astro writes a page that sends the visitor on, or with a host's
@@ -36,7 +37,10 @@ export function astroRedirects(
   const redirects: AstroRedirects = {}
   for (const { from, to, status } of resolved.redirects) {
     const key = normalizePath(from)
-    if (!own.has(key)) redirects[key] = { status, destination: to }
+    // Without a host's adapter Astro writes a page, and only a 302's page waits, which is how search engines tell that
+    // a move is temporary: a 307 would be published as a permanent one.
+    const written = config.adapter || !isTemporary(status) ? status : 302
+    if (!own.has(key)) redirects[key] = { status: written, destination: to }
   }
   return { redirects, skipped: resolved.skipped }
 }

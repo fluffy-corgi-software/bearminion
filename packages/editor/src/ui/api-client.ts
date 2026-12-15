@@ -116,7 +116,7 @@ export const deleteEntry = (type: string, slug: string, redirect?: string) =>
 /** The site's redirects, the same list in every language. */
 export const getRedirects = () => request<RedirectList>('/redirects')
 /** Add a row, or with `editing` (its old address as stored) change one. Every answer is the whole list. */
-export const saveRedirect = (row: { from: string; to: string }, editing?: string) =>
+export const saveRedirect = (row: Pick<RedirectList['redirects'][number], 'from' | 'to' | 'status'>, editing?: string) =>
   editing === undefined
     ? request<RedirectList>('/redirects', sendJson('POST', row))
     : request<RedirectList>(`/redirects?from=${segment(editing)}`, sendJson('PUT', row))

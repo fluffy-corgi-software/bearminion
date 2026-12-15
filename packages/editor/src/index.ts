@@ -157,7 +157,7 @@ export type {
 } from './routing.js'
 export { publicPath } from './public-path.js'
 export { siteRedirects } from './redirects.js'
-export type { Redirect, SiteRedirect } from './redirects.js'
+export type { Redirect, RedirectStatus, SiteRedirect } from './redirects.js'
 export { fillPattern } from './seo-patterns.js'
 export { API_PREFIX } from './model.js'
 export type { ContentModel, SectionRegistry } from './model.js'

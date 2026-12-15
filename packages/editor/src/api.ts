@@ -43,6 +43,7 @@ import {
   redirectsSchema,
   retarget,
   stampRedirects,
+  storedStatus,
   withoutTarget,
   type Redirect,
 } from './redirects.js'
@@ -1415,14 +1416,15 @@ async function saveRedirect(request: Request, context: EditorContext, editing: s
   if (!parsed.success) return validation(fieldIssues(parsed.error))
   const stored = await readRedirects(context)
   if (stored instanceof Response) return stored
-  const { from, to } = parsed.data
+  const { from, to, status } = parsed.data
   const at = editing === null ? stored.length : stored.findIndex((item) => item.from === editing)
   if (at === -1) return problem(404, 'not_found', `There is no redirect from "${editing}".`)
   if (stored.some((item, index) => index !== at && item.from === from)) {
     return validation([{ path: 'from', message: `${from} already has a redirect.` }])
   }
   const next = [...stored]
-  next[at] = { ...stored[at], from, to }
+  const { status: before, ...old } = stored[at] ?? {}
+  next[at] = { ...old, from, to, ...storedStatus(status ?? before) }
   const live = await publishedAddresses(context)
   if (live instanceof Response) return live
   const issue = redirectIssues(next, live).find((item) => item.path.startsWith(`redirects.${at}.`))

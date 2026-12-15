@@ -230,6 +230,16 @@ describe('/redirects', () => {
     expect((await call(context, 'PUT', '/redirects?from=%2Fnone', { from: '/a', to: '/team' })).status).toBe(404)
   })
 
+  it('stores the type only when it is not the default, and keeps it when none is sent', async () => {
+    const context = seed()
+    await call(context, 'POST', '/redirects', { from: '/old', to: '/team', status: 307 })
+    await call(context, 'PUT', '/redirects?from=%2Fold', { from: '/old', to: '/about' })
+    expect(stored(context).redirects).toEqual([{ from: '/old', to: '/about', status: 307 }])
+    await call(context, 'PUT', '/redirects?from=%2Fold', { from: '/old', to: '/about', status: 301 })
+    expect(stored(context).redirects).toEqual(rows(['/old', '/about']))
+    expect((await call(context, 'POST', '/redirects', { from: '/x', to: '/team', status: 303 })).status).toBe(400)
+  })
+
   it('dates what a delete and a rename change, and only that', async () => {
     const context = seed([
       { from: '/who', to: '/about', createdAt: T1 },
@@ -369,6 +379,16 @@ describe('the build and the dev server', () => {
     expect(built.redirects).toEqual({ '/old': { status: 301, destination: '/team#x' }, '/tmp': { status: 302, destination: '/' } })
     expect(built.skipped).toHaveLength(2)
     expect(astroRedirects(model, contentDir, { integrations: [{ name: 'bearminion:hosted-editor' }] }).redirects).toEqual({})
+  })
+
+  it('publishes a 307 as a 302 where Astro writes a page, and as it is with an adapter', () => {
+    const { contentDir } = seed([
+      { from: '/a', to: '/team', status: 307 },
+      { from: '/b', to: '/a', status: 308 },
+    ])
+    const statuses = (config: object) => Object.values(astroRedirects(model, contentDir, config).redirects).map((item) => item.status)
+    expect(statuses({})).toEqual([302, 302])
+    expect(statuses({ adapter: {} })).toEqual([307, 307])
   })
 
   it('changes nothing for a site without the file', () => {
