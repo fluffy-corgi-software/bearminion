@@ -3397,22 +3397,12 @@ details[open] > summary .bm-chevron {
   image-rendering: pixelated;
   user-select: none;
 }
-.bm-nav-brand-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  white-space: nowrap;
-}
 .bm-nav-name {
+  white-space: nowrap;
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.25;
-}
-.bm-nav-slogan {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--muted);
 }
 /* A scrolling list with its bar drawn over it (thin-scroll.tsx): the system's bar is hidden and takes no width. */
 .bm-thin-scroll {
@@ -3476,7 +3466,7 @@ details[open] > summary .bm-chevron {
   background: transparent;
   color: var(--bm-shell-text);
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 400;
   text-align: left;
 }
 .bm-nav-item .bm-icon {
@@ -3495,7 +3485,7 @@ details[open] > summary .bm-chevron {
 .bm-nav-item-on:hover {
   background: var(--bm-shell-on-bg);
   color: var(--bm-shell-on-fg);
-  font-weight: 600;
+  font-weight: 500;
 }
 .bm-nav-label-text {
   flex: 1;
