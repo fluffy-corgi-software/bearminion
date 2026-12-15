@@ -974,7 +974,7 @@ describe('editor overlay', () => {
     await openScreen(page, 'Site')
     await page.reload({ waitUntil: 'networkidle' })
     await settingsPanel(page, 'Site').waitFor()
-    await page.getByRole('button', { name: /^Back to / }).click()
+    await settingsPanel(page, 'Site').getByRole('button', { name: 'Close Site settings' }).click()
     await page.getByRole('button', { name: 'Hide inspector' }).click()
     await page.reload({ waitUntil: 'networkidle' })
     await editorNav(page).waitFor()
@@ -996,7 +996,7 @@ describe('editor overlay', () => {
     await collapse.click()
     await page.getByRole('button', { name: 'Expand sidebar' }).waitFor()
     // The page moves with the navigation: its left edge follows the rail.
-    await page.waitForFunction(() => Math.round(document.body.getBoundingClientRect().left) === 64)
+    await page.waitForFunction(() => Math.round(document.body.getBoundingClientRect().left) === 56)
     await page.reload({ waitUntil: 'networkidle' })
     await page.getByRole('button', { name: 'Expand sidebar' }).waitFor()
     await page.keyboard.press('Control+Backslash')
@@ -1004,6 +1004,52 @@ describe('editor overlay', () => {
     await page.waitForFunction(() => Math.round(document.body.getBoundingClientRect().left) === 248)
     await page.close()
   }, 60_000)
+
+  it('shows the page in the top bar, and only what a screen that covers it needs', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await openClean(page)
+    const bar = page.locator('.bm-topbar')
+    const steps = bar.getByRole('button', { name: /^Undo history/ })
+    expect(await bar.locator('.bm-topbar-title').textContent()).toBe('Home')
+    expect(await steps.textContent()).toBe('0/0')
+    expect(await steps.isDisabled()).toBe(true)
+    expect(await bar.getByRole('button', { name: 'Saved', exact: true }).isDisabled()).toBe(true)
+
+    const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
+    const original = (await title.textContent()) ?? ''
+    await title.click()
+    await title.fill('Steps and all')
+    await expect.poll(() => steps.textContent()).toBe('1/1')
+    await steps.click()
+    const list = page.getByRole('dialog', { name: 'Undo history' })
+    await list.getByRole('button', { name: 'Go back to step 0' }).click()
+    expect(await title.textContent()).toBe(original)
+    expect(await steps.textContent()).toBe('0/1')
+    // It opens under the arrows, not at the right edge like the list of changes.
+    const [from, under] = await Promise.all([list.boundingBox(), bar.locator('[data-undo]').boundingBox()])
+    expect(Math.abs((from?.x ?? 0) - (under?.x ?? 0))).toBeLessThan(2)
+    await page.keyboard.press('Escape')
+
+    // Nothing to save and no page in view: an empty bar, with no way back spelled out.
+    await openScreen(page, 'Media')
+    await page.getByRole('main', { name: 'Media' }).waitFor()
+    expect(await bar.locator('.bm-topbar-title, [data-undo], .bm-viewport, .bm-preview-btn, .bm-save').count()).toBe(0)
+    // Navigation edits what the page shows, so the page keeps its bar.
+    await openScreen(page, 'Navigation')
+    await settingsPanel(page, 'Navigation').waitFor()
+    expect(await bar.locator('.bm-topbar-title').textContent()).toBe('Home')
+    await bar.getByRole('button', { name: 'Redo', exact: true }).click()
+    expect(await title.textContent()).toBe('Steps and all')
+
+    // Unsaved edits keep Save in reach on every screen, and the open page comes back from its listing with them.
+    await openScreen(page, 'Media')
+    await bar.locator('.bm-save:enabled').waitFor()
+    expect(await bar.getByRole('button', { name: 'Unsaved · 1 change' }).isVisible()).toBe(true)
+    await openScreen(page, 'Pages')
+    await page.getByRole('main', { name: 'Pages' }).getByRole('button', { name: 'Home', exact: true }).click()
+    expect(await title.textContent()).toBe('Steps and all')
+    await page.close()
+  }, 90_000)
 
   it('opens Media, History and Site status with no page errors', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
@@ -1574,8 +1620,14 @@ function editorNav(page: Page) {
 
 /** Back on the page with the inspector open. It starts open in a wide window, and stays as it was across a reload. */
 async function openInspector(page: Page): Promise<void> {
-  const back = page.getByRole('button', { name: /^Back to / })
-  if (await back.isVisible()) await back.click()
+  const toggle = page.getByRole('button', { name: /^(Show|Hide) inspector$/ })
+  // Only the page has the button. A settings sidebar has a close button, a full-screen view goes with Escape.
+  if (!(await toggle.isVisible())) {
+    const close = page.getByRole('button', { name: /^Close .+ settings$/ })
+    if (await close.isVisible()) await close.click()
+    else await page.keyboard.press('Escape')
+    await toggle.waitFor()
+  }
   const show = page.getByRole('button', { name: 'Show inspector' })
   if (await show.isVisible()) await show.click()
   await page.getByRole('tab', { name: 'Page', exact: true }).waitFor()

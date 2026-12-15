@@ -131,7 +131,7 @@ describe('a term’s translations in the editor UI', () => {
     await ready()
     await page.getByRole('tab', { name: 'Page', exact: true }).click()
     await cards.locator('[data-term-fields]').getByRole('textbox', { name: 'Description' }).fill('Concerts.')
-    await expect.poll(() => page.locator('.bm-pill').textContent()).toContain('Unsaved')
+    await expect.poll(() => page.locator('.bm-save:enabled').count()).toBe(1)
     await page.locator('.bm-save').click()
     await expect.poll(() => site.readJson('content/taxonomies/categories/music.json')?.description).toBe('Concerts.')
     expect(site.readJson('content/taxonomies/categories/music.json').translation).toBe('music')

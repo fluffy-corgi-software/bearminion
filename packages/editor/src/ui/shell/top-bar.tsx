@@ -1,11 +1,10 @@
 import { useComputed } from '@preact/signals'
-import { DEVICE_WIDTHS, listingView, showsPage, type Viewport } from '../../shell.js'
-import { CommitButton, SaveButton, SavePill } from '../chrome/save.js'
+import { DEVICE_WIDTHS, savesFromTopBar, showsPage, undoPosition, type Viewport } from '../../shell.js'
+import { CommitButton, SaveControl } from '../chrome/save.js'
 import { unsavedFiles } from '../dialogs/editor-dialogs.js'
 import { Icon, type IconName } from '../icons.js'
 import { useEditor } from '../state/editor.js'
 import { LanguagePicker } from './languages.js'
-import { listedType, type NavGroup, viewTitle } from './nav-items.js'
 import { POPOVER_TRIGGER } from './popover.js'
 
 function IconButton({
@@ -14,7 +13,6 @@ function IconButton({
   title,
   disabled,
   pressed,
-  popover,
   onClick,
 }: {
   icon: IconName
@@ -22,8 +20,6 @@ function IconButton({
   title?: string
   disabled?: boolean
   pressed?: boolean
-  /** Opens a top-bar popover: the press that opens it does not count as a press outside it. */
-  popover?: boolean
   onClick: () => void
 }) {
   return (
@@ -35,35 +31,47 @@ function IconButton({
       disabled={disabled}
       aria-pressed={pressed}
       onClick={onClick}
-      {...(popover ? { [POPOVER_TRIGGER]: '' } : {})}
     >
       <Icon name={icon} size={18} />
     </button>
   )
 }
 
-/** Type, title and address of the open document. The type opens its listing. */
-function Breadcrumb() {
-  const { doc, ui } = useEditor()
+/** The open document's name, cut to what fits. Its address is in the tooltip and on the inspector's Page tab. */
+function DocumentTitle() {
+  const { doc } = useEditor()
   const ref = doc.ref.value
-  const type = listedType(ref)
-  const typeLabel = type === 'pages' ? 'Pages' : (doc.types.value.find((item) => item.id === type)?.label ?? type)
   const title = doc.page.value?.title || doc.savedSlug.value
   const address = ref.kind === 'listing' || ref.kind === 'archive' ? location.pathname : (doc.href.value ?? location.pathname)
   return (
-    <div class="bm-crumbs">
-      <button type="button" class="bm-crumb-type" onClick={() => ui.openView(listingView(type))}>
-        {typeLabel}
+    <span class="bm-topbar-title" title={`${title}\n${address}`}>
+      {title}
+    </span>
+  )
+}
+
+/** Undo and redo, and between them where you are in this tab's steps, which opens the list of them. */
+function UndoControls({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const editor = useEditor()
+  const { undo } = editor
+  const { step, of } = undoPosition(undo.steps.value)
+  return (
+    <div class="bm-undo" data-undo>
+      <IconButton icon="undo" label="Undo" title="Undo (⌘Z)" disabled={!undo.undoable.value} onClick={editor.stepUndo} />
+      <button
+        type="button"
+        class={open ? 'bm-topbar-btn bm-topbar-btn-on bm-undo-steps' : 'bm-topbar-btn bm-undo-steps'}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`Undo history, step ${step} of ${of}`}
+        title="Undo history"
+        disabled={of === 0}
+        onClick={onToggle}
+        {...{ [POPOVER_TRIGGER]: '' }}
+      >
+        {step}/{of}
       </button>
-      <span class="bm-crumb-sep" aria-hidden="true">
-        /
-      </span>
-      <span class="bm-crumb-title" title={title}>
-        {title}
-      </span>
-      <span class="bm-crumb-path" title={address}>
-        {address}
-      </span>
+      <IconButton icon="redo" label="Redo" title="Redo (⇧⌘Z)" disabled={!undo.redoable.value} onClick={editor.stepRedo} />
     </div>
   )
 }
@@ -93,20 +101,27 @@ function ViewportSwitch() {
             ui.viewport.value = item.id
           }}
         >
-          <Icon name={item.icon} size={17} />
+          <Icon name={item.icon} size={18} />
         </button>
       ))}
     </div>
   )
 }
 
-/** The bar over the canvas: where you are, undo and redo, history, the inspector, preview, the save state and Save. */
-export function TopBar({ groups }: { groups: NavGroup[] }) {
+/**
+ * The bar over the canvas. With the page in view: its title, undo and redo, the viewport, the inspector, preview and
+ * Save. A screen that covers the page has its own heading and the navigation marks it, so there the left side is empty,
+ * Preview has nothing to show, and Save appears only while something waits to be written.
+ */
+export function TopBar() {
   const editor = useEditor()
-  const { doc, ui, undo, session, chrome } = editor
+  const { doc, ui, session, chrome } = editor
   const view = ui.view.value
   const dialog = ui.dialog.value?.kind
-  const screenDirty = ui.screenSave.value?.dirty ?? false
+  const screen = ui.screenSave.value
+  const screenDirty = screen?.dirty ?? false
+  const dirty = screenDirty || doc.dirty.value
+  const stage = ui.saveStage.value
   const changes = useComputed(() => (doc.dirty.value ? unsavedFiles(doc).reduce((sum, file) => sum + file.entries.length, 0) : 0)).value
   const git = ui.gitState.value
   const toggle = (kind: 'history' | 'changes') => {
@@ -129,42 +144,20 @@ export function TopBar({ groups }: { groups: NavGroup[] }) {
     )
   }
 
-  const title = viewTitle(groups, view)
-  const pageTitle = doc.page.value?.title || 'page'
+  const page = showsPage(view)
   return (
     <header class="bm-topbar bm-chrome">
       <div class="bm-topbar-left">
-        {view === 'canvas' ? (
+        {page && (
           <>
-            <Breadcrumb />
-            <span class="bm-topbar-divider" aria-hidden="true" />
-            <IconButton icon="undo" label="Undo" title="Undo (⌘Z)" disabled={!undo.undoable.value} onClick={editor.stepUndo} />
-            <IconButton icon="redo" label="Redo" title="Redo (⇧⌘Z)" disabled={!undo.redoable.value} onClick={editor.stepRedo} />
-          </>
-        ) : (
-          <>
-            <button type="button" class="bm-back" onClick={() => ui.openView('canvas')}>
-              <Icon name="chevron-left" size={16} />
-              <span class="bm-back-text">Back to {pageTitle}</span>
-            </button>
-            <span class="bm-topbar-divider" aria-hidden="true" />
-            <span class="bm-view-crumb">
-              {title.group} / <strong>{title.label}</strong>
-            </span>
+            <DocumentTitle />
+            <UndoControls open={dialog === 'history'} onToggle={() => toggle('history')} />
           </>
         )}
       </div>
-      {showsPage(view) && <ViewportSwitch />}
+      {page && <ViewportSwitch />}
       <div class="bm-topbar-right">
         <LanguagePicker />
-        <IconButton
-          icon="history"
-          label="Version history"
-          pressed={dialog === 'history'}
-          popover
-          disabled={!doc.page.value || !doc.site.value}
-          onClick={() => toggle('history')}
-        />
         {view === 'canvas' && (
           <IconButton
             icon="panel-right"
@@ -184,17 +177,22 @@ export function TopBar({ groups }: { groups: NavGroup[] }) {
             }}
           />
         )}
-        <span class="bm-topbar-divider" aria-hidden="true" />
-        <button type="button" class="bm-preview-btn" title="Preview without the editor" onClick={chrome.enterPreview}>
-          <Icon name="eye" size={16} />
-          <span class="bm-preview-text">Preview</span>
-        </button>
-        {screenDirty ? (
-          <SavePill dirty changes={0} open={false} />
-        ) : (
-          <SavePill dirty={doc.dirty.value} changes={changes} open={dialog === 'changes'} onReview={() => toggle('changes')} />
+        {savesFromTopBar(view) && (
+          <button type="button" class="bm-preview-btn" title="Preview without the editor" onClick={chrome.enterPreview}>
+            <Icon name="eye" size={18} />
+            <span class="bm-preview-text">Preview</span>
+          </button>
         )}
-        <SaveButton dirty={screenDirty || doc.dirty.value} stage={ui.saveStage.value} onSave={() => void session.saveAndGo(null)} />
+        {(savesFromTopBar(view) || screen !== null || dirty || stage !== 'idle') && (
+          <SaveControl
+            dirty={dirty}
+            stage={stage}
+            changes={screenDirty ? 0 : changes}
+            reviewing={dialog === 'changes'}
+            onSave={() => void session.saveAndGo(null)}
+            {...(screenDirty ? {} : { onReview: () => toggle('changes') })}
+          />
+        )}
       </div>
     </header>
   )

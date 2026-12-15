@@ -93,12 +93,3 @@ export function isCurrentItem(item: NavItem, view: View, ref: DocumentRef): bool
   if (ref.kind === 'archive' && ref.taxonomy) return item.view === taxonomyView(ref.taxonomy)
   return listingType(item.view) === listedType(ref)
 }
-
-/** "Settings / Design" in the top bar: the group a view belongs to and its own name. */
-export function viewTitle(groups: readonly NavGroup[], view: View): { group: string; label: string } {
-  for (const group of groups) {
-    const item = group.items.find((candidate) => candidate.view === baseView(view))
-    if (item) return { group: group.label, label: item.label }
-  }
-  return { group: '', label: '' }
-}

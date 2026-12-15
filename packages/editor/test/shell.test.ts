@@ -11,6 +11,7 @@ import {
   paginate,
   parseView,
   relativeTime,
+  savesFromTopBar,
   sortRows,
   statusCounts,
   DEFAULT_REDIRECT_SORT,
@@ -18,6 +19,7 @@ import {
   pagerNumbers,
   sortRedirects,
   type RedirectSortKey,
+  undoPosition,
 } from '../src/shell.js'
 
 const row = (slug: string, extra: Partial<ListingRow> = {}): ListingRow => ({
@@ -37,7 +39,7 @@ describe('shell geometry', () => {
       width: 840,
       height: 844,
     })
-    expect(canvasRect({ windowWidth: 1440, windowHeight: 900, nav: 'rail', inspector: 0 }).left).toBe(64)
+    expect(canvasRect({ windowWidth: 1440, windowHeight: 900, nav: 'rail', inspector: 0 }).left).toBe(56)
     expect(canvasRect({ windowWidth: 1440, windowHeight: 900, nav: 'hidden', inspector: 0 }).width).toBe(1440)
   })
 
@@ -54,6 +56,20 @@ describe('shell geometry', () => {
     expect(parseView('listing:../x')).toBe('canvas')
     expect(parseView('nope')).toBe('canvas')
     expect(parseView(null)).toBe('canvas')
+  })
+})
+
+describe('top bar', () => {
+  it('counts the steps after the first state of the document', () => {
+    expect(undoPosition({ steps: [], current: -1 })).toEqual({ step: 0, of: 0 })
+    expect(undoPosition({ steps: ['start'], current: 0 })).toEqual({ step: 0, of: 0 })
+    expect(undoPosition({ steps: ['start', 'a', 'b', 'c', 'd'], current: 3 })).toEqual({ step: 3, of: 4 })
+  })
+
+  it('always has Save where Save writes what the screen edits', () => {
+    for (const view of ['canvas', 'navigation', 'footer', 'site', 'design', 'seo']) expect(savesFromTopBar(view)).toBe(true)
+    for (const view of ['media', 'history', 'redirects', 'status', 'listing:pages', 'taxonomy:tags'])
+      expect(savesFromTopBar(view)).toBe(false)
   })
 })
 

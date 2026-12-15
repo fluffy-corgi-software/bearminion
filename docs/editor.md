@@ -102,19 +102,23 @@ An item opens its [full-screen view](#full-screen-views) over the page. On the p
 
 ### The top bar
 
-On the page, the left side shows where you are: the content type (it opens that listing), the document's title and its address. Undo and Redo follow, the same as Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z. In a full-screen view the left side is a **Back to** button and the view's name instead.
+With the page in view, and that includes the Navigation, Footer, Site and Design sidebars, the left side has:
+
+- **The document's title**, cut short when it does not fit. Hover it for the whole title and the address.
+- **Undo** and **Redo**, the same as Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z.
+- Between them, **where you are in the undo steps**: `3/4` is three steps to undo and one to redo. Click it for the [list of steps](#history).
 
 In the middle, the [viewport switch](#viewport) picks Desktop, Tablet or Mobile. The right side has:
 
 - **Language**, on a site with more than one language: what you are editing. Picking another goes to the open page's translation there, or to that language's home page. See [Locales](locales.md).
-- **History**, a popover with this tab's undo steps and the repository's commits. See [History](#history).
 - **The inspector button**, which shows or hides the inspector (Ctrl/Cmd+E).
 - **Commit changes**, with the number of changed files, when [git](#git) is on.
 - **Preview** ([details](#preview)).
-- **Saved**, or **Unsaved · N changes**, which opens the list of changes with Save and Discard.
-- **Save** (Ctrl/Cmd+S). It is greyed out while there is nothing to save.
+- **Save** (Ctrl/Cmd+S). It reads **Saved** while there is nothing to save. With unsaved changes, the number beside it opens the list of them, with Save and Discard.
 
-Below 1180px of window width Preview shows its icon only, and below 1000px the viewport switch and the content type are hidden.
+A screen that covers the page (a listing, a taxonomy, Media, History, Redirects, Site status) has its own heading and no page to show, so the left side is empty and Preview is gone. Save appears there while something is unsaved, such as the page you left open. To go back to that page, pick it under Pages, or press Esc. SEO keeps Preview and Save, because Save writes what you change there.
+
+Below 1180px of window width the buttons are narrower and Preview shows its icon only, and below 1000px the viewport switch is hidden.
 
 ### The inspector
 
@@ -408,7 +412,7 @@ Save in the top bar, or Ctrl or Cmd+S, is the only way to write the draft to dis
 - Closing or reloading the tab with unsaved edits triggers the browser's beforeunload warning.
 - Save does not create a git commit. Use **Commit changes** in the top bar ([git](#git)).
 
-**Unsaved · N changes** in the top bar opens the list of what differs from the files, field by field, with Save and **Discard**. Discard asks first, then reloads the page and the site from disk.
+The number beside Save opens the list of what differs from the files, field by field, with Save and **Discard**. Discard asks first, then reloads the page and the site from disk.
 
 A content-file change, a Vite full reload, a link to another page, or a document opened from a listing goes through the same choice when the draft is dirty: save and reload, discard changes, or cancel.
 
@@ -428,15 +432,13 @@ Another tab that saves the same page raises “Another tab saved this page.”
 
 ### History
 
-History in the top bar has two tabs.
-
-**This session** is the undo history of the open document: every settled edit is a step, and a burst of typing is one. Pick a step to go back to it, or forward again; it is the same as pressing Undo or Redo that many times.
+**Undo history**, between Undo and Redo in the top bar, lists the steps of the open document and the site settings: every settled edit is a step, and a burst of typing is one. Pick a step to go back to it, or forward again; it is the same as pressing Undo or Redo that many times.
 
 - The steps are kept in the tab's `sessionStorage` (`bearminion:undo:<projectId>:<document>`), one stack per document. They survive a reload, a save and a visit to another page, and are gone when the tab closes. Another tab has its own.
 - Coming back to a document records it as it is now, so the first Undo returns to where you left it.
 - Each document keeps up to 100 steps and about 1 MB; the oldest go first, and the least recently used documents go when the tab's storage is full. With storage blocked, undo still works until the next reload.
 
-**Commits** lists the repository's commits that changed the content, the uploads, the videos or a [collection](collections.md); commits of code only are left out, and so are the code files of a commit that changed both. **Open full history**, or **History** in the navigation, opens the History screen:
+**History** in the navigation is the repository's commits that changed the content, the uploads, the videos or a [collection](collections.md); commits of code only are left out, and so are the code files of a commit that changed both. The screen has:
 
 - The commits, newest first, with their message, short hash, author and time. In a hosted editor with `mode: 'pr'`, the saves on open `bearminion/*` pull requests come first, marked **not published**.
 - The commit you pick, file by file: for a page or `site.json` the fields it changed, the way **Unsaved changes** shows them; for other text files the changed lines; for images, before and after.
@@ -444,7 +446,7 @@ History in the top bar has two tabs.
 - Locally, a restore refuses to overwrite files with uncommitted changes. With `git` off it writes the files and leaves the commit to you.
 - When a restore touches the open document or `site.json`, the editor reloads them; unsaved edits to them are discarded, and the confirmation says so.
 
-A project that is not in a git repository has no Commits tab content: it says so.
+In a project that is not in a git repository the screen says so.
 
 ### Git
 

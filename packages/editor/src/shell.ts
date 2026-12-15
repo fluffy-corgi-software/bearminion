@@ -6,7 +6,8 @@ import { DEFAULT_REDIRECT_STATUS, type RedirectStatus } from './redirects.js'
 import { formatJsonLd, jsonLdWarnings, parseJsonLdInput, type JsonLdBlock } from './json-ld.js'
 
 export const NAV_OPEN_WIDTH = 248
-export const NAV_RAIL_WIDTH = 64
+/** A column of squares as wide as the top bar is high. */
+export const NAV_RAIL_WIDTH = 56
 export const TOP_BAR_HEIGHT = 56
 
 export const INSPECTOR_DEFAULT = 352
@@ -48,6 +49,16 @@ export function isSideView(view: string): view is SideView {
 /** The page is on the canvas: no view, or a settings sidebar beside it. */
 export function showsPage(view: string): boolean {
   return view === 'canvas' || isSideView(view)
+}
+
+/** A screen that edits the site's files through Save although it covers the page. The others write what they change themselves. */
+export function savesFromTopBar(view: string): boolean {
+  return showsPage(view) || view === 'seo'
+}
+
+/** Where the document stands in its undo steps: 3 of 4 is three steps to undo and one to redo. 0 of 0 before the first edit. */
+export function undoPosition({ steps, current }: { steps: readonly unknown[]; current: number }): { step: number; of: number } {
+  return { step: Math.max(0, current), of: Math.max(0, steps.length - 1) }
 }
 
 /**

@@ -93,10 +93,12 @@ export function SessionDialogs() {
   const editor = useEditor()
   const dialog = editor.ui.dialog.value
   if (!dialog) return null
-  // Version history and the unsaved changes hang from their top-bar buttons and leave the page usable.
+  // The undo history and the unsaved changes hang from their top-bar buttons and leave the page usable.
   if (dialog.kind === 'history' || dialog.kind === 'changes') {
     return (
       <TopBarPopover
+        key={dialog.kind}
+        {...(dialog.kind === 'history' ? { under: '[data-undo]' } : {})}
         onClose={() => {
           editor.ui.dialog.value = null
         }}
