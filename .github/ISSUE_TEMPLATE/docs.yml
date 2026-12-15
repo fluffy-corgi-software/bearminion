@@ -1,0 +1,17 @@
+name: Documentation problem
+description: A page is unclear, wrong or missing something.
+labels: [documentation]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is unclear or wrong
+      description: What you were trying to do, and where the page lost you.
+    validations:
+      required: true
