@@ -1,9 +1,9 @@
 import { Icon } from '../icons.js'
 import { POPOVER_TRIGGER } from '../shell/popover.js'
 
-export type SaveStage = 'idle' | 'saving' | 'reloading'
+export type SaveStage = 'idle' | 'loading' | 'saving' | 'reloading'
 
-const STAGE_LABEL: Record<Exclude<SaveStage, 'idle'>, string> = { saving: 'Saving…', reloading: 'Reloading…' }
+const STAGE_LABEL: Record<Exclude<SaveStage, 'idle'>, string> = { loading: 'Loading…', saving: 'Saving…', reloading: 'Reloading…' }
 
 /**
  * The save state and Save in one block, flush with the corner of the window: "Saved" while there is nothing to write,
@@ -33,7 +33,7 @@ export function SaveControl({
     <div class="bm-save-block">
       <button
         type="button"
-        class={busy || dirty ? 'bm-save' : 'bm-save bm-save-clean'}
+        class={stage !== 'loading' && (busy || dirty) ? 'bm-save' : 'bm-save bm-save-clean'}
         aria-keyshortcuts="Control+S Meta+S"
         aria-busy={busy}
         disabled={busy || !dirty}

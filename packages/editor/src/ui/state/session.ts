@@ -111,7 +111,7 @@ export function localeOfPath(locales: { default: string; list: readonly string[]
 const MODEL_KEY = 'bearminion:model'
 
 /** Loading, saving, and leaving the page: the editor's conversation with the dev server and the browser. */
-export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, drafts: LocalDrafts) {
+export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, drafts: LocalDrafts, devServer = true) {
   let ready = false
   let markReady: () => void = () => {}
   const loaded = new Promise<void>((resolve) => {
@@ -222,6 +222,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     })
     if (typesRes.ok) rememberModel(types, taxonomies)
     ready = true
+    ui.loaded.value = true
     markReady()
     document.documentElement.setAttribute('data-bearminion-ready', '')
   }
@@ -427,7 +428,8 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       location.assign(address)
       return
     }
-    if (!reloadQueued) await waitForContentReload()
+    // Online nobody announces the new content: the save's answer means it is committed.
+    if (devServer && !reloadQueued) await waitForContentReload()
     reloadQueued = false
     nativeReload()
   }

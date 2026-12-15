@@ -1,4 +1,5 @@
 import { isAssetPath } from './asset-paths.js'
+import { cacheFor, indexTree, limiter, type RepoTree } from './github-snapshot.js'
 import type { ListedImage, SavedImage } from './images.js'
 import { StoreError } from './store-error.js'
 import { parseKey } from './store-core.js'
@@ -50,6 +51,13 @@ export interface GithubStoreOptions {
   pullRequest?: (change: { scope: string; written: readonly string[]; removed: readonly string[] }) => { title: string; body: string }
   /** `pr` mode: the label put on the pull requests. Default `bearminion`; `false` for none. */
   label?: string | false
+  /**
+   * For a store made for one request, as the hosted editor makes them: the branch is looked up once and every read
+   * comes from that commit, with files that did not change since an earlier request answered from memory. A commit made
+   * through the store is seen by its next read. Default `false`: every read asks GitHub, so a store that lives longer
+   * sees what others push.
+   */
+  perRequest?: boolean
   /** The GitHub API. Default `https://api.github.com`. Set it for GitHub Enterprise. */
   apiUrl?: string
   /** Default: the global `fetch`. */
@@ -149,6 +157,8 @@ function branchStem(scope: string): string {
 }
 
 const MAX_BRANCHES_PER_SCOPE = 20
+/** GitHub asks for fewer than 100 requests at a time per person, and the editor sends several API calls at once. */
+const PARALLEL_READS = 12
 /** Scopes without an entry part that another language suffixes with its code: `site:de`, `edits:de`, `translations:de`. */
 const LOCALIZED_SCOPES = new Set(['site', 'edits', 'translations'])
 
@@ -257,12 +267,21 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     return JSON.parse(settled.text) as T
   }
 
+  /** What stays in memory between requests, and this repository's part of its keys. */
+  const shared = cacheFor(options.fetch)
+  const site = `${api} ${repo}`
+
   let branchName: Promise<string> | undefined
   /** The branch edits are based on: the configured one, or the repository's default. */
   function baseBranch(): Promise<string> {
     if (options.branch) return Promise.resolve(options.branch)
+    const known = options.perRequest ? shared.defaultBranch(site) : undefined
+    if (known !== undefined) return Promise.resolve(known)
     branchName ??= json<{ default_branch: string }>(send('GET', `/repos/${repo}`), 'read the repository').then(
-      (info) => info.default_branch,
+      (info) => {
+        shared.keepDefaultBranch(site, info.default_branch)
+        return info.default_branch
+      },
       (error: unknown) => {
         branchName = undefined
         throw error
@@ -284,6 +303,82 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
   }
 
   const contentsRoute = (path: string, ref: string): string => `/repos/${repo}/contents/${encodePath(path)}?ref=${encodeURIComponent(ref)}`
+
+  /* ---------- reads of a store made for one request ---------- */
+
+  const limited = limiter(PARALLEL_READS)
+  /** What this request already looked up. A commit empties it. */
+  const lookups = new Map<string, Promise<unknown>>()
+
+  /** `run`, once per request under `key`. Always runs in a store that outlives a request. */
+  function remembered<T>(key: string, run: () => Promise<T>): Promise<T> {
+    if (!options.perRequest) return run()
+    const known = lookups.get(key) as Promise<T> | undefined
+    if (known) return known
+    const started = run()
+    lookups.set(key, started)
+    started.catch(() => lookups.get(key) === started && lookups.delete(key))
+    return started
+  }
+
+  /** The commit `ref` points at and its files; `tree` is missing in a repository too large to list. */
+  function snapshot(ref: string): Promise<{ sha: string; tree: RepoTree | undefined } | undefined> {
+    return remembered(`snapshot ${ref}`, async () => {
+      const sha = isSha(ref) ? ref : await branchHead(ref)
+      if (sha === undefined) return undefined
+      const key = `${site} ${sha}`
+      const known = shared.tree(key)
+      if (known) return { sha, tree: known }
+      const answer = await send('GET', `/repos/${repo}/git/trees/${sha}?recursive=1`)
+      // 409: a repository without a commit.
+      if (answer.status === 404 || answer.status === 409) return { sha, tree: undefined }
+      if (answer.status !== 200) throw failure(answer, 'list the files')
+      const tree = indexTree(JSON.parse(answer.text) as Parameters<typeof indexTree>[0])
+      if (tree) shared.keepTree(key, tree)
+      return { sha, tree }
+    })
+  }
+
+  async function blobText(path: string, sha: string): Promise<string> {
+    const key = `${site} ${sha}`
+    const known = shared.text(key)
+    if (known !== undefined) return known
+    return remembered(`blob ${sha}`, async () => {
+      const reply = await limited(() => send('GET', `/repos/${repo}/git/blobs/${sha}`, { accept: RAW }))
+      if (reply.status !== 200) throw failure(reply, `read ${path}`)
+      shared.keepText(key, reply.text)
+      return reply.text
+    })
+  }
+
+  /** A content file as `ref` has it. */
+  async function readText(path: string, ref: string): Promise<string | undefined> {
+    if (!options.perRequest) return readFileAt(path, ref)
+    const at = await snapshot(ref)
+    if (!at) return undefined
+    const file = at.tree?.files.get(path)
+    if (at.tree && !file) return undefined
+    return file && !file.link ? blobText(path, file.sha) : readFileAt(path, at.sha)
+  }
+
+  async function listNames(path: string, ref: string): Promise<string[] | undefined> {
+    if (!options.perRequest) return listFilesAt(path, ref)
+    const at = await snapshot(ref)
+    if (!at) return undefined
+    if (!at.tree) return listFilesAt(path, at.sha)
+    const names = at.tree.folders.get(path)
+    return names && [...names]
+  }
+
+  /** Whoever lists a content folder reads its files next, one by one: start on them together. */
+  async function readAhead(path: string, names: readonly string[], ref: string): Promise<void> {
+    const tree = (await snapshot(ref))?.tree
+    for (const name of names) {
+      const file = tree?.files.get(path === '' ? name : `${path}/${name}`)
+      // A failure is not reported here: the read that wants the file asks again and reports its own.
+      if (file && /\.(json|mdx?)$/.test(name)) void blobText(name, file.sha).catch(() => undefined)
+    }
+  }
 
   async function readFileAt(path: string, ref: string): Promise<string | undefined> {
     const reply = await cached(contentsRoute(path, ref), RAW)
@@ -310,7 +405,8 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     const reply = await send('GET', `/repos/${repo}/git/ref/heads/${encodePath(name)}`)
     if (reply.status === 404) return undefined
     if (reply.status !== 200) throw failure(reply, `read the branch "${name}"`)
-    return (JSON.parse(reply.text) as { object: { sha: string } }).object.sha
+    const { sha } = (JSON.parse(reply.text) as { object: { sha: string } }).object
+    return options.perRequest ? shared.latest(`${site} ${name}`, sha) : sha
   }
 
   type PullState = 'open' | 'closed' | 'none'
@@ -371,6 +467,8 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
         body: { sha: created.sha, force: false },
       })
       if (update.status === 200) {
+        lookups.clear()
+        shared.moved(`${site} ${name}`, headSha, created.sha)
         await target.committed?.(name, {
           written: applied.filter((change) => !('remove' in change)).map((change) => change.path),
           removed: applied.filter((change) => 'remove' in change).map((change) => change.path),
@@ -580,16 +678,19 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
 
   function view(target: Target): ContentStore {
     async function readFile(path: string): Promise<string | undefined> {
-      return readFileAt(path, await target.readRef())
+      return readText(path, await target.readRef())
     }
 
     async function listFile(path: string): Promise<string[] | undefined> {
-      return listFilesAt(path, await target.readRef())
+      const ref = await target.readRef()
+      const names = await listNames(path, ref)
+      if (options.perRequest && names) await readAhead(path, names, ref)
+      return names
     }
 
     async function listAcross(path: string): Promise<string[]> {
       const names = new Set<string>()
-      for (const ref of await target.refs()) for (const name of (await listFilesAt(path, ref)) ?? []) names.add(name)
+      for (const ref of await target.refs()) for (const name of (await listNames(path, ref)) ?? []) names.add(name)
       return [...names].sort((a, b) => a.localeCompare(b))
     }
 
@@ -674,7 +775,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
         const folder = inRepo(src.slice(0, slash))
         const name = src.slice(slash + 1)
         for (const ref of await target.refs()) {
-          if ((await listFilesAt(folder, ref))?.includes(name)) return true
+          if ((await listNames(folder, ref))?.includes(name)) return true
         }
         return false
       },
@@ -762,17 +863,18 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
   }
 
   function scopeTarget(scope: string): Target {
-    const readRef = async (): Promise<string> => {
-      const active = await activeBranch(scope)
-      return active.exists ? active.name : baseBranch()
-    }
+    const readRef = (): Promise<string> =>
+      remembered(`ref ${scope}`, async () => {
+        const active = await activeBranch(scope)
+        return active.exists ? active.name : baseBranch()
+      })
     return {
       readRef,
       refs: async () => {
         const own = await readRef()
         const refs = [own]
         if (scope !== 'uploads') {
-          const uploads = await activeBranch('uploads')
+          const uploads = await remembered('uploads branch', () => activeBranch('uploads'))
           if (uploads.exists) refs.push(uploads.name)
         }
         const base = await baseBranch()

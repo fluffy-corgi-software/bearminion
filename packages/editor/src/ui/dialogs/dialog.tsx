@@ -71,6 +71,7 @@ export function ConfirmDialog({
   confirmLabel,
   danger,
   wide = false,
+  busy = false,
   onConfirm,
   onCancel,
 }: {
@@ -85,6 +86,8 @@ export function ConfirmDialog({
   danger?: boolean
   /** Room for a field in `extra`. */
   wide?: boolean
+  /** The action is running: a spinner in its button, which takes no second click. */
+  busy?: boolean
   onConfirm: () => void
   onCancel: () => void
 }) {
@@ -103,7 +106,16 @@ export function ConfirmDialog({
       <AlertHead tone={tone} icon={icon} title={label} body={body} note={note} onClose={onCancel} />
       {extra}
       <div class="bm-actions">
-        <button type="button" class={danger ? 'bm-primary bm-danger' : 'bm-primary'} onClick={onConfirm}>
+        <button
+          type="button"
+          class={danger ? 'bm-primary bm-danger' : 'bm-primary'}
+          aria-disabled={busy || undefined}
+          aria-busy={busy}
+          onClick={() => {
+            if (!busy) onConfirm()
+          }}
+        >
+          {busy && <span class="bm-spin" aria-hidden="true" />}
           {confirmLabel}
         </button>
         <button type="button" class="bm-tertiary" onClick={onCancel}>

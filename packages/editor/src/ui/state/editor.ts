@@ -23,7 +23,7 @@ import { createUndo } from './undo.js'
  * One editor instance: its state and the actions on it. Building it has no side effects; `attachEditor` connects it
  * to the page, and the components read it through `useEditor`.
  */
-export function createEditor() {
+export function createEditor({ devServer = true }: { devServer?: boolean } = {}) {
   const doc = createDocumentStore()
   const ui = createUiState()
   const layout = createLayout(doc)
@@ -40,7 +40,7 @@ export function createEditor() {
     preview.scheduleSite()
   })
   const drafts = createLocalDrafts(doc, ui)
-  const session = createSession(doc, ui, edits, drafts)
+  const session = createSession(doc, ui, edits, drafts, devServer)
   const sections = createSectionActions(doc, ui, edits)
   const links = createLinkEditor(doc, ui, edits, preview)
   const chrome = createChrome(ui)

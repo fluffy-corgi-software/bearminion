@@ -39,12 +39,18 @@ function IconButton({
 
 /** The open document's name (on an archive, its term's), cut to what fits. Its address is in the tooltip and on the inspector's Page tab. */
 function DocumentTitle() {
-  const { doc } = useEditor()
+  const { doc, ui } = useEditor()
   const ref = doc.ref.value
   const page = doc.page.value
   // Every archive of a taxonomy shares one template, so its own title would be the same on all of them.
   const term = ref.kind === 'archive' && ref.taxonomy ? doc.terms.value[ref.taxonomy]?.find((item) => item.slug === page?.slug) : undefined
   const title = term?.title || page?.title || doc.savedSlug.value
+  if (!ui.loaded.value)
+    return (
+      <span class="bm-topbar-title" aria-hidden="true">
+        <span class="bm-skeleton bm-topbar-title-loading" />
+      </span>
+    )
   const address = ref.kind === 'listing' || ref.kind === 'archive' ? location.pathname : (doc.href.value ?? location.pathname)
   return (
     <span class="bm-topbar-title" title={`${title}\n${address}`}>
@@ -192,7 +198,7 @@ export function TopBar() {
         {(savesFromTopBar(view) || screen !== null || dirty || stage !== 'idle') && (
           <SaveControl
             dirty={dirty}
-            stage={stage}
+            stage={ui.loaded.value ? stage : 'loading'}
             changes={screenDirty ? 0 : changes}
             reviewing={dialog === 'changes'}
             onSave={() => void session.saveAndGo(null)}

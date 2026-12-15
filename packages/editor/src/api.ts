@@ -538,6 +538,7 @@ async function getSchema(context: EditorContext): Promise<Response> {
     sectionForms,
     pageRules: context.pageRules,
     slashPolicy: currentSlashPolicy(),
+    ...(context.store.scoped ? { separateDrafts: true } : {}),
     sectionDefaults,
     sectionLabels,
     sectionDescriptions,

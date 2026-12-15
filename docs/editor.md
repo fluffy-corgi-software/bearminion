@@ -408,7 +408,7 @@ Header, navigation, footer and other `site.json` fields appear after you save an
 
 Save in the top bar, or Ctrl or Cmd+S, is the only way to write the draft to disk. It sends the page and the site in one `POST /save`.
 
-- The server validates both, including a rename, before it writes anything. Then it writes them together. The page reloads only after that succeeds, and comes back at the same scroll position, view and inspector.
+- The server validates both, including a rename, before it writes anything. Then it writes them together. The page reloads only after that succeeds, and comes back at the same scroll position, view and inspector. Opening the address anew (typed, a bookmark, after signing in) starts on the page instead.
 - A validation error stays on the page. The inspector and the open full-screen view list the field errors, repeated next to the matching control.
 - Closing or reloading the tab with unsaved edits triggers the browser's beforeunload warning.
 - Save does not create a git commit. Use **Commit changes** in the top bar ([git](#git)).

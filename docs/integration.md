@@ -83,6 +83,7 @@ bearminion({
 - Writes are fast-forward only. If someone pushed in between, the store retries once from the new head, then answers `409` `branch_moved`. Two people saving the same page still means last write wins, as with local files.
 - A branch that requires pull requests or status checks answers `409` `branch_protected`. Set `mode: 'pr'` to send edits as pull requests instead.
 - Reads use ETags, so unchanged files cost no rate limit.
+- `perRequest: true` is for a store made anew for each request, as the hosted editor makes them. The branch is looked up once, every read comes from that commit, and files that did not change since an earlier request are answered from memory (up to 16 million characters of text per server instance). Leave it out for a store that lives longer: it would not see what others push.
 - Commit messages are `Update content/pages/about.json`, `Update 3 files`, `Upload photo-1a2b3c4d.jpg`. Pass `message` to change them.
 - Not supported yet: video uploads, `git: true` (Commit changes) and the dev preview of uploaded images.
 

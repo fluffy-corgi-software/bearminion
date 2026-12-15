@@ -36,8 +36,21 @@ const local = () => localStorage
 const session = () => sessionStorage
 
 /**
+ * The address was opened afresh (typed, a bookmark, back from signing in), not reloaded or reached from the site itself.
+ * Such a visit starts on the page: the screen left open hours ago is not what the address asks for.
+ */
+function openedAfresh(): boolean {
+  const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+  if (entry?.type !== 'navigate') return false
+  if (document.referrer === '') return true
+  const from = new URL(document.referrer)
+  return from.origin !== location.origin || from.pathname.startsWith('/__bearminion/')
+}
+
+/**
  * The editor's own frame: the navigation, the inspector, the full-screen view and preview mode. Each survives a
- * reload: opening another document or saving reloads the page, and the shell comes back as it was.
+ * reload: opening another document or saving reloads the page, and the shell comes back as it was. Opening the address
+ * anew starts on the page instead.
  */
 export function createChrome(ui: UiState) {
   /** Hide the navigation, the inspector and every outline and bar, so the page looks as visitors see it, at the width picked. Esc returns. */
@@ -92,6 +105,10 @@ export function createChrome(ui: UiState) {
     ui.inspectorWidth.value = clampInspectorWidth(width ? Number(width) : INSPECTOR_DEFAULT)
     const open = readStorage(session, INSPECTOR_OPEN_KEY)
     ui.open.value = open === null ? window.innerWidth >= INSPECTOR_CLOSE_BELOW : open === '1'
+    if (openedAfresh()) {
+      writeStorage(session, VIEW_KEY, null)
+      writeStorage(session, PREVIEW_KEY, null)
+    }
     ui.view.value = parseView(readStorage(session, VIEW_KEY))
     wasWide = window.innerWidth >= INSPECTOR_CLOSE_BELOW
     // Preview mode survives a reload for the rest of the browser session, until it is turned off.

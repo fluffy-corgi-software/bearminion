@@ -14,8 +14,8 @@ import { Shell } from './shell/shell.js'
 import { createEditor, EditorContext, useEditor } from './state/editor.js'
 
 /** The editor overlay. Owns one editor instance for its lifetime and connects it to the page. */
-export function EditorApp() {
-  const [editor] = useState(createEditor)
+export function EditorApp({ devServer }: { devServer: boolean }) {
+  const [editor] = useState(() => createEditor({ devServer }))
   useEffect(() => attachEditor(editor), [editor])
   return (
     <EditorContext.Provider value={editor}>

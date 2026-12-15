@@ -25,7 +25,7 @@ export interface HostedEditorConfig extends Omit<HostedEditorOptions, 'store'> {
   /** The GitHub App the sign-in uses. `repo` is filled in from the top level. */
   auth: Omit<HostedAuthOptions, 'repo' | 'fetch' | 'now' | 'githubUrl' | 'apiUrl'>
   /** Branch, folders, mode (`direct` or `pr`), commit messages. The token and repo come from sign-in and `repo`. */
-  store?: Omit<GithubStoreOptions, 'repo' | 'token' | 'fetch' | 'apiUrl'>
+  store?: Omit<GithubStoreOptions, 'repo' | 'token' | 'fetch' | 'apiUrl' | 'perRequest'>
   /**
    * The editor overlay as a browser script: `overlaySource` from `bearminion/hosted-overlay`. Served at
    * `/__bearminion/editor.js` to signed-in people only, and added to the site's pages by `inject`.
@@ -124,6 +124,7 @@ export function createHostedEditor(config: HostedEditorConfig): HostedEditor {
       ...config.store,
       repo: config.repo,
       token,
+      perRequest: true,
       ...(config.apiUrl ? { apiUrl: config.apiUrl } : {}),
       ...(config.fetch ? { fetch: config.fetch } : {}),
     })

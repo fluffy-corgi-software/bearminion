@@ -19,16 +19,16 @@ export function Shell({ catalog }: { catalog: Catalog | null }) {
   const groups = navGroups(doc.types.value, doc.pages.value, true, doc.taxonomies.value, doc.terms.value)
   const navWidth = previewing ? 0 : ui.navOpen.value ? NAV_OPEN_WIDTH : NAV_RAIL_WIDTH
   const inspector = Boolean(catalog) && !previewing && view === 'canvas' && ui.open.value
-  const side = Boolean(catalog) && !previewing && isSideView(view)
+  const side = !previewing && isSideView(view)
   const viewport = ui.viewport.value
   return (
     <div class="bm-shell" style={`--bm-nav-w:${navWidth}px;--bm-insp-w:${inspector || side ? ui.inspectorWidth.value : 0}px;`}>
       {!previewing && <NavSidebar groups={groups} />}
       <TopBar />
-      {showsPage(view) && viewport !== 'desktop' && <DeviceFrame key={viewport} viewport={viewport} />}
+      {showsPage(view) && viewport !== 'desktop' && <DeviceFrame viewport={viewport} />}
       {catalog && inspector && <Inspector catalog={catalog} />}
-      {catalog && side && isSideView(view) && <SettingsSidebar key={view} view={view} catalog={catalog} />}
-      {catalog && !previewing && view !== 'canvas' && !isSideView(view) && <FullView view={view} catalog={catalog} />}
+      {side && isSideView(view) && <SettingsSidebar key={view} view={view} catalog={catalog} />}
+      {!previewing && view !== 'canvas' && !isSideView(view) && <FullView view={view} catalog={catalog} />}
     </div>
   )
 }

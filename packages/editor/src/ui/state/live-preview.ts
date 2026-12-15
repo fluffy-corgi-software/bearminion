@@ -42,6 +42,22 @@ export function runNewScripts(root: Element, ran: Set<string>) {
 }
 
 /**
+ * Puts freshly drawn sections on the page. A listing or an archive (`keepList`) draws its list and page numbers from the
+ * entries, then its sections: the list stays and only what comes after it is redrawn. A theme without the starter's
+ * markers gets the whole main redrawn.
+ */
+export function replaceSections(main: Element, html: string, keepList: boolean) {
+  const list = keepList ? main.querySelector(':scope > [data-entry-list]') : null
+  if (!list) {
+    main.innerHTML = html
+    return
+  }
+  const after = list.nextElementSibling?.matches('[data-pagination]') ? list.nextElementSibling : list
+  while (after.nextSibling) after.nextSibling.remove()
+  after.insertAdjacentHTML('afterend', html)
+}
+
+/**
  * Re-renders the page's sections, header and footer on the dev server from the draft, without saving.
  * `onRendered` runs after new markup is in, so the overlay can re-measure.
  */
@@ -67,17 +83,7 @@ export function createLivePreview(doc: DocumentStore, onRendered: () => void) {
     if (!main) return
     destroyRichEditors()
     const ran = scriptsOnPage()
-    // A listing or an archive draws its list (and page numbers) from the entries, then its sections: keep the list and
-    // redraw only what comes after it. A theme without the starter's markers gets the whole main redrawn.
-    const list = kind === 'listing' || kind === 'archive' ? main.querySelector(':scope > [data-entry-list]') : null
-    if (list) {
-      const pagination = list.nextElementSibling?.matches('[data-pagination]') ? list.nextElementSibling : null
-      const after = pagination ?? list
-      while (after.nextSibling) after.nextSibling.remove()
-      after.insertAdjacentHTML('afterend', result.value.html)
-    } else {
-      main.innerHTML = result.value.html
-    }
+    replaceSections(main, result.value.html, kind === 'listing' || kind === 'archive')
     runNewScripts(main, ran)
     announcePreview()
     onRendered()

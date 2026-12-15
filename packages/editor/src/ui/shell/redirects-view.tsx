@@ -22,6 +22,7 @@ import { Info } from '../info.js'
 import { ScrollLock } from '../scroll-lock.js'
 import { text } from '../shared.js'
 import { useEditor } from '../state/editor.js'
+import { SkeletonRows, useSlow } from './loading.js'
 import { Pager } from './pager.js'
 
 const COLUMNS: readonly { key: RedirectSortKey; label: string }[] = [
@@ -119,11 +120,13 @@ export function RedirectsView() {
   /** The row in the dialog, or `new`. */
   const [editing, setEditing] = useState<RedirectRow | 'new' | null>(null)
   const [deleting, setDeleting] = useState<string[] | null>(null)
+  const [removing, setRemoving] = useState(false)
 
   useEffect(() => {
     void getRedirects().then((result) => {
       if (result.ok) {
-        setRows(rowsOf(result.value))
+        // A redirect saved before the list arrived brought a newer one.
+        setRows((known) => known ?? rowsOf(result.value))
         setDelivery(result.value.delivery)
       } else setFailure([result.message, ...result.issues.map((issue) => issue.message)].join(' '))
     })
@@ -154,15 +157,20 @@ export function RedirectsView() {
   }
 
   async function remove(list: readonly string[]) {
+    if (removing) return
+    setRemoving(true)
+    let failed: string | undefined
+    for (let start = 0; start < list.length && failed === undefined; start += DELETE_BATCH) {
+      const result = await removeRedirects(list.slice(start, start + DELETE_BATCH))
+      if (result.ok) setRows(rowsOf(result.value))
+      else failed = result.message
+    }
+    setRemoving(false)
     setDeleting(null)
     setSelected(new Set())
-    for (let start = 0; start < list.length; start += DELETE_BATCH) {
-      const result = await removeRedirects(list.slice(start, start + DELETE_BATCH))
-      if (!result.ok) {
-        ui.toasts.error('Could not delete every redirect.', { lines: [result.message] })
-        return
-      }
-      setRows(rowsOf(result.value))
+    if (failed !== undefined) {
+      ui.toasts.error('Could not delete every redirect.', { lines: [failed] })
+      return
     }
     ui.toasts.info(list.length === 1 ? 'Deleted the redirect.' : `Deleted ${list.length} redirects.`)
   }
@@ -178,7 +186,7 @@ export function RedirectsView() {
               class="bm-primary bm-listing-new"
               aria-haspopup="dialog"
               aria-label="New redirect"
-              disabled={rows === null}
+              disabled={failure !== ''}
               onClick={() => setEditing('new')}
             >
               <Icon name="plus" size={16} />
@@ -213,7 +221,7 @@ export function RedirectsView() {
               }}
             >
               {tab.label}
-              <span class="bm-filter-count">{tab.count}</span>
+              {rows !== null && <span class="bm-filter-count">{tab.count}</span>}
             </button>
           ))}
         </div>
@@ -282,13 +290,12 @@ export function RedirectsView() {
             </tr>
           </thead>
           <tbody>
-            {current.rows.length === 0 && (
+            {rows === null && failure === '' && <SkeletonRows columns={5} label="Loading the redirects." />}
+            {current.rows.length === 0 && (rows !== null || failure !== '') && (
               <tr>
                 <td colSpan={5} class="bm-table-empty">
                   {rows === null
-                    ? failure === ''
-                      ? 'Loading the redirects.'
-                      : 'The redirects could not be read.'
+                    ? 'The redirects could not be read.'
                     : query.trim() !== ''
                       ? `Nothing matches “${query}”.`
                       : broken
@@ -345,7 +352,7 @@ export function RedirectsView() {
         </table>
       </div>
       <footer class="bm-pager">
-        <span>{current.range} redirects</span>
+        <span>{rows === null ? '' : `${current.range} redirects`}</span>
         <Pager page={current.page} pages={current.pages} onPage={setPage} />
       </footer>
       {editing !== null && (
@@ -382,7 +389,8 @@ export function RedirectsView() {
             note="The old address will show the not-found page once the site is built again."
             tone="danger"
             icon="trash"
-            confirmLabel="Delete"
+            busy={removing}
+            confirmLabel={removing ? 'Deleting…' : 'Delete'}
             danger
             onConfirm={() => void remove(deleting)}
             onCancel={() => setDeleting(null)}
@@ -409,6 +417,7 @@ function RedirectDialog({
   const [status, setStatus] = useState<RedirectStatus>(row ? (row.status ?? DEFAULT_REDIRECT_STATUS) : NEW_REDIRECT_STATUS)
   const [errors, setErrors] = useState<{ from?: string; to?: string; form?: string }>({})
   const [busy, setBusy] = useState(false)
+  const slow = useSlow(busy)
 
   async function submit() {
     if (busy) return
@@ -447,43 +456,45 @@ function RedirectDialog({
           void submit()
         }}
       >
-        <label class="bm-label">
-          From
-          <input
-            type="text"
-            class="bm-mono"
-            autocomplete="off"
-            spellcheck={false}
-            placeholder="/old-page"
-            value={from}
-            aria-invalid={errors.from ? true : undefined}
-            onInput={(event) => {
-              setFrom(event.currentTarget.value)
-              setErrors(({ from: _from, ...rest }) => rest)
+        <fieldset class="bm-fields-lock" disabled={busy}>
+          <label class="bm-label">
+            From
+            <input
+              type="text"
+              class="bm-mono"
+              autocomplete="off"
+              spellcheck={false}
+              placeholder="/old-page"
+              value={from}
+              aria-invalid={errors.from ? true : undefined}
+              onInput={(event) => {
+                setFrom(event.currentTarget.value)
+                setErrors(({ from: _from, ...rest }) => rest)
+              }}
+            />
+            {errors.from && (
+              <span class="bm-error" role="alert">
+                {errors.from}
+              </span>
+            )}
+          </label>
+          <AddressInput
+            label="To"
+            pages={doc.pages.value}
+            value={to}
+            error={errors.to ?? ''}
+            onChange={(value) => {
+              setTo(value)
+              setErrors(({ to: _to, ...rest }) => rest)
             }}
           />
-          {errors.from && (
-            <span class="bm-error" role="alert">
-              {errors.from}
-            </span>
-          )}
-        </label>
-        <AddressInput
-          label="To"
-          pages={doc.pages.value}
-          value={to}
-          error={errors.to ?? ''}
-          onChange={(value) => {
-            setTo(value)
-            setErrors(({ to: _to, ...rest }) => rest)
-          }}
-        />
-        <OptionSelect
-          label="Type"
-          value={status}
-          options={TYPES.map((type) => ({ ...type, tag: String(type.value) }))}
-          onChange={setStatus}
-        />
+          <OptionSelect
+            label="Type"
+            value={status}
+            options={TYPES.map((type) => ({ ...type, tag: String(type.value) }))}
+            onChange={setStatus}
+          />
+        </fieldset>
         {errors.form && (
           <p class="bm-error" role="alert">
             {errors.form}
@@ -496,12 +507,16 @@ function RedirectDialog({
           </p>
         )}
         <div class="bm-actions">
-          <button type="submit" class="bm-primary" disabled={busy}>
+          <button type="submit" class="bm-primary" disabled={busy} aria-busy={busy}>
+            {busy && <span class="bm-spin" aria-hidden="true" />}
             {busy ? 'Saving…' : 'Save'}
           </button>
           <button type="button" class="bm-tertiary" onClick={onClose}>
-            Cancel
+            {busy ? 'Close' : 'Cancel'}
           </button>
+          <span class="bm-hint bm-slow-note" role="status">
+            {slow && 'Writing to the repository. You can close this; the save goes on.'}
+          </span>
         </div>
       </form>
     </FormDialog>

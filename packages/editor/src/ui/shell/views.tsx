@@ -7,6 +7,7 @@ import { useEditor } from '../state/editor.js'
 import type { Catalog } from '../types.js'
 import { SidebarResize, useFocusRequest } from './inspector.js'
 import { ListingView } from './listing.js'
+import { LoadingView, SkeletonLines } from './loading.js'
 import { HistoryView } from './history-view.js'
 import { MediaView } from './media.js'
 import { RedirectsView } from './redirects-view.js'
@@ -112,7 +113,7 @@ function SiteContexts({ children }: { children: ComponentChildren }) {
  * Navigation, Footer or Site in the right-hand sidebar, where the inspector usually is, so the page they change stays
  * on the canvas beside them. Same width and resize edge as the inspector; Close (or Escape) goes back to it.
  */
-export function SettingsSidebar({ view, catalog }: { view: SideView; catalog: Catalog }) {
+export function SettingsSidebar({ view, catalog }: { view: SideView; catalog: Catalog | null }) {
   const { ui } = useEditor()
   const root = useRef<HTMLElement>(null)
   useFocusRequest(root)
@@ -142,7 +143,7 @@ export function SettingsSidebar({ view, catalog }: { view: SideView; catalog: Ca
       </header>
       <SiteContexts>
         <div class="bm-body">
-          <SettingsBody view={view} catalog={catalog} />
+          {catalog ? <SettingsBody view={view} catalog={catalog} /> : <SkeletonLines label={`Loading ${title}.`} />}
         </div>
       </SiteContexts>
     </aside>
@@ -150,8 +151,10 @@ export function SettingsSidebar({ view, catalog }: { view: SideView; catalog: Ca
 }
 
 /** A full-screen view over the canvas and the inspector: a content listing, Media, History or a settings screen. */
-export function FullView({ view, catalog }: { view: Exclude<View, 'canvas'>; catalog: Catalog }) {
+export function FullView({ view, catalog }: { view: Exclude<View, 'canvas'>; catalog: Catalog | null }) {
   const { doc } = useEditor()
+  // Media, History and Redirects read their own files; the rest is drawn from what the site's load brings.
+  if (!catalog && view !== 'media' && view !== 'history' && view !== 'redirects') return <LoadingView view={view} />
   const type = listingType(view)
   const taxonomy = taxonomyOf(view)
   const settings = (SETTINGS_VIEWS as readonly string[]).includes(view) ? (view as SettingsView) : null
@@ -176,7 +179,7 @@ export function FullView({ view, catalog }: { view: Exclude<View, 'canvas'>; cat
       <SiteContexts>
         {taxonomy !== null ? (
           <TaxonomyView key={taxonomy} id={taxonomy} term={termOf(view)} />
-        ) : type !== null ? (
+        ) : type !== null && catalog ? (
           <ListingView key={type} catalog={catalog} type={type} />
         ) : view === 'media' ? (
           <MediaView />
@@ -186,7 +189,7 @@ export function FullView({ view, catalog }: { view: Exclude<View, 'canvas'>; cat
           <RedirectsView />
         ) : view === 'status' ? (
           <StatusView />
-        ) : settings ? (
+        ) : settings && catalog ? (
           <SettingsScreen view={settings}>
             <SettingsBody view={settings} catalog={catalog} />
           </SettingsScreen>

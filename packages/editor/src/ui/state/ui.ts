@@ -56,6 +56,8 @@ export function createUiState() {
   const navOpen = signal(true)
   /** What covers the canvas: nothing, a content listing, Media or a settings screen. */
   const view = signal<View>('canvas')
+  /** The site's content has been asked for once and answered, well or not. Online that can take seconds. */
+  const loaded = signal(false)
   /** Desktop edits the page itself; tablet and mobile show it in a device frame. */
   const viewport = signal<Viewport>('desktop')
   const previewing = signal(false)
@@ -171,6 +173,7 @@ export function createUiState() {
   }
 
   return {
+    loaded,
     open,
     inspectorTab,
     inspectorWidth,

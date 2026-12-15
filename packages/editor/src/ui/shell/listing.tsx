@@ -591,7 +591,8 @@ function DeleteDialog({
       }
       tone="danger"
       icon="trash"
-      confirmLabel={redirect ? 'Delete and redirect' : 'Delete'}
+      busy={busy}
+      confirmLabel={busy ? 'Deleting…' : redirect ? 'Delete and redirect' : 'Delete'}
       danger
       onConfirm={() => void confirm()}
       onCancel={onCancel}

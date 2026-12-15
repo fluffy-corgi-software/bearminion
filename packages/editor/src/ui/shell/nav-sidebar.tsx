@@ -53,7 +53,7 @@ export function NavSidebar({ groups }: { groups: NavGroup[] }) {
                 >
                   <Icon name={item.icon} size={18} />
                   {open && <span class="bm-nav-label-text">{item.label}</span>}
-                  {open && item.count !== undefined && <span class="bm-nav-count">{item.count}</span>}
+                  {open && ui.loaded.value && item.count !== undefined && <span class="bm-nav-count">{item.count}</span>}
                 </button>
               )
             })}
