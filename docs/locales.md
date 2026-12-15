@@ -116,7 +116,7 @@ German entries are then at `/de/beitraege/hallo`, the listing at `/de/beitraege`
 - The code must be one of the site's other languages. The site's own language uses the type's options, so `locales.en` on an English site is refused, as is a code the site does not have.
 - The translated addresses must not clash with another type's in that language, as in the site's language.
 - Files do not move: German entries stay in `content/de/<type>/`. Only the addresses change, and the editor, the language switcher, `hreflang` and the sitemap follow them.
-- Changing a translated segment on a live site changes its published addresses. Add redirects from the old ones.
+- Changing a translated segment on a live site changes its published addresses. Add [redirects](redirects.md) from the old ones.
 
 ## Pages in one language or several
 

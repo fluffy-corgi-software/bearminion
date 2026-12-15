@@ -1,6 +1,6 @@
 ---
 title: Redirects
-description: "Send visitors of an old address to a page that exists: the Redirects screen, redirects when a page is deleted or renamed, and real 301s on nginx, Netlify, Cloudflare and Vercel."
+description: "Send visitors of an old address to a page that exists: the Redirects screen, redirects when a page is deleted or renamed, permanent or temporary, and real HTTP redirects on nginx, Netlify, Cloudflare and Vercel."
 ---
 
 You deleted a page. Search engines, old posts and that leaflet at the printer's did not get the memo. A redirect sends their visitors to a page that exists.
@@ -55,17 +55,17 @@ An old address may hold letters `a` to `z`, digits, dots, hyphens, underscores a
 }
 ```
 
-`status` is one of the [types](#permanent-or-temporary), `301` when absent. `createdAt` and `updatedAt` are written by the editor, `updatedAt` from the first change on; both may be left out of a row you write by hand. The list is one for the whole site: in another language, write the address with its prefix (`/de/alte-seite`).
+`status` is one of the [types](#permanent-or-temporary), `301` when absent, also in a row you write by hand or add through the [API](dev-api.md): only the dialog starts at `307`. `createdAt` and `updatedAt` are written by the editor, `updatedAt` from the first change on; both may be left out of a row you write by hand. The list is one for the whole site: in another language, write the address with its prefix (`/de/alte-seite`).
 
 ## What gets published
 
-With no setup, `astro build` writes a small page at each old address that sends the visitor on at once. It works on every static host, is `noindex`, names the new address as canonical and stays out of the sitemap. The page of a temporary redirect waits two seconds first: that is how search engines tell the two apart without a status code. Nothing in your site's files has to change: the `bearminion()` integration adds the rows to Astro's [`redirects`](https://docs.astro.build/en/reference/configuration-reference/#redirects). An address already in your own `redirects` in `astro.config.ts` keeps your rule.
+With no setup, `astro build` writes a small page at each old address that sends the visitor on: at once when the redirect is permanent, after two seconds when it is temporary, which a new one is unless you change its type. The wait is how search engines tell the two apart without a status code. The page works on every static host, is `noindex`, names the new address as canonical and stays out of the sitemap. Nothing in your site's files has to change: the `bearminion()` integration adds the rows to Astro's [`redirects`](https://docs.astro.build/en/reference/configuration-reference/#redirects). An address already in your own `redirects` in `astro.config.ts` keeps your rule.
 
-It is a page that says "go there", though, not an HTTP `301`: a folder of files cannot answer with a status code. For real ones, have the build write the file your host reads.
+It is a page that says "go there", though, not an HTTP redirect with the type you chose: a folder of files cannot answer with a status code. For real ones, which also have no wait, have the build write the file your host reads.
 
 In `astro dev` old addresses redirect at once, always with a `302`, so your browser does not remember them.
 
-## Real 301s from your host
+## Real redirects from your host
 
 `siteRedirects(model, content)` gives the rows that work, checked and shortened like above: `{ from, sources, to, status }`. `sources` is the old address with and without a trailing slash, since many hosts compare addresses exactly.
 
