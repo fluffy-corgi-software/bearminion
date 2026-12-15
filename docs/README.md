@@ -74,6 +74,15 @@ BearMinion is built around a site made from its starter: the click-to-edit edito
 - **Start a new site and move your content in.** Create one with [Getting started](getting-started.md), then rebuild your pages from its sections or [your own](custom-section.md).
 - **Bring your Markdown along (experimental).** [Markdown collections](collections.md) edits a collection's Markdown files through the editor API: each save is checked against the collection's Zod schema and changes only the lines you edited. There is no browser editor for it yet, and it needs the starter's setup (sections and a site definition), so it works in a site made from the starter, not in your current one.
 
+## Something not working, or not clear?
+
+A page that is wrong, missing a step or hard to follow is a bug in the docs, and so is a command that does not do what the page says. Tell us:
+
+- **[Open a GitHub issue](https://github.com/fluffy-corgi-software/bearminion/issues/new)** for anything reproducible. Say the page, what you ran, what you expected and what happened.
+- **[Write via the homepage](https://bearminion.com/#get-in-touch)** if you have no GitHub account, or it is a question rather than a bug.
+
+Every page also has an "Edit page" link at the bottom, for when you already know the fix.
+
 ## How BearMinion is put together
 
 BearMinion is made of three parts: [`bearminion`](https://www.npmjs.com/package/bearminion) (the content model, the Astro integration and the editor), the [default template](../templates/default), a complete site you own after creating it, and [`create-bearminion`](../packages/create-bearminion), which copies that template into a new folder.

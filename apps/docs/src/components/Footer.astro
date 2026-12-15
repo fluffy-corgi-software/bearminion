@@ -3,8 +3,22 @@
 import Default from '@astrojs/starlight/components/Footer.astro'
 import { analytics, asks, consentText, gated } from '../consent'
 import ConsentBanner from './ConsentBanner.astro'
+
+const issues = 'https://github.com/fluffy-corgi-software/bearminion/issues/new'
+// Starlight gives the root index (the landing page) an empty id.
+const { id } = Astro.locals.starlightRoute
+const page = new URL(Astro.url.pathname, Astro.site).href
+const docsIssue = `${issues}?${new URLSearchParams({ template: 'docs.yml', page })}`
 ---
 
+{
+  id !== '' && (
+    <p class="bm-help">
+      Stuck? <a href={docsIssue}>Report an unclear page</a> or <a href={`${issues}?template=bug_report.yml`}>a bug</a> on
+      GitHub. Rather not post publicly? <a href="https://bearminion.com/#get-in-touch">Write to us</a>.
+    </p>
+  )
+}
 <Default />
 {
   asks && (
@@ -18,6 +32,13 @@ import ConsentBanner from './ConsentBanner.astro'
 {asks && <ConsentBanner />}
 
 <style>
+  .bm-help {
+    margin-block: 2rem 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--sl-color-hairline-light);
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
   .bm-consent-settings {
     margin-top: 1rem;
     text-align: center;
