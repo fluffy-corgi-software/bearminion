@@ -9,3 +9,4 @@ Editor: a calmer top bar and navigation.
 - **The top bar shows the page's title only.** The content type, the address and, on the other screens, "Back to …" and "Settings / …" repeated what the navigation, the inspector and the heading already say. To go back to the page, pick it under Pages or press Esc.
 - Title, undo and redo stay in the bar while Navigation, Footer, Site and Design are open beside the page. On screens that cover the page, Preview is gone and Save appears only while something is unsaved. SEO keeps both.
 - The navigation marks its current item across its full width, its icons stay in place when it collapses, and in a short window it scrolls under a thin bar that covers no icons.
+- **The language being edited** comes first in the top bar, beside the navigation, on every screen of a site with more than one.

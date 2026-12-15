@@ -30,6 +30,7 @@ export type EditorDialog =
   | { kind: 'changes' }
   | { kind: 'discard' }
   | { kind: 'history' }
+  | { kind: 'language' }
   | { kind: 'commit' }
   | { kind: 'seo' }
   | { kind: 'consent' }
@@ -121,7 +122,8 @@ export function createUiState() {
     batch(() => {
       view.value = next
       closePopovers()
-      if (dialog.peek()?.kind === 'history' || dialog.peek()?.kind === 'changes') dialog.value = null
+      const kind = dialog.peek()?.kind
+      if (kind === 'history' || kind === 'changes' || kind === 'language') dialog.value = null
     })
   }
 

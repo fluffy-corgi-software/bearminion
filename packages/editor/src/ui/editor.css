@@ -1332,8 +1332,7 @@ button {
   line-height: 1.5;
   resize: vertical;
 }
-:is(.bm-panel, .bm-popover) select:not([size]),
-.bm-language-picker select {
+:is(.bm-panel, .bm-popover) select:not([size]) {
   appearance: none;
   padding-right: 32px;
   /* A caret made of gradients, not a `data:` image: a site's Content-Security-Policy can block those. */
@@ -3602,8 +3601,82 @@ details[open] > summary .bm-chevron {
 .bm-topbar :focus-visible {
   outline-offset: -4px;
 }
-.bm-topbar .bm-language-picker {
+/* The language being edited: flush with the navigation, whatever else the bar holds. */
+.bm-language {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px 0 20px;
+  border: 0;
+  border-right: 1px solid var(--bm-shell-line);
+  background: transparent;
+  color: var(--bm-label);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.bm-language:hover,
+.bm-language-open {
+  background: var(--bm-shell-hover);
+  color: var(--ink);
+}
+.bm-language-open {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.bm-language .bm-icon {
+  color: var(--bm-icon);
+}
+.bm-language-code {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+.bm-language-menu {
+  min-width: 240px;
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--sans);
+  box-shadow: var(--bm-shadow-pop);
+}
+.bm-language-menu button {
   display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+.bm-language-menu button:hover {
+  background: var(--fill);
+}
+.bm-language-menu button:focus-visible {
+  outline-offset: -2px;
+}
+.bm-language-menu .bm-language-code {
+  min-width: 24px;
+}
+.bm-language-menu .bm-language-name {
+  flex: 1;
+}
+.bm-language-menu .bm-icon {
+  color: var(--accent);
+}
+.bm-language-note {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
 }
 /* Every cell is full height with square corners: grey while hovered, a green line at its foot while it is on. */
 .bm-topbar-btn {
@@ -3768,7 +3841,8 @@ details[open] > summary .bm-chevron {
   .bm-shell {
     --bm-cell: 44px;
   }
-  .bm-preview-text {
+  .bm-preview-text,
+  .bm-language > .bm-language-name {
     display: none;
   }
   .bm-preview-btn {
@@ -5790,20 +5864,7 @@ tbody .bm-tr-on:hover {
   padding-bottom: 64px;
 }
 
-/* Locales: the language picker over the canvas and the Page tab's Translations card. */
-.bm-language-picker select {
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-  background-color: #fff;
-  padding: 0 36px 0 16px;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.bm-language-picker select:hover {
-  background-color: var(--bm-shell-hover);
-}
+/* Locales: the Page tab's Translations card. */
 .bm-translations {
   display: flex;
   flex-direction: column;

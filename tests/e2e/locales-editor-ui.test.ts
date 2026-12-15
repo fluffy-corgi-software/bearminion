@@ -53,12 +53,28 @@ describe('locales in the editor UI', () => {
   it('switches the language to the translation of the open page', async () => {
     const page = await browser.newPage()
     await openClean(page, origin, '/about')
-    const picker = page.getByRole('combobox', { name: 'Language' })
-    expect(await picker.inputValue()).toBe('en')
-    await picker.selectOption('de')
+    const picker = page.getByRole('button', { name: 'Language: English' })
+    await picker.click()
+    const menu = page.getByRole('menu', { name: 'Language' })
+    expect(await menu.getByRole('menuitemradio', { name: 'English' }).getAttribute('aria-checked')).toBe('true')
+    // Escape closes the list, not the page, and the keyboard picks from it.
+    await page.keyboard.press('Escape')
+    expect(await menu.count()).toBe(0)
+    expect(await picker.evaluate((node) => (node.getRootNode() as ShadowRoot).activeElement === node)).toBe(true)
+    await page.keyboard.press('Enter')
+    await menu.waitFor()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
     await page.waitForURL(`${origin}/de/uber-uns`)
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
-    expect(await page.getByRole('combobox', { name: 'Language' }).inputValue()).toBe('de')
+    await page.getByRole('button', { name: 'Language: Deutsch' }).waitFor()
+    // Beside the navigation on a listing too, where the bar holds nothing else.
+    await page.getByRole('navigation', { name: 'Editor' }).getByRole('button', { name: 'Pages', exact: true }).click()
+    const [nav, cell] = await Promise.all([
+      page.getByRole('navigation', { name: 'Editor' }).boundingBox(),
+      page.getByRole('button', { name: 'Language: Deutsch' }).boundingBox(),
+    ])
+    expect(cell?.x).toBe((nav?.x ?? 0) + (nav?.width ?? 0))
     await page.close()
   }, 60_000)
 

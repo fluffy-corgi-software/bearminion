@@ -102,6 +102,8 @@ An item opens its [full-screen view](#full-screen-views) over the page. On the p
 
 ### The top bar
 
+On a site with more than one language, **the language you are editing** comes first, on every screen. Picking another goes to the open page's translation there, or to that language's home page. See [Locales](locales.md).
+
 With the page in view, and that includes the Navigation, Footer, Site and Design sidebars, the left side has:
 
 - **The document's title**, cut short when it does not fit. Hover it for the whole title and the address.
@@ -110,15 +112,14 @@ With the page in view, and that includes the Navigation, Footer, Site and Design
 
 In the middle, the [viewport switch](#viewport) picks Desktop, Tablet or Mobile. The right side has:
 
-- **Language**, on a site with more than one language: what you are editing. Picking another goes to the open page's translation there, or to that language's home page. See [Locales](locales.md).
 - **The inspector button**, which shows or hides the inspector (Ctrl/Cmd+E).
 - **Commit changes**, with the number of changed files, when [git](#git) is on.
 - **Preview** ([details](#preview)).
 - **Save** (Ctrl/Cmd+S). It reads **Saved** while there is nothing to save. With unsaved changes, the number beside it opens the list of them, with Save and Discard.
 
-A screen that covers the page (a listing, a taxonomy, Media, History, Redirects, Site status) has its own heading and no page to show, so the left side is empty and Preview is gone. Save appears there while something is unsaved, such as the page you left open. To go back to that page, pick it under Pages, or press Esc. SEO keeps Preview and Save, because Save writes what you change there.
+A screen that covers the page (a listing, a taxonomy, Media, History, Redirects, Site status) has its own heading and no page to show, so the title and the steps are gone, and so is Preview. Save appears there while something is unsaved, such as the page you left open. To go back to that page, pick it under Pages, or press Esc. SEO keeps Preview and Save, because Save writes what you change there.
 
-Below 1180px of window width the buttons are narrower and Preview shows its icon only, and below 1000px the viewport switch is hidden.
+Below 1180px of window width the buttons are narrower, Preview shows its icon only and the language its code only, and below 1000px the viewport switch is hidden.
 
 ### The inspector
 
