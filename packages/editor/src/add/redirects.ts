@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -31,6 +32,16 @@ function isPage(from: string): boolean {
   return existsSync(\`content\${folder}/pages\${slug}.json\`) || (folder !== '' && existsSync(\`content\${from}.json\`))
 }
 
+/**
+ * Vercel reads \`:name\` and \`(…)\` in an address as a pattern, and one it cannot resolve fails the whole deploy. In a path
+ * their codes mean the same. In a query they do not help, so such a row is left to the build's page.
+ */
+function destination(to: string): string | undefined {
+  const [, origin = '', path = '', query = '', anchor = ''] = /^(https?:\\/\\/[^/?#]*)?([^?#]*)(\\?[^#]*)?(#.*)?$/i.exec(to) ?? []
+  if (/(?::|%3a)\\w|\\(|%28/i.test(query)) return undefined
+  return \`\${origin}\${path.replace(/[:()]/g, (char) => \`%\${char.charCodeAt(0).toString(16).toUpperCase()}\`)}\${query}\${anchor}\`
+}
+
 // The online editor's project (it has BEARMINION_REPO) shows every page as it is now, so it redirects nothing.
 // Vercel takes 2048 at most; the build covers the rest with pages that send the visitor on.
 export const config = {
@@ -38,14 +49,25 @@ export const config = {
     ? []
     : rows
         .filter(({ from }) => !isPage(from))
-        .slice(0, 2048)
-        .map(({ from, to, status = 301 }) => ({ source: \`\${from}{/}?\`, destination: to, statusCode: status })),
+        .flatMap(({ from, to, status = 301 }) => {
+          const target = destination(to)
+          return target === undefined ? [] : [{ source: \`\${from}{/}?\`, destination: target, statusCode: status }]
+        })
+        .slice(0, 2048),
 }
 `
 
-/** The project's Vercel config and whether it hands the redirects to Vercel. Undefined when it has none. */
-export function vercelConfig(root: string): { file: string; redirects: boolean } | undefined {
+/** `vercel.ts` as earlier releases wrote it (SHA-256). Such a file was never edited, so it can be replaced. */
+const EARLIER_SOURCES = ['4daa8d6e5a82aef8d3e8ca95d43f20ef52b8bf67623ff8dfd9f174bf94124b98'] // 1.30.0
+
+/**
+ * The project's Vercel config, whether it hands the redirects to Vercel, and whether it is the untouched file of an
+ * earlier release. Undefined when it has none.
+ */
+export function vercelConfig(root: string): { file: string; redirects: boolean; outdated: boolean } | undefined {
   const file = VERCEL_CONFIGS.find((name) => fs.existsSync(path.join(root, name)))
   if (file === undefined) return undefined
-  return { file, redirects: fs.readFileSync(path.join(root, file), 'utf8').includes('redirects.json') }
+  const source = fs.readFileSync(path.join(root, file), 'utf8')
+  const hash = createHash('sha256').update(source.replaceAll('\r\n', '\n')).digest('hex')
+  return { file, redirects: source.includes('redirects.json'), outdated: EARLIER_SOURCES.includes(hash) }
 }

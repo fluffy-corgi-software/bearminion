@@ -108,11 +108,12 @@ export function writeRedirectsFile(dir: URL, rules: readonly SiteRedirect[], hos
 /**
  * How the site's redirects reach visitors, for the note on the Redirects screen. `own`: the site turned Astro's pages
  * off and writes its host's file itself. `ready`: Vercel gets them too, as Netlify and Cloudflare always do. `vercel`:
- * on Vercel `bearminion add redirects` is still to run.
+ * on Vercel `bearminion add redirects` is still to run, for the first time or to update the file of an earlier release.
  */
 export function redirectDelivery(root: string, config: { build?: { redirects?: boolean } }): RedirectDelivery {
   if (config.build?.redirects === false) return 'own'
-  return vercelConfig(root)?.redirects ? 'ready' : 'vercel'
+  const vercel = vercelConfig(root)
+  return vercel?.redirects && !vercel.outdated ? 'ready' : 'vercel'
 }
 
 interface Request {

@@ -421,6 +421,19 @@
         "releases": [
           {
             "items": [
+              "A redirect to an address with a colon or brackets in it, say a Wikipedia page, no longer stops a deploy on Vercel. Run npx bearminion add redirects once more to get the fix.",
+              "A space, a quote or an invisible character in the new address is refused on the spot, before it can reach a build.",
+              "Type /pocałunek-łez and it is saved as /pocalunek-lez, the way your pages spell it. Links to other sites stay as typed."
+            ],
+            "link": {
+              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1301",
+              "label": "Read more on GitHub"
+            },
+            "title": "Redirects that survive a deploy",
+            "version": "1.30.1"
+          },
+          {
+            "items": [
               "Delete a page and send its old address somewhere that exists, in the same step. Or skip it: the 404 page needs visitors too.",
               "Rename a page and the old address follows. Chains are shortened, loops and dead ends refused.",
               "A Redirects screen for the rest, temporary or permanent. Vercel, Netlify and Cloudflare answer with real ones; any other host gets a page that sends visitors on."
@@ -444,19 +457,6 @@
             },
             "title": "One form of address, translated paths, SEO patterns",
             "version": "1.29"
-          },
-          {
-            "items": [
-              "Categories and tags: npx bearminion add taxonomy categories --to blog. Editors add the terms, posts are filed from their Page tab.",
-              "A term in use is not deleted or renamed. The editor names the posts that use it instead of leaving them pointing at nothing.",
-              "Optional archive pages at the term's full path, /blog/category/culture/theatre, with one template of sections per taxonomy. Sites without taxonomies or listing pages build byte for byte as before."
-            ],
-            "link": {
-              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1280",
-              "label": "Read more on GitHub"
-            },
-            "title": "Categories and tags",
-            "version": "1.28"
           }
         ]
       },
@@ -746,7 +746,7 @@
           "https://www.npmjs.com/package/bearminion"
         ],
         "softwareRequirements": "Node.js 22.12 or later, Astro 7.3 or later",
-        "softwareVersion": "1.30.0",
+        "softwareVersion": "1.30.1",
         "url": "https://bearminion.com/"
       }
     ],

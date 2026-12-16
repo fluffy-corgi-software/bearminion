@@ -10,7 +10,6 @@ import {
   duplicateSection,
   imageSrcPath,
   indentNav,
-  slugifyAnchor,
   suggestPageSlug,
   isImageField,
   isMultilineField,
@@ -29,6 +28,7 @@ import {
   suggestAnchor,
   type PageDraft,
 } from '../src/draft.js'
+import { slugifyAnchor } from '../src/slugify.js'
 
 const page = (): PageDraft => ({
   slug: 'index',

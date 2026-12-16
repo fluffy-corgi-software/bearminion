@@ -19,6 +19,16 @@ function isPage(from: string): boolean {
   return existsSync(`content${folder}/pages${slug}.json`) || (folder !== '' && existsSync(`content${from}.json`))
 }
 
+/**
+ * Vercel reads `:name` and `(…)` in an address as a pattern, and one it cannot resolve fails the whole deploy. In a path
+ * their codes mean the same. In a query they do not help, so such a row is left to the build's page.
+ */
+function destination(to: string): string | undefined {
+  const [, origin = '', path = '', query = '', anchor = ''] = /^(https?:\/\/[^/?#]*)?([^?#]*)(\?[^#]*)?(#.*)?$/i.exec(to) ?? []
+  if (/(?::|%3a)\w|\(|%28/i.test(query)) return undefined
+  return `${origin}${path.replace(/[:()]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}${query}${anchor}`
+}
+
 // The online editor's project (it has BEARMINION_REPO) shows every page as it is now, so it redirects nothing.
 // Vercel takes 2048 at most; the build covers the rest with pages that send the visitor on.
 export const config = {
@@ -26,6 +36,9 @@ export const config = {
     ? []
     : rows
         .filter(({ from }) => !isPage(from))
-        .slice(0, 2048)
-        .map(({ from, to, status = 301 }) => ({ source: `${from}{/}?`, destination: to, statusCode: status })),
+        .flatMap(({ from, to, status = 301 }) => {
+          const target = destination(to)
+          return target === undefined ? [] : [{ source: `${from}{/}?`, destination: target, statusCode: status }]
+        })
+        .slice(0, 2048),
 }

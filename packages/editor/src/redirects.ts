@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { currentSlashPolicy, publicPath, type SlashPolicy } from './public-path.js'
 import { normalizePath, siteRoutes, type RoutesModel, type SiteContent } from './routing.js'
+import { slugifyAnchor } from './slugify.js'
 import type { FieldIssue } from './validate.js'
 
 /*
@@ -37,7 +38,8 @@ export interface Redirect {
 // Only characters that mean the same to every host. `:`, `*` and `(` start a pattern in `_redirects` and `vercel.json`.
 const FROM = /^(?:\/[A-Za-z0-9._~-]+)+$/
 // Quotes, backslashes, braces, `$` and `;` would end or change a line of an nginx file, whitespace one of `_redirects`.
-const UNSAFE_TO = /[\s"'`\\$;{}<>]/
+// A control character, which a paste can bring along unseen, stops either.
+const UNSAFE_TO = /[\s\p{Cc}"'`\\$;{}<>]/u
 const FILE = /\.[a-z0-9]+$/i
 
 const isFile = (path: string): boolean => FILE.test(path.slice(path.lastIndexOf('/')))
@@ -62,6 +64,30 @@ export function cleanAddress(value: string, siteUrl = ''): string {
   return typed
 }
 
+/**
+ * An address on this site in the letters its pages use: slugs and anchors are plain a to z, so `/pocałunek-łez#zespół`
+ * can only mean `/pocalunek-lez#zespol`. A file keeps its name, a query its text, and letters with no plain form stay.
+ */
+function plainAddress(to: string): string {
+  const [, path = '', query = '', anchor = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(to) ?? []
+  const typed = decoded(path)
+  const plain = isFile(typed) || isAscii(typed) ? path : typed.split('/').map(plainPart).join('/')
+  const hash = decoded(anchor.slice(1))
+  return `${normalizePath(plain)}${query}${isAscii(hash) ? anchor : `#${plainPart(hash)}`}`
+}
+
+const isAscii = (value: string): boolean => !/[^\p{ASCII}]/u.test(value)
+const plainPart = (part: string): string => (isAscii(part) ? part : slugifyAnchor(part) || part)
+
+/** A link copied from the address bar has `%C5%82` for `ł`. */
+function decoded(value: string): string {
+  try {
+    return decodeURI(value)
+  } catch {
+    return value
+  }
+}
+
 const fromSchema = z
   .string()
   .trim()
@@ -81,11 +107,8 @@ const toSchema = z
     },
     { message: 'Use an address on this site, such as /new-page, or a whole link starting with https://.' },
   )
-  .transform((to) => {
-    if (!isInternal(to)) return to
-    const path = to.replace(/[?#].*$/, '')
-    return `${normalizePath(path)}${to.slice(path.length)}`
-  })
+  // A link elsewhere stays as typed: other letters there are another address.
+  .transform((to) => (isInternal(to) ? plainAddress(to) : to))
 
 const statusSchema = z.union(REDIRECT_STATUSES.map((status) => z.literal(status)))
 const dateSchema = z.iso.datetime({ offset: true }).optional()

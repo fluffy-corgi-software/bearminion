@@ -110,7 +110,7 @@ The command ends with what is left to do outside the repository: the GitHub App,
 npx bearminion add redirects
 ```
 
-Writes `vercel.ts`, so Vercel answers the [redirects](redirects.md) made in the editor itself instead of showing a page that sends visitors on. New sites have the file already. It never touches a Vercel config you have: it then shows what to add to it. On Netlify and Cloudflare there is nothing to add.
+Writes `vercel.ts`, so Vercel answers the [redirects](redirects.md) made in the editor itself instead of showing a page that sends visitors on. New sites have the file already. The untouched file of an earlier release is replaced with the current one. It never touches a Vercel config of your own: it then shows what to add to it. On Netlify and Cloudflare there is nothing to add.
 
 ## Add a content type
 

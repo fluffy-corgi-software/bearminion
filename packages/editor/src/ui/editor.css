@@ -4252,6 +4252,9 @@ details[open] > summary .bm-chevron {
   flex-direction: column;
   gap: 16px;
 }
+.bm-redirect-form input[aria-invalid="true"] {
+  border-color: var(--bm-danger);
+}
 .bm-redirect-form .bm-actions {
   padding-top: 16px;
   border-top: 1px solid var(--bm-divider);
