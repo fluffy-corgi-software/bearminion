@@ -14,7 +14,7 @@ import {
   statusCounts,
 } from '../../shell.js'
 import { publicPath } from '../../public-path.js'
-import { cleanAddress } from '../../redirects.js'
+import { cleanAddress, toSchema } from '../../redirects.js'
 import { TranslationCell } from './languages.js'
 import { createEntry, deleteEntry, getEntry, putEntry } from '../api-client.js'
 import { ConfirmDialog, FormDialog } from '../dialogs/dialog.js'
@@ -521,11 +521,18 @@ function DeleteDialog({
 
   async function confirm() {
     if (busy) return
-    const target = cleanAddress(to, text(doc.site.peek()?.url))
-    if (redirect && target === '') {
+    const typed = cleanAddress(to, text(doc.site.peek()?.url))
+    if (redirect && typed === '') {
       setError('Enter the address to send visitors to, or untick the redirect.')
       return
     }
+    // Checked here first, as on the Redirects screen, and compared below in the form it is stored in.
+    const checked = toSchema.safeParse(typed)
+    if (redirect && !checked.success) {
+      setError(checked.error.issues[0]?.message ?? 'Not an address.')
+      return
+    }
+    const target = checked.data ?? ''
     // Deleted with the rest a moment later, when the server has already agreed to the first.
     const path = target.replace(/[?#].*$/, '')
     if (redirect && items.some((item) => publicPath(documentHref(item)) === publicPath(path))) {

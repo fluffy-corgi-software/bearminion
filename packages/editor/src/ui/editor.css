@@ -4252,7 +4252,7 @@ details[open] > summary .bm-chevron {
   flex-direction: column;
   gap: 16px;
 }
-.bm-redirect-form input[aria-invalid="true"] {
+:is(.bm-redirect-form, .bm-delete-redirect) input[aria-invalid="true"] {
   border-color: var(--bm-danger);
 }
 .bm-redirect-form .bm-actions {

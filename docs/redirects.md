@@ -15,7 +15,7 @@ Redirects are rows of an old address and where it goes now. Editors manage them 
 
 You can paste a whole link to your own site: the domain is dropped.
 
-**To** on your own site is kept in the letters your slugs use: `/pocałunek-łez` becomes `/pocalunek-lez`, `/straße` becomes `/strasse`. A link to another site stays as you typed it, since there the plain letters would be another page. So does the name of a file.
+The address you give when deleting a page follows the same rules. **To** on your own site is kept in the letters your slugs use: `/pocałunek-łez` becomes `/pocalunek-lez`, `/straße` becomes `/strasse`. A link to another site stays as you typed it, since there the plain letters would be another page. So does the name of a file.
 
 ## Permanent or temporary
 

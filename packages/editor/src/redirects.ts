@@ -96,7 +96,8 @@ const fromSchema = z
     message: 'Use an address on this site, such as /old-page: letters, digits, dots, hyphens and slashes.',
   })
 
-const toSchema = z
+/** Where a redirect leads, as a person typed it. Gives it back as it is stored. */
+export const toSchema = z
   .string()
   .trim()
   .refine(

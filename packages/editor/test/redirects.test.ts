@@ -330,6 +330,15 @@ describe('deleting', () => {
     expect(has(context, 'redirects.json')).toBe(false)
   })
 
+  it.each([
+    ['https://pl.wikipedia.org/wiki/Łódź', 'https://pl.wikipedia.org/wiki/Łódź'],
+    ['/téam', '/team'],
+  ])('takes %s as the Redirects screen does', async (to, stored) => {
+    const context = seed()
+    expect((await call(context, 'DELETE', `/pages/about?redirect=${encodeURIComponent(to)}`)).status).toBe(200)
+    expect(loadContent(context.contentDir, model).redirects).toMatchObject(rows(['/about', stored]))
+  })
+
   it('uses the address of the entry in its type and language', async () => {
     const context = seed()
     expect((await call(context, 'DELETE', '/types/blog/entries/first?redirect=%2Fblog')).status).toBe(200)
