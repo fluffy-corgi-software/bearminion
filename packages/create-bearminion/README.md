@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  The BearMinion for the bare minimum. Create a website you edit by clicking on it: no database to patch at 3 AM, no admin panel, no server.<br />
+  The BearMinion for the bare minimum. Create an Astro site with visual editing built in: click any text on the page and type. No database to patch at 3 AM, no admin panel, no server.<br />
   Built on <a href="https://astro.build">Astro</a>.
 </p>
 

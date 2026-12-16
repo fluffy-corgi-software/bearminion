@@ -1,7 +1,7 @@
 {
   "name": "bearminion",
   "version": "1.30.0",
-  "description": "Git-based CMS for Astro. Click to edit on the page, save JSON to your repo. Start with npm create bearminion.",
+  "description": "Git-based CMS for Astro with visual editing. Click any text on the page, type, and save JSON to your repo. Start with npm create bearminion.",
   "license": "MIT",
   "author": "Jakub Lange",
   "homepage": "https://bearminion.com",
@@ -21,6 +21,7 @@
     "git-cms",
     "headless-cms",
     "visual-editor",
+    "visual-editing",
     "static-site"
   ],
   "engines": {
