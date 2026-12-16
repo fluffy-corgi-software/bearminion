@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { RedirectDelivery, RedirectList } from '../../api-types.js'
 import { publicPath } from '../../public-path.js'
-import { cleanAddress, DEFAULT_REDIRECT_STATUS, isTemporary, type RedirectStatus } from '../../redirects.js'
+import { cleanAddress, DEFAULT_REDIRECT_STATUS, isTemporary, redirectInputSchema, type RedirectStatus } from '../../redirects.js'
 import {
   DEFAULT_REDIRECT_SORT,
   filterRedirects,
@@ -428,6 +428,14 @@ function RedirectDialog({
         ...(values.from === '' ? { from: 'Enter the old address.' } : {}),
         ...(values.to === '' ? { to: 'Enter where it goes.' } : {}),
       })
+      return
+    }
+    // The server checks the same, and what only it knows. This answers at once, where a save online takes seconds.
+    const checked = redirectInputSchema.safeParse(values)
+    if (!checked.success) {
+      const of = (field: string) => checked.error.issues.find((issue) => issue.path[0] === field)?.message
+      const [fromIssue, toIssue] = [of('from'), of('to')]
+      setErrors({ ...(fromIssue ? { from: fromIssue } : {}), ...(toIssue ? { to: toIssue } : {}) })
       return
     }
     setBusy(true)

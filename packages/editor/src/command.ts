@@ -448,7 +448,7 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
 /** Hosts whose `_redirects` the build writes by itself. */
 const REDIRECTS_BUILT_IN = ['netlify', 'cloudflare']
 
-/** `add redirects`: one new file, never over an existing Vercel config, so there is nothing to ask before. */
+/** `add redirects`: one new file, never over a Vercel config the site has edited, so there is nothing to ask before. */
 function runAddRedirects(root: string, names: string[], values: Values, io: Io): number {
   const { log } = io
   const answer = (ok: boolean, message: string, code: number, written: string[] = []) => {
@@ -465,8 +465,9 @@ function runAddRedirects(root: string, names: string[], values: Values, io: Io):
   }
   if (!fs.existsSync(path.join(root, 'package.json'))) return answer(false, "Run this in the site's folder, where its package.json is.", 1)
   const existing = vercelConfig(root)
-  if (existing?.redirects) return answer(true, `Nothing to write: ${existing.file} already hands the redirects to Vercel.`, 0)
-  if (existing) {
+  if (existing?.redirects && !existing.outdated)
+    return answer(true, `Nothing to write: ${existing.file} already hands the redirects to Vercel.`, 0)
+  if (existing && !existing.outdated) {
     return answer(
       false,
       `This site has its own ${existing.file}, and Vercel reads one config only. Nothing was written. ` +
@@ -474,11 +475,11 @@ function runAddRedirects(root: string, names: string[], values: Values, io: Io):
       1,
     )
   }
-  if (values['dry-run']) return answer(true, `Would write ${VERCEL_FILE}.`, 0)
+  if (values['dry-run']) return answer(true, `Would ${existing ? 'update' : 'write'} ${VERCEL_FILE}.`, 0)
   fs.writeFileSync(path.join(root, VERCEL_FILE), VERCEL_SOURCE)
   return answer(
     true,
-    `Wrote ${VERCEL_FILE}. Commit it: from the next deploy Vercel answers old addresses with the type chosen in the editor.`,
+    `${existing ? 'Updated' : 'Wrote'} ${VERCEL_FILE}. Commit it: from the next deploy Vercel answers old addresses with the type chosen in the editor.`,
     0,
     [VERCEL_FILE],
   )

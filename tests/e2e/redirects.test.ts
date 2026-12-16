@@ -87,6 +87,17 @@ describe('redirects', () => {
     await dialog.getByRole('button', { name: 'Save' }).click()
     await dialog.getByText('There is no published page at /nope.').waitFor()
     expect(redirects()).toEqual([])
+    // What is no address at all is refused on the spot, without asking the server.
+    let asked = 0
+    page.on('request', (request) => (asked += request.method() === 'POST' && request.url().includes('/redirects') ? 1 : 0))
+    await to.fill('https://shop.example.org/a b')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await dialog.getByText('or a whole link starting with https://').waitFor()
+    expect([asked, await to.getAttribute('aria-invalid')]).toEqual([0, 'true'])
+    const border = () => to.evaluate((input) => getComputedStyle(input).borderTopColor)
+    const marked = await border()
+    await to.fill('/')
+    await expect.poll(border).not.toBe(marked)
     // The list narrows by title; drafts are not in it.
     await to.fill('the ')
     await expect.poll(() => dialog.getByRole('option').allTextContents()).toEqual(['The news/news/', 'The offer/offer/'])
@@ -167,7 +178,23 @@ describe('redirects', () => {
     await dialog.getByRole('button', { name: 'Delete and redirect' }).click()
     await dialog.getByText('There is no published page at /nope.').waitFor()
     expect(exists('content/pages/offer.json')).toBe(true)
-    await dialog.getByRole('combobox').fill('/about/')
+    // No address at all is refused without asking the server, and the field is marked.
+    let asked = 0
+    page.on('request', (request) => (asked += request.method() === 'DELETE' ? 1 : 0))
+    const to = dialog.getByRole('combobox')
+    const border = () => to.evaluate((input) => getComputedStyle(input).borderTopColor)
+    await to.fill('https://shop.example.org/a b')
+    await dialog.getByRole('button', { name: 'Delete and redirect' }).click()
+    await dialog.getByText('or a whole link starting with https://').waitFor()
+    const marked = await border()
+    // The page being deleted, spelled with an accent, is still that page.
+    await to.fill('/óffer')
+    await expect.poll(border).not.toBe(marked)
+    await dialog.getByRole('button', { name: 'Delete and redirect' }).click()
+    await dialog.getByText('That is the address being deleted.').waitFor()
+    expect(asked).toBe(0)
+    // A whole link to the site itself, as pasted from the address bar.
+    await to.fill('https://example.com/about/')
     await dialog.getByRole('button', { name: 'Delete and redirect' }).click()
     await expect.poll(redirects).toEqual([
       { from: '/summer-2024', to: '/about' },

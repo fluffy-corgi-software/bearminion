@@ -15,6 +15,8 @@ Redirects are rows of an old address and where it goes now. Editors manage them 
 
 You can paste a whole link to your own site: the domain is dropped.
 
+The address you give when deleting a page follows the same rules. **To** on your own site is kept in the letters your slugs use: `/pocałunek-łez` becomes `/pocalunek-lez`, `/straße` becomes `/strasse`. A link to another site stays as you typed it, since there the plain letters would be another page. So does the name of a file.
+
 ## Permanent or temporary
 
 **Type** in the dialog, `307` for a new redirect unless you choose another:
@@ -36,6 +38,7 @@ The editor refuses a row that cannot work, and says why:
 
 - **From** is a published page. A page always wins over a redirect from its address.
 - **To** is an address on this site with no published page, a draft included. Links elsewhere and files (`/menu.pdf`) are not checked.
+- **To** is neither an address starting with `/` nor a whole `http://` or `https://` link, or has a space, a quote or a control character in it. Those are refused on the spot, with the field marked.
 - Two rows have the same **From**, with or without a trailing slash, or rows lead back to themselves.
 
 Chains are shortened: with `/a` to `/b` and `/b` to `/c`, the list becomes `/a` to `/c` and `/b` to `/c`. When a page moves, rows that led to it follow. When it is deleted without a redirect, they go with it.
@@ -65,7 +68,7 @@ A redirect is an answer from a server: "that moved, go there". A static site is 
 | --- | --- | --- |
 | Netlify | Nothing | A real redirect |
 | Cloudflare | Nothing | A real redirect |
-| Vercel | New sites: nothing. A site made before 1.30: run the command below once | A real redirect |
+| Vercel | New sites: nothing. A site made before 1.30.1: run the command below once | A real redirect |
 | nginx | Include one file | A real redirect |
 | Anywhere else | Nothing | A short page that sends them on |
 
@@ -83,10 +86,11 @@ Netlify knows `301` and `302` only, so a `308` is published there as `301` and a
 npx bearminion add redirects
 ```
 
-It writes `vercel.ts`, which new sites have from the start. Commit it. Vercel reads the file before each build and takes the list from `content/redirects.json`, up to 2048 redirects. What does not fit gets a page.
+It writes `vercel.ts`, which new sites have from the start, or replaces the one 1.30.0 wrote if you have not edited it. Commit it. Vercel reads the file before each build and takes the list from `content/redirects.json`, up to 2048 redirects. What does not fit gets a page.
 
 - Vercel reads one config only. If the site has a `vercel.json`, the command writes nothing and shows what to put in a `vercel.ts` with your settings.
 - The file runs before the site's packages are installed, so it can import from Node only. An `import` from `bearminion` there stops the deploy.
+- Vercel reads `:name` and `(…)` in an address as a pattern. In a path the file writes their codes (`Help%3AContents`), which open the same page. A redirect with them in its query (`?t=10:30`) gets a page instead.
 - It leaves out an old address where a page is again. The [online editor's](hosted-editor.md) project, which builds from the same repository, redirects nothing.
 
 ### nginx

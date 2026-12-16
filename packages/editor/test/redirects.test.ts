@@ -64,8 +64,27 @@ describe('a row', () => {
     '/a{b}',
     'https://',
     'https://x.com/\\a',
+    '/a\u0000b',
+    'https://x.com/a\u001b',
+    'https://x.com/a\u007f',
   ])('refuses the new address %s', (to) => {
     expect(parse('/old', to).success).toBe(false)
+  })
+
+  it.each([
+    ['/pocałunek-łez', '/pocalunek-lez'],
+    ['/Kraków/Łódź/?q=łza#Zespół', '/krakow/lodz?q=łza#zespol'],
+    ['/stra%C3%9Fe#caf%C3%A9', '/strasse#cafe'],
+    ['/smørrebrød', '/smorrebrod'],
+    // ASCII stays as typed, and so do a file's name and letters with no plain form.
+    ['/Team?x=1#A:b', '/Team?x=1#A:b'],
+    ['/a%zz', '/a%zz'],
+    ['/pliki/łódź.pdf', '/pliki/łódź.pdf'],
+    ['/страница', '/страница'],
+    // Elsewhere `Lodz` is another page.
+    ['https://pl.wikipedia.org/wiki/Łódź', 'https://pl.wikipedia.org/wiki/Łódź'],
+  ])('keeps the new address %s as %s', (to, kept) => {
+    expect(parse('/old', to).data?.redirects).toEqual(rows(['/old', kept]))
   })
 
   it('is the only one for its old address, with or without a slash', () => {
@@ -311,6 +330,15 @@ describe('deleting', () => {
     expect(has(context, 'redirects.json')).toBe(false)
   })
 
+  it.each([
+    ['https://pl.wikipedia.org/wiki/Łódź', 'https://pl.wikipedia.org/wiki/Łódź'],
+    ['/téam', '/team'],
+  ])('takes %s as the Redirects screen does', async (to, stored) => {
+    const context = seed()
+    expect((await call(context, 'DELETE', `/pages/about?redirect=${encodeURIComponent(to)}`)).status).toBe(200)
+    expect(loadContent(context.contentDir, model).redirects).toMatchObject(rows(['/about', stored]))
+  })
+
   it('uses the address of the entry in its type and language', async () => {
     const context = seed()
     expect((await call(context, 'DELETE', '/types/blog/entries/first?redirect=%2Fblog')).status).toBe(200)
@@ -486,6 +514,17 @@ describe('real redirects from the host', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(VERCEL_SOURCE)
     expect(redirectDelivery(root, {})).toBe('ready')
     expect(await add()).toEqual([0, expect.stringContaining('Nothing to write')])
+    // The file 1.30.0 wrote is replaced; one the site has edited is not.
+    const earlier = fs.readFileSync(path.resolve(import.meta.dirname, 'fixtures/vercel-1.30.0.txt'), 'utf8')
+    fs.writeFileSync(file, earlier)
+    expect(redirectDelivery(root, {})).toBe('vercel')
+    expect(await add('--dry-run')).toEqual([0, expect.stringContaining('Would update')])
+    expect(fs.readFileSync(file, 'utf8')).toBe(earlier)
+    expect(await add()).toEqual([0, expect.stringContaining('Updated vercel.ts')])
+    expect(fs.readFileSync(file, 'utf8')).toBe(VERCEL_SOURCE)
+    fs.writeFileSync(file, `${earlier}// mine\n`)
+    expect(await add()).toEqual([0, expect.stringContaining('Nothing to write')])
+    fs.writeFileSync(file, VERCEL_SOURCE)
     expect(await add('--host', 'netlify')).toEqual([0, expect.stringContaining('Nothing to add')])
     expect((await add('--host', 'nginx'))[0]).toBe(1)
     fs.renameSync(file, path.join(root, 'vercel.json'))
@@ -495,7 +534,18 @@ describe('real redirects from the host', () => {
   })
 
   it('gives Vercel every row but those where a page is, from Node alone', async () => {
-    const context = seed([...list, ...rows(['/about', '/team'], ['/blog/first', '/team'], ['/de/kontakt', '/team'], ['/site', '/team'])])
+    const context = seed([
+      ...list,
+      // What Vercel would read as a pattern: its code in a path, no row for a query.
+      ...rows(
+        ['/d', 'https://en.wikipedia.org/wiki/Help:Contents'],
+        ['/e', 'https://en.wikipedia.org/wiki/Bear_(gay_culture)'],
+        ['/f', '/team?t=10:30'],
+        ['/g', 'https://example.com/?q=a%3Ab'],
+        ['/h', 'https://example.com:8080/x?u=https://a.com#b:c'],
+      ),
+      ...rows(['/about', '/team'], ['/blog/first', '/team'], ['/de/kontakt', '/team'], ['/site', '/team']),
+    ])
     const file = path.join(context.root, 'vercel.mjs')
     const { transformWithOxc } = await import('vite')
     fs.writeFileSync(file, (await transformWithOxc(VERCEL_SOURCE, 'vercel.ts')).code)
@@ -511,6 +561,9 @@ describe('real redirects from the host', () => {
       { source: '/a{/}?', destination: '/team', statusCode: 307 },
       { source: '/b{/}?', destination: '/team', statusCode: 301 },
       { source: '/c{/}?', destination: '/', statusCode: 308 },
+      { source: '/d{/}?', destination: 'https://en.wikipedia.org/wiki/Help%3AContents', statusCode: 301 },
+      { source: '/e{/}?', destination: 'https://en.wikipedia.org/wiki/Bear_%28gay_culture%29', statusCode: 301 },
+      { source: '/h{/}?', destination: 'https://example.com:8080/x?u=https://a.com#b:c', statusCode: 301 },
       { source: '/site{/}?', destination: '/team', statusCode: 301 },
     ])
     expect(load({ BEARMINION_REPO: 'acme/site' })).toEqual({ redirects: [] })
