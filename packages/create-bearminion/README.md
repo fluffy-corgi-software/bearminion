@@ -13,6 +13,10 @@
   <a href="https://github.com/fluffy-corgi-software/bearminion/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-169717" alt="MIT license" /></a>
 </p>
 
+<p align="center">
+  <a href="https://bearminion.com"><img src="https://raw.githubusercontent.com/fluffy-corgi-software/bearminion/main/.github/assets/visual-editing.gif" alt="Visual editing in BearMinion: click the headline and type, add a section, change the brand color, save" width="800" /></a>
+</p>
+
 ## Quick start
 
 You need [Node.js](https://nodejs.org) 22.12 or newer.

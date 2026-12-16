@@ -15,6 +15,10 @@
 
 This package is the engine behind BearMinion. You don't install it on its own: [`npm create bearminion`](https://www.npmjs.com/package/create-bearminion) makes a site with it included.
 
+<p align="center">
+  <a href="https://bearminion.com"><img src="https://raw.githubusercontent.com/fluffy-corgi-software/bearminion/main/.github/assets/visual-editing.gif" alt="Visual editing in BearMinion: click the headline and type, add a section, change the brand color, save" width="800" /></a>
+</p>
+
 ## Quick start
 
 You need [Node.js](https://nodejs.org) 22.12 or newer.
