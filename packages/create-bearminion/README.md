@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  The BearMinion for the bare minimum. Create a website you edit by clicking on it: no database to patch at 3 AM, no admin panel, no server.<br />
+  The BearMinion for the bare minimum. Create an Astro site with visual editing built in: click any text on the page and type. No database to patch at 3 AM, no admin panel, no server.<br />
   Built on <a href="https://astro.build">Astro</a>.
 </p>
 
@@ -11,6 +11,10 @@
   <a href="https://www.npmjs.com/package/create-bearminion"><img src="https://img.shields.io/npm/v/create-bearminion?color=169717" alt="npm version" /></a>
   <a href="https://github.com/fluffy-corgi-software/bearminion/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img src="https://github.com/fluffy-corgi-software/bearminion/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="CI" /></a>
   <a href="https://github.com/fluffy-corgi-software/bearminion/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-169717" alt="MIT license" /></a>
+</p>
+
+<p align="center">
+  <a href="https://bearminion.com"><img src="https://raw.githubusercontent.com/fluffy-corgi-software/bearminion/main/.github/assets/visual-editing.gif" alt="Visual editing in BearMinion: click the headline and type, add a section, change the brand color, save" width="800" /></a>
 </p>
 
 ## Quick start

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  The BearMinion for the bare minimum. A website you edit by clicking on it: no database to patch at 3 AM, no admin panel, no server.<br />
+  The BearMinion for the bare minimum. A git-based CMS for Astro with visual editing: click any text on the page and type. No database to patch at 3 AM, no admin panel, no server.<br />
   Built on <a href="https://astro.build">Astro</a>.
 </p>
 
@@ -14,6 +14,10 @@
 </p>
 
 This package is the engine behind BearMinion. You don't install it on its own: [`npm create bearminion`](https://www.npmjs.com/package/create-bearminion) makes a site with it included.
+
+<p align="center">
+  <a href="https://bearminion.com"><img src="https://raw.githubusercontent.com/fluffy-corgi-software/bearminion/main/.github/assets/visual-editing.gif" alt="Visual editing in BearMinion: click the headline and type, add a section, change the brand color, save" width="800" /></a>
+</p>
 
 ## Quick start
 
