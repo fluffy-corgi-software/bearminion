@@ -2387,7 +2387,10 @@ async function createTranslation(
     const read = await readDocument(context, singleDocument(context, type))
     if (read.response) return read.response
     const copy = withoutKey(withoutKey(retitled(read.document as Entry, type.slug), 'translation'), 'terms')
-    await writeDocuments(translationScope(context), [[fullKey(context, input.locale, type.key), copy]])
+    // A single that was never saved is read as its defaults, which may lack the fields its type requires.
+    const validated = singleDocument(there, type).schema.safeParse(copy)
+    if (!validated.success) return validation(fieldIssues(validated.error))
+    await writeDocuments(translationScope(context), [[fullKey(context, input.locale, type.key), validated.data]])
     return json(201, {
       locale: input.locale,
       slug: type.slug,
