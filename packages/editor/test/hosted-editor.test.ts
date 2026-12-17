@@ -170,6 +170,10 @@ function world(
     advance: (ms: number) => (clock += ms),
     setExpiresIn: (value: number) => (expiresIn = value),
     answerToken: (answer: () => Response) => (tokenAnswer = answer),
+    removePush: (token: string) => {
+      const user = users[token]
+      if (user) user.push = false
+    },
     breakRefresh: () => (refreshWorks = false),
   }
 }
@@ -403,6 +407,18 @@ describe('the editor API behind sign-in', () => {
     expect(renewed).not.toBe(session)
     // The renewed cookie works on its own.
     expect((await call('GET', `${API_PREFIX}/site`, { cookie: renewed ?? '', headers: same })).status).toBe(200)
+  })
+
+  it('signs out a person whose push access was taken away, when the token is renewed', async () => {
+    const { call, signIn, same, advance, removePush, contentTokens, cookiesOf } = world()
+    const { session } = await signIn('tok-ann', undefined, 'ref-ann')
+    removePush('tok-ann-2')
+    const before = contentTokens.length
+    advance(3550 * 1000)
+    const response = await call('GET', `${API_PREFIX}/site`, { cookie: session ?? '', headers: same })
+    expect(response.status).toBe(401)
+    expect(cookiesOf(response).find((cookie) => cookie.startsWith('__Host-bm-session='))).toBeUndefined()
+    expect(contentTokens).toHaveLength(before)
   })
 
   it('shares one renewal between requests that arrive together, since a refresh token works once', async () => {
