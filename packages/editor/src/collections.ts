@@ -1,3 +1,4 @@
+import { SLUG_PATTERN } from './slug-pattern.js'
 import { z, type ZodType } from 'zod'
 import { applyBlocks, type BlockEdit, parseBody, type SourceBlock } from './entry-blocks.js'
 import { EntryError, hasFrontmatter, joinEntry, readFields, setField, splitEntry, removeField } from './entry-source.js'
@@ -43,7 +44,6 @@ export interface Collection {
 }
 
 const TEMPLATE = /^((?:[A-Za-z0-9_.-]+\/)+)\{slug\}(\.mdx?)$/
-const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const FIELD_NAME_RULE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/
 const FORBIDDEN_FIELDS = new Set(['__proto__', 'constructor', 'prototype'])
 
@@ -70,7 +70,7 @@ const imageField = (): ZodType => z.string().meta({ bearminion: 'image' })
 export function resolveCollections(input: Record<string, CollectionOptions> | undefined): Record<string, Collection> {
   const result: Record<string, Collection> = {}
   for (const [id, options] of Object.entries(input ?? {})) {
-    if (!ID.test(id)) throw new Error(`bearminion(): collection id "${id}" must be lowercase kebab-case.`)
+    if (!SLUG_PATTERN.test(id)) throw new Error(`bearminion(): collection id "${id}" must be lowercase kebab-case.`)
     const { dir, ext } = parseTemplate(options.path)
     const schema = typeof options.schema === 'function' ? options.schema({ image: imageField }) : options.schema
     result[id] = {

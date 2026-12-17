@@ -1,3 +1,4 @@
+import { SLUG_PATTERN } from './slug-pattern.js'
 import { z } from 'zod'
 import { textSchema } from './fields.js'
 import { resolveTypes, type ContentTypes, type MultiType, type ResolvedTypes } from './content-types.js'
@@ -62,7 +63,6 @@ export interface ResolvedTaxonomies {
   typesOf(taxonomy: string): readonly { type: MultiType; binding: ResolvedBinding }[]
 }
 
-const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const OPTION_KEYS = new Set(['label', 'hierarchical'])
 /** Ids that would read as a store file, a pull-request scope or an editor route. */
 const RESERVED_IDS = new Set(['site', 'page', 'pages', 'term', 'terms', 'edits', 'uploads', 'translations', 'listing'])
@@ -136,7 +136,7 @@ function build(input: Taxonomies, types: ResolvedTypes): ResolvedTaxonomies {
   const list: Taxonomy[] = []
   for (const [id, options] of Object.entries(input)) {
     const where = `taxonomies.${id}`
-    if (!ID.test(id)) throw new TaxonomiesError(`the taxonomy id "${id}" must be lowercase kebab-case.`)
+    if (!SLUG_PATTERN.test(id)) throw new TaxonomiesError(`the taxonomy id "${id}" must be lowercase kebab-case.`)
     if (RESERVED_IDS.has(id)) throw new TaxonomiesError(`"${id}" cannot be a taxonomy id.`)
     checkTaxonomy(where, options)
     list.push({ id, label: options.label ?? defaultLabel(id), hierarchical: options.hierarchical === true, dir: `${TAXONOMIES_DIR}/${id}` })

@@ -1,9 +1,9 @@
+import { SLUG_PATTERN } from './slug-pattern.js'
 /*
  * How a content type binds a taxonomy: the `taxonomies` option of `multi()`. Apart from `taxonomies.ts` so that
  * `content-types.ts` can check bindings without importing the module that resolves taxonomies from types.
  */
 
-const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const BINDING_KEYS = new Set(['required', 'multiple', 'archive', 'noindex'])
 
 export class TaxonomiesError extends Error {
@@ -66,7 +66,7 @@ export function resolveBindings(
     }
     const archive = binding.archive
     if (archive !== undefined) {
-      if (typeof archive !== 'string' || !ID.test(archive)) {
+      if (typeof archive !== 'string' || !SLUG_PATTERN.test(archive)) {
         throw new TaxonomiesError(`${at}.archive must be one lowercase kebab-case segment, like "category".`)
       }
       if (type.isPages) {

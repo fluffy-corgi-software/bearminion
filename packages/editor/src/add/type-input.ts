@@ -1,3 +1,4 @@
+import { SLUG_PATTERN } from '../slug-pattern.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import {
@@ -99,7 +100,7 @@ export function specFromFlags(id: string, flags: TypeFlags): TypeSpec | string {
 
 /** Why `id` cannot be a new type of the site at `root`, or undefined. */
 export function idProblem(root: string, id: string): string | undefined {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return `The type id "${id}" must be lowercase kebab-case: news, case-studies.`
+  if (!SLUG_PATTERN.test(id)) return `The type id "${id}" must be lowercase kebab-case: news, case-studies.`
   const file = `${TYPES_DIR}/${id}.ts`
   const problem = specProblem({ id, kind: 'single', path: `/${id}`, fields: [], listing: false })
   if (problem) return problem

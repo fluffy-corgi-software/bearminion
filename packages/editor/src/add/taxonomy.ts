@@ -1,3 +1,4 @@
+import { SLUG_PATTERN } from '../slug-pattern.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { CONTENT_MODEL_PATH, TYPES_DIR, TYPES_INDEX, afterLastImport, linkContentModel, typesIndexSource, variableName } from './type.js'
@@ -46,14 +47,13 @@ export interface TaxonomyPlan {
   next: string[]
 }
 
-const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const RESERVED = new Set(['site', 'page', 'pages', 'term', 'terms', 'edits', 'uploads', 'translations', 'listing'])
 const quote = (value: string) => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`
 const key = (id: string) => (variableName(id) === id ? id : quote(id))
 
 /** Why `id` cannot be a taxonomy, or undefined. */
 export function taxonomyIdProblem(id: string): string | undefined {
-  if (!ID.test(id)) return `"${id}" is not a taxonomy id. Use lowercase kebab-case, like categories or event-types.`
+  if (!SLUG_PATTERN.test(id)) return `"${id}" is not a taxonomy id. Use lowercase kebab-case, like categories or event-types.`
   if (RESERVED.has(id)) return `"${id}" cannot be a taxonomy id: the editor uses it.`
   return undefined
 }
@@ -86,7 +86,8 @@ export function bindingProblem(root: string, binding: BindingSpec, taxonomy?: st
     return 'The built-in pages have no listing, so their terms cannot have archive pages. Leave out --archive.'
   }
   if (binding.archive !== undefined) {
-    if (!ID.test(binding.archive)) return `--archive takes one lowercase kebab-case segment, like category. "${binding.archive}" is not.`
+    if (!SLUG_PATTERN.test(binding.archive))
+      return `--archive takes one lowercase kebab-case segment, like category. "${binding.archive}" is not.`
     if (binding.archive === 'page') return '"page" is where the listing\'s page numbers live. Pick another segment.'
     // Another taxonomy of the type already has its archives there: the content model would refuse the second.
     const source = binding.type === 'pages' ? undefined : readType(root, binding.type)

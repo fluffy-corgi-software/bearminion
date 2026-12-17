@@ -1,3 +1,4 @@
+import { SLUG_PATTERN } from './slug-pattern.js'
 import { z } from 'zod'
 import { textSchema } from './fields.js'
 import type { SectionRegistry } from './model.js'
@@ -176,9 +177,9 @@ export interface ResolvedTypes {
   get(id: string): ContentType | undefined
 }
 
-const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const PATH = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)\/\{slug\}$/
-const SINGLE_PATH = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)$/
+const SLUG = SLUG_PATTERN.source.slice(1, -1)
+const PATH = new RegExp(`^/(${SLUG})/\\{slug\\}$`)
+const SINGLE_PATH = new RegExp(`^/(${SLUG})$`)
 const PAGES_PATH = '/{slug}'
 /** Ids that would be mistaken for a built-in type, a store file, a pull-request scope or one of the editor's own collections. */
 const RESERVED_IDS = new Set([
@@ -393,7 +394,7 @@ function checkOptions(where: string, options: TypeOptions): void {
     if (perPage !== undefined && (!Number.isInteger(perPage) || perPage < 1 || perPage > MAX_PER_PAGE)) {
       throw new TypesError(`${where}: listing.perPage must be a whole number from 1 to ${MAX_PER_PAGE}.`)
     }
-    if (listing.slug !== undefined && (typeof listing.slug !== 'string' || !ID.test(listing.slug))) {
+    if (listing.slug !== undefined && (typeof listing.slug !== 'string' || !SLUG_PATTERN.test(listing.slug))) {
       throw new TypesError(`${where}: listing.slug must be one lowercase kebab-case segment, like "news".`)
     }
   }
@@ -522,7 +523,7 @@ function build(input: ContentTypes, pageRules: { rename: boolean; delete: boolea
   for (const [id, options] of Object.entries(input)) {
     if (id === PAGES_TYPE) continue
     const where = `types.${id}`
-    if (!ID.test(id)) throw new TypesError(`the type id "${id}" must be lowercase kebab-case.`)
+    if (!SLUG_PATTERN.test(id)) throw new TypesError(`the type id "${id}" must be lowercase kebab-case.`)
     if (RESERVED_IDS.has(id)) {
       const builtInNote = id === HOME_TYPE || id === NOT_FOUND_TYPE ? ' It is built in and has no options.' : ''
       throw new TypesError(`"${id}" cannot be a type id.${builtInNote}`)

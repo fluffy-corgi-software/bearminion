@@ -1,3 +1,4 @@
+import { SLUG_PATTERN } from './slug-pattern.js'
 import { z } from 'zod'
 import { fontMarks, markHasStyle, marksFromEmphasis, marksOverlap, weightMarks, type TextMark } from './marks.js'
 import { buttonStyles, tones } from './section-options.js'
@@ -32,7 +33,7 @@ export const imageSchema = z
   .strict()
 
 /** HTML id for a button or link. Same slug shape as a section anchor. */
-export const htmlIdSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'ID must be a lowercase slug')
+export const htmlIdSchema = z.string().regex(SLUG_PATTERN, 'ID must be a lowercase slug')
 
 /** Optional analytics token rendered as `data-analytics`. */
 export const trackingIdSchema = z
