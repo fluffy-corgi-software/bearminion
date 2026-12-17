@@ -148,6 +148,7 @@ The [integration guide](integration.md#sign-in-createhostededitor) is the refere
 
 - **Changed the site's code?** The editor deployment draws pages with the components in its own build, so it has to rebuild when components or styles change. Vercel does that on every push, like the public project. Content edits need no rebuild of the editor: it reads content from the repository on each request.
 - **Updated `bearminion`?** Run `npx bearminion@latest add hosted` again. `npm update` moves the library but not the starter files copied into your site; the command updates the ones the editor needs and leaves files you changed alone. See [Keeping the site's files current](integration.md#keeping-the-sites-files-current).
+- **"Sign-in failed"?** The page says which of three things happened. GitHub refused the app: check the client id, the client secret and the callback URL; GitHub's own code, such as `incorrect_client_credentials`, is in the server log. The sign-in code expired or was used already: start again. GitHub could not be reached: try again in a moment.
 - **A page answers "This page could not be drawn"?** The content in the repository does not render, usually after a hand edit. The page says why and still carries the editor, so you can fix it there.
 
 ## Limits to know before you rely on it

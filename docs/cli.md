@@ -158,7 +158,7 @@ npx bearminion add locale de                 # declare German, copy the home and
 npx bearminion add locale --files-only       # only bring the site's files up to date
 ```
 
-`add locale` adds one language: any lowercase tag, such as `de`, `fr` or `pt-br`. It declares the languages in `src/lib/content-model.ts` with `defineLocales` (the site's own language first, from `lang` in `content/site.json`), copies the home page to `content/<code>/pages/` as a draft and the 404 page next to it, and copies `src/i18n/en.json` to `src/i18n/<code>.json` to translate. A content model of another shape is left alone and gets the lines to add. Before writing, it checks that the code is a language tag Node knows (`--force` takes one it does not), is not the site's language, and that no page or content type has its address (`/de`, `content/de/`).
+`add locale` adds one language: any lowercase tag, such as `de`, `fr` or `pt-br`. It declares the languages in `src/lib/content-model.ts` with `defineLocales` (the site's own language first, from `lang` in `content/site.json`), copies the home page to `content/<code>/pages/` as a draft and the 404 page next to it, and copies `src/i18n/en.json` to `src/i18n/<code>.json` to translate. A content model of another shape is left alone and gets the lines to add. Before writing, it checks that the code is a language tag Node knows (`--force` takes one it does not), is not the site's language, and that no page or content type has its address (`/de`, `content/de/`). It stops when `content/site.json` cannot be read, because the site's own language would be a guess.
 
 First it brings the starter's files that publish more than one language up to this release, as for content types: the page route, the content readers, `Base.astro`, the header, footer and mobile menu, `Seo.astro`, `LanguageSwitcher.astro`, `src/lib/i18n.ts` and `src/i18n/en.json`. `--files-only` does that alone. A site with no languages builds the same pages before and after. Your `astro.config.ts` is never edited; the command tells you when its sitemap has no alternates yet. `status` lists the declared languages. More in [Locales](locales.md).
 
@@ -243,7 +243,7 @@ The starter and `bearminion` ship together, in one numbered release, and `create
 
 ## The lock file
 
-`bearminion.lock.json` sits in the site's root and is committed with it. For each file `add` handles it records the release the file came from and its hash. A new site starts with one. `add` keeps it up to date and creates it when a site has none; it is how `add` and `status` tell a file you left alone from one you changed, even when the release it came from is not in the history this version of `bearminion` carries.
+`bearminion.lock.json` sits in the site's root and is committed with it. For each file `add` handles it records the release the file came from and its hash. A new site starts with one. `add` keeps it up to date and creates it when a site has none; it is how `add` and `status` tell a file you left alone from one you changed, even when the release it came from is not in the history this version of `bearminion` carries. A lock file that is damaged, or that a newer `bearminion` wrote, stops both with the reason; restore it from git, or update the package.
 
 Do not edit it by hand. Delete it and the next `add` writes a new one for the files it touches.
 
