@@ -12,7 +12,7 @@ import {
 } from '../image-layout.js'
 import { Icon } from './icons.js'
 import { draftImageUsages } from '../asset-paths.js'
-import { deleteImage, uploadImage } from './api-client.js'
+import { deleteImage, isFileMissing, uploadImage } from './api-client.js'
 import { getUploadRules, prepareImage } from './prepare-image.js'
 import { formatBytes } from '../upload-rules.js'
 import { ScrollLock } from './scroll-lock.js'
@@ -78,13 +78,9 @@ function useMissingFile(src: string): boolean {
       return
     }
     let current = true
-    fetch(url, { method: 'HEAD', cache: 'no-store' })
-      .then((response) => {
-        if (current) setMissing(response.status === 404)
-      })
-      .catch(() => {
-        if (current) setMissing(false)
-      })
+    void isFileMissing(url).then((gone) => {
+      if (current) setMissing(gone)
+    })
     return () => {
       current = false
     }

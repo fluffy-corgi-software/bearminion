@@ -142,6 +142,18 @@ export function uploadImage(file: File) {
   return request<UploadedImage>('/images', { method: 'POST', body })
 }
 
+/**
+ * True when the dev server, or the hosted editor, has no file behind a local image's preview address. Anything else,
+ * no answer included, is not "missing".
+ */
+export async function isFileMissing(previewUrl: string): Promise<boolean> {
+  try {
+    return (await fetch(previewUrl, { method: 'HEAD', cache: 'no-store' })).status === 404
+  } catch {
+    return false
+  }
+}
+
 export const getVideos = () => request<{ videos: UploadedVideo[]; maxBytes: number }>('/videos')
 export const deleteVideo = (filename: string) =>
   request<{ deleted: true; filename: string }>(`/videos/${segment(filename)}`, { method: 'DELETE' })
