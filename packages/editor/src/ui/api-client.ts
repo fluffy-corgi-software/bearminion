@@ -6,10 +6,10 @@ import type {
   ContentTypeInfo,
   TaxonomyInfo,
   TermInfo,
-  CreatePageRequest,
   DocumentAt,
   EntryListItem,
   GitInfo,
+  CreateEntryRequest,
   PageListItem,
   RedirectList,
   RestoreResult,
@@ -101,7 +101,7 @@ export const getTypes = () => request<{ types: ContentTypeInfo[] }>('/types')
 export const getEntries = (type: string) => request<{ entries: EntryListItem[] }>(`/types/${segment(type)}/entries`)
 /** Where the entries of a type are created and deleted. Pages keep their own route. */
 const entriesPath = (type: string) => (type === 'pages' ? '/pages' : `/types/${segment(type)}/entries`)
-export const createEntry = (type: string, body: CreatePageRequest) => request<PageDraft>(entriesPath(type), sendJson('POST', body))
+export const createEntry = (type: string, body: CreateEntryRequest) => request<PageDraft>(entriesPath(type), sendJson('POST', body))
 /** One entry (or page) as stored, and the whole of it written back: what a change of status from a list goes through. */
 export const getEntry = (type: string, slug: string) => request<PageDraft>(`${entriesPath(type)}/${segment(slug)}`)
 export const putEntry = (type: string, slug: string, page: PageDraft) =>

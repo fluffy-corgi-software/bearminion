@@ -1,3 +1,4 @@
+import { createEntryBodySchema, type CreateEntryRequest } from './create-entry.js'
 import { z } from 'zod'
 import {
   type Collection,
@@ -1169,7 +1170,7 @@ async function putPage(request: Request, context: EditorContext, slug: string, t
 async function createPage(request: Request, baseContext: EditorContext, type: MultiType): Promise<Response> {
   const body = await readJsonBody(request)
   if (body.response) return body.response
-  const parsed = createPageSchema.safeParse(body.value)
+  const parsed = createEntryBodySchema.safeParse(body.value)
   if (!parsed.success) return validation(fieldIssues(parsed.error))
   const slug = parsed.data.slug
   const context = scoped(baseContext, entryScope(type, slug))
@@ -2934,30 +2935,6 @@ async function postImage(request: Request, context: EditorContext): Promise<Resp
   }
 }
 
-const createPageSchema = z
-  .object({
-    slug: z.string(),
-    title: z.string(),
-    template: z.string().min(1).optional(),
-    /** The entry's own fields, for a type that declares them. */
-    fields: z.record(z.string(), z.unknown()).optional(),
-    /** `draft` starts the entry as a draft. Absent: published, as before. */
-    status: z.enum(['published', 'draft']).optional(),
-  })
-  .strict()
-  .superRefine((value, ctx) => {
-    if (readSlug(value.slug) === null) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Slug must be lowercase kebab-case (the home page uses "index")',
-        path: ['slug'],
-      })
-    }
-    if (value.title.trim() === '') {
-      ctx.addIssue({ code: 'custom', message: 'Title is required', path: ['title'] })
-    }
-  })
-
 const renameSchema = z
   .object({
     slug: z.string(),
@@ -2999,7 +2976,7 @@ function pageFromSection(
 }
 
 function draftPage(
-  input: { slug: string; title: string; template?: string; fields?: Record<string, unknown>; status?: 'published' | 'draft' },
+  input: CreateEntryRequest,
   pages: readonly StoredPage[],
   registry: SectionRegistry,
   type: MultiType,
