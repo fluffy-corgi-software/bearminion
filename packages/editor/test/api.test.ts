@@ -610,8 +610,13 @@ describe('editor API', () => {
     const saved = (await uploaded.json()) as { filename: string }
     const missing = await call(context, 'DELETE', `${API_PREFIX}/images/nope.png`)
     expect(missing.status).toBe(404)
-    const traversal = await call(context, 'DELETE', `${API_PREFIX}/images/..%2Fsite.json`)
+    const outside = path.join(context.uploadsDir, '..', 'logo.png')
+    fs.writeFileSync(outside, PNG)
+    const traversal = await call(context, 'DELETE', `${API_PREFIX}/images/..%2Flogo.png`)
     expect(traversal.status).toBe(404)
+    // The store is asked directly too: the API only passes on names from its own list.
+    for (const name of ['../logo.png', outside]) expect(await context.store.uploads.remove(name)).toBe(false)
+    expect(fs.existsSync(outside)).toBe(true)
     const wrongMethod = await call(context, 'GET', `${API_PREFIX}/images/${saved.filename}`)
     expect(wrongMethod.status).toBe(405)
     const removed = await call(context, 'DELETE', `${API_PREFIX}/images/${saved.filename}`)

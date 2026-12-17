@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, unlink } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -47,6 +47,16 @@ describe('video files', () => {
   let root = ''
   afterEach(async () => {
     if (root) await rm(root, { recursive: true, force: true })
+  })
+
+  it('deletes nothing outside its folder', async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'bm-video-'))
+    const videosDir = path.join(root, 'public', 'videos')
+    await mkdir(videosDir, { recursive: true })
+    const outside = path.join(root, 'public', 'intro.mp4')
+    await writeFile(outside, MP4)
+    for (const name of ['../intro.mp4', outside]) expect(await deleteVideo(videosDir, name)).toBe(false)
+    expect(await readdir(path.join(root, 'public'))).toContain('intro.mp4')
   })
 
   it('says why a video that is there could not be deleted, and false only when there is none', async () => {

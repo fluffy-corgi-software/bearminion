@@ -27,6 +27,9 @@ async function serve(): Promise<string> {
   const uploadsDir = path.join(root, 'src', 'assets', 'uploads')
   fs.mkdirSync(uploadsDir, { recursive: true })
   fs.writeFileSync(path.join(uploadsDir, 'here.png'), PNG)
+  // An image that is there and must not be served: a request for a file that does not exist proves nothing.
+  fs.mkdirSync(path.join(root, 'private'))
+  fs.writeFileSync(path.join(root, 'private', 'secret.png'), PNG)
   const context: EditorContext = {
     root,
     contentDir,
@@ -107,7 +110,10 @@ describe('dev asset route', () => {
   it('refuses paths outside the image folders and other methods', async () => {
     const base = await serve()
     expect((await fetch(`${base}content/site.json`)).status).toBe(404)
-    expect((await fetch(`${base}src/assets/../content/x.png`)).status).toBe(404)
+    for (const src of ['src/assets/../../private/secret.png', 'src/assets/uploads/../../../private/secret.png', 'private/secret.png']) {
+      const response = await fetch(`${base}${encodeURIComponent(src)}`)
+      expect([response.status, await response.text()], src).toEqual([404, 'not found'])
+    }
     expect((await fetch(`${base}src/assets/uploads/here.png`, { method: 'POST' })).status).toBe(405)
   })
 
