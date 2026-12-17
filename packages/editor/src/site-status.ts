@@ -38,6 +38,8 @@ export interface SiteStatus {
   releaseKnown: boolean
   /** Installed sections first, then the release's sections the site does not have (a hosted editor knows them when its build read the release's list). */
   sections: StatusSection[]
+  /** Why the site's files could not be compared with the release, when they could not. */
+  problem?: string
 }
 
 /** A section of the release as the status lists it: what `bearminion add` takes, without its files. */
@@ -94,6 +96,7 @@ export function buildSiteStatus(input: {
   /** The release's sections. A hosted editor has them without their files, so its sections have no file state. */
   catalog?: { items: Record<string, ReleaseSection> }
   files?: Record<string, FileCounts>
+  problem?: string
 }): SiteStatus {
   const items = Object.values(input.catalog?.items ?? {})
   const installed: StatusSection[] = Object.values(input.sections)
@@ -116,7 +119,13 @@ export function buildSiteStatus(input: {
     .filter((item) => !have.has(item.type))
     .map((item) => ({ dir: item.dir, type: item.type, label: item.label, description: item.description, installed: false }))
     .sort((a, b) => a.label.localeCompare(b.label))
-  return { version: input.version, mode: input.mode, releaseKnown: input.catalog !== undefined, sections: [...installed, ...available] }
+  return {
+    version: input.version,
+    mode: input.mode,
+    releaseKnown: input.catalog !== undefined,
+    sections: [...installed, ...available],
+    ...(input.problem === undefined ? {} : { problem: input.problem }),
+  }
 }
 
 /** Whether `candidate` is a later release than `current` (`1.26.0` > `1.25.3`). Pre-releases count as older. */

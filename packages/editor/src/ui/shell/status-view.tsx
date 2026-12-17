@@ -199,12 +199,14 @@ function StatusCard({ status, installed, missing }: { status: SiteStatus; instal
   const newer = latest && isNewerVersion(latest, status.version) ? latest : null
   const attention = installed.filter(needsAttention).length
   const hosted = status.mode === 'hosted'
-  const tone = hosted ? 'grey' : attention > 0 ? 'amber' : 'green'
+  const tone = hosted ? 'grey' : status.problem || attention > 0 ? 'amber' : 'green'
   const line = hosted
     ? `${installed.length} ${installed.length === 1 ? 'section' : 'sections'} installed${missing > 0 ? ` · ${missing} not installed` : ''}`
-    : attention > 0
-      ? `${attention} of ${installed.length} sections need attention${missing > 0 ? ` · ${missing} not installed` : ''}`
-      : `All ${installed.length} sections up to date`
+    : status.problem
+      ? `The site’s files could not be compared with the release. ${status.problem}`
+      : attention > 0
+        ? `${attention} of ${installed.length} sections need attention${missing > 0 ? ` · ${missing} not installed` : ''}`
+        : `All ${installed.length} sections up to date`
   return (
     <section class="bm-status-card" aria-label="Status">
       <div class="bm-status-running">
@@ -305,10 +307,14 @@ export function StatusView() {
               <GroupHead title="Installed sections">
                 <span
                   class={`bm-status-flag ${
-                    ready.mode === 'hosted' ? 'bm-status-flag-grey' : attention > 0 ? 'bm-status-flag-amber' : 'bm-status-flag-green'
+                    ready.mode === 'hosted' || ready.problem
+                      ? 'bm-status-flag-grey'
+                      : attention > 0
+                        ? 'bm-status-flag-amber'
+                        : 'bm-status-flag-green'
                   }`}
                 >
-                  {ready.mode === 'hosted'
+                  {ready.mode === 'hosted' || ready.problem
                     ? installed.length
                     : attention > 0
                       ? `${installed.length} · ${attention} need${attention === 1 ? 's' : ''} attention`

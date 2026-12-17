@@ -150,5 +150,12 @@ describe('site status', () => {
     // The file is neither the release's nor in a lock: it needs a look before `add` touches it.
     expect(body.sections[0]).toMatchObject({ dir: 'hero', installed: true, state: 'conflict' })
     expect(body.sections.filter((item) => !item.installed).map((item) => item.dir)).toEqual(['faq', 'logo-strip'])
+
+    // A lock nobody can use is said, not skipped: without it every section would read as up to date.
+    fs.writeFileSync(path.join(root, 'bearminion.lock.json'), '{ "schemaVersion": 1, "template": "default" }')
+    const broken = await localSiteStatus(context, registryFile)()
+    expect(broken.problem).toBe('bearminion.lock.json is not a lock file bearminion wrote. Restore it from git.')
+    expect(broken.sections[0]).toMatchObject({ dir: 'hero', installed: true })
+    expect(broken.sections[0]).not.toHaveProperty('state')
   })
 })
