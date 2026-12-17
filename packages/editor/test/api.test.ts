@@ -10,7 +10,9 @@ import { API_PREFIX, type EditorContext, type SectionRegistry } from '../src/opt
 import { IMAGE_BYTE_LIMIT, JSON_BODY_LIMIT } from '../src/security.js'
 import { createMigrator } from '../src/migrate.js'
 import { formFile } from '../src/forms-dev.js'
+import { defineLocales, resolveLocales } from '../src/locales.js'
 import { createFileStore } from '../src/store.js'
+import { StoreError } from '../src/store-error.js'
 import { contentCounts, sectionOptions, sectionRegistry, sectionTypes, siteDefinition, siteOptions } from './starter.js'
 import { stableStringify } from '../src/stable-json.js'
 
@@ -1041,6 +1043,47 @@ describe('missing images', () => {
     )
     const refused = await call(context, 'DELETE', `${API_PREFIX}/images/${favicon.filename}`)
     expect(((await refused.json()) as { usages: string[] }).usages).toEqual(['Site settings › favicon'])
+  })
+
+  describe('with a file that cannot be read', () => {
+    async function withGerman(): Promise<{ context: EditorContext; image: { filename: string; path: string } }> {
+      const context = { ...seed(), locales: resolveLocales({ locales: defineLocales({ default: 'en', list: ['en', 'de'] }) }) }
+      return { context, image: await upload(context, 'logo.png') }
+    }
+    const listed = async (context: EditorContext) => {
+      const response = await call(context, 'GET', `${API_PREFIX}/images?usage=1`)
+      return { status: response.status, body: (await response.json()) as { images: { filename: string }[] } }
+    }
+
+    it.each(['site.de.json', 'site.json', 'pages/index.json', 'de/pages/index.json'])(
+      'refuses to delete an image while %s is not JSON, and still lists the library',
+      async (key) => {
+        const { context, image } = await withGerman()
+        fs.mkdirSync(path.dirname(path.join(context.contentDir, key)), { recursive: true })
+        fs.writeFileSync(path.join(context.contentDir, key), `{ "ogImage": "${image.path}", `)
+        const refused = await call(context, 'DELETE', `${API_PREFIX}/images/${image.filename}`)
+        expect(refused.status).toBe(409)
+        expect(await refused.json()).toMatchObject({ error: 'usage_unknown', unreadable: [key], message: expect.stringContaining(key) })
+        expect(fs.existsSync(path.join(context.root, image.path))).toBe(true)
+        expect((await listed(context)).body.images.map((item) => item.filename)).toEqual([image.filename])
+      },
+    )
+
+    it('answers with the store’s own error when the store cannot read it', async () => {
+      const { context, image } = await withGerman()
+      const { store } = context
+      context.store = {
+        ...store,
+        read: async (key) => {
+          if (key === 'site.de.json') throw new StoreError(502, 'github_unavailable', 'GitHub is not answering.')
+          return store.read(key)
+        },
+      }
+      const refused = await call(context, 'DELETE', `${API_PREFIX}/images/${image.filename}`)
+      expect(refused.status).toBe(502)
+      expect(fs.existsSync(path.join(context.root, image.path))).toBe(true)
+      expect((await listed(context)).status).toBe(200)
+    })
   })
 
   it('rejects a save that points at an image file that is not there, and writes nothing', async () => {

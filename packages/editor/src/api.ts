@@ -629,17 +629,21 @@ function withoutKey<T extends object>(value: T, key: string): T {
   return rest as T
 }
 
-/** The parsed document at `key`, upgraded to the current version, or undefined when it is missing or not JSON. */
-async function readStoredJson(context: EditorContext, key: string, kind: DocumentKind): Promise<unknown> {
+/**
+ * The parsed document at `key`, upgraded to the current version, or undefined when it is missing or cannot be read.
+ * `unreadable` collects the keys of the files that are there but told us nothing.
+ */
+async function readStoredJson(context: EditorContext, key: string, kind: DocumentKind, unreadable?: string[]): Promise<unknown> {
   try {
     const text = await context.store.read(key)
     if (text === undefined) return undefined
     const upgraded = context.migrator.upgrade(JSON.parse(text), kind)
-    return upgraded.ok ? upgraded.value : undefined
+    if (upgraded.ok) return upgraded.value
   } catch (error) {
     if (error instanceof StoreError) throw error
-    return undefined
   }
+  unreadable?.push(key)
+  return undefined
 }
 
 /** Write documents in the layout every file uses (sorted keys, two spaces, trailing newline). */
@@ -2685,8 +2689,8 @@ async function getImages(context: EditorContext, withUsage = false): Promise<Res
   const limits: UploadRules = { maxBytes: context.maxImageBytes, convert: context.imageConvert }
   const images = await context.store.uploads.list()
   if (!withUsage) return json(200, { images, limits })
-  const usages = await allImageUsages(context)
-  return json(200, { images: images.map((image) => ({ ...image, usages: usages.get(image.path) ?? [] })), limits })
+  const { bySrc } = await imageUsages(context)
+  return json(200, { images: images.map((image) => ({ ...image, usages: bySrc.get(image.path) ?? [] })), limits })
 }
 
 function decodeSegment(segment: string): string {
@@ -2708,7 +2712,10 @@ async function missingAssets(context: EditorContext, document: unknown): Promise
  * Every stored document that is drawn as a page, read raw so one that fails validation still counts: the entries and
  * the listing page of each type, and the singles the site declares. The home and 404 pages are among the pages.
  */
-async function storedDocuments(context: EditorContext): Promise<{ name: string; document: Record<string, unknown> }[]> {
+async function storedDocuments(
+  context: EditorContext,
+  unreadable?: string[],
+): Promise<{ name: string; document: Record<string, unknown> }[]> {
   const types = typesOf(context)
   const keys: [key: string, name: string][] = []
   for (const type of types.multi) {
@@ -2719,28 +2726,34 @@ async function storedDocuments(context: EditorContext): Promise<{ name: string; 
   for (const type of types.singles) if (!type.builtIn) keys.push([type.key, type.label])
   const found: { name: string; document: Record<string, unknown> }[] = []
   for (const [key, name] of keys) {
-    const document = await readStoredJson(context, key, 'page')
+    const document = await readStoredJson(context, key, 'page', unreadable)
     if (typeof document === 'object' && document !== null) found.push({ name, document: document as Record<string, unknown> })
   }
   return found
 }
 
-/**
- * Where the saved content uses the image at `src`: "Home page › Hero", "Site settings › brand logo". Read from the
- * raw files, so a page that fails validation still counts. Unsaved drafts are not on disk: the editor checks its own
- * drafts before it asks to delete, and saving a draft that still points at a deleted image fails validation.
- */
-async function imageUsages(context: EditorContext, src: string): Promise<string[]> {
-  return (await allImageUsages(context)).get(src) ?? []
+interface ImageUsages {
+  /** Where each image is used, by its path. */
+  bySrc: Map<string, string[]>
+  /** Files that could not be read, so what they use is unknown. Full store keys. */
+  unreadable: string[]
+  /** The store's own error, when that is why. */
+  failure?: StoreError
 }
 
-/** Every image the saved content uses, with where: one pass over the files instead of one per image. */
-async function allImageUsages(context: EditorContext): Promise<Map<string, string[]>> {
+/**
+ * Every image the saved content uses, with where: "Home page › Hero", "Site settings › brand logo". Read from the raw
+ * files in one pass, so a page that fails validation still counts. Unsaved drafts are not on disk: the editor checks its
+ * own drafts before it asks to delete, and saving a draft that still points at a deleted image fails validation.
+ */
+async function imageUsages(context: EditorContext): Promise<ImageUsages> {
   const root = rootOf(context)
   const labels = Object.fromEntries(Object.values(root.sections).map((definition) => [definition.type, definition.label]))
-  const usages = new Map<string, string[]>()
-  const add = (src: string, where: string) => usages.set(src, [...(usages.get(src) ?? []), where])
-  const site = await readStoredJson(root, SITE_KEY, 'site')
+  const bySrc = new Map<string, string[]>()
+  const unreadable: string[] = []
+  let failure: StoreError | undefined
+  const add = (src: string, where: string) => bySrc.set(src, [...(bySrc.get(src) ?? []), where])
+  const site = await readStoredJson(root, SITE_KEY, 'site', unreadable)
   for (const ref of assetRefs(site)) add(ref.src, describeSiteRef(ref))
   // Every language uses the one image library, so an image a German page shows is in use too.
   const locales = root.locales ?? null
@@ -2749,33 +2762,47 @@ async function allImageUsages(context: EditorContext): Promise<Map<string, strin
     const tag = code === undefined || code === locales?.default ? '' : ` (${code})`
     if (code !== undefined && code !== locales?.default) {
       // Overrides carry no schema version, so they are read as they are.
-      const text = await root.store.read(`site.${code}.json`).catch(() => undefined)
+      const key = `site.${code}.json`
       let overlay: unknown
       try {
+        const text = await root.store.read(key)
         overlay = text === undefined ? undefined : JSON.parse(text)
-      } catch {
-        overlay = undefined
+      } catch (error) {
+        if (error instanceof StoreError) failure ??= error
+        unreadable.push(key)
       }
       for (const ref of assetRefs(overlay)) add(ref.src, `${describeSiteRef(ref)}${tag}`)
     }
-    for (const { name, document: page } of await storedDocuments(scope)) {
+    const unreadableHere: string[] = []
+    for (const { name, document: page } of await storedDocuments(scope, unreadableHere)) {
       const title = 'title' in page && typeof page.title === 'string' ? page.title : name
       const sections = 'sections' in page && Array.isArray(page.sections) ? (page.sections as { type: string }[]) : []
       for (const ref of assetRefs(page)) add(ref.src, `${describePageRef(ref, { title, sections }, labels)}${tag}`)
     }
+    unreadable.push(...unreadableHere.map((key) => (tag === '' ? key : `${code}/${key}`)))
   }
-  return usages
+  return { bySrc, unreadable, ...(failure ? { failure } : {}) }
 }
 
 async function removeImage(context: EditorContext, filename: string): Promise<Response> {
   const image = (await context.store.uploads.list()).find((item) => item.filename === filename)
   if (!image) return problem(404, 'not_found', 'No uploaded image has that name.')
-  const usages = await imageUsages(context, image.path)
+  const { bySrc, unreadable, failure } = await imageUsages(context)
+  const usages = bySrc.get(image.path) ?? []
   if (usages.length > 0) {
     return json(409, {
       error: 'in_use',
       message: `${filename} is still used: ${usages.join('; ')}. Choose another image there and save, then delete it.`,
       usages,
+    })
+  }
+  // A file nobody can read may use the image. Deleting it is for good, so that has to be settled first.
+  if (failure) throw failure
+  if (unreadable.length > 0) {
+    return json(409, {
+      error: 'usage_unknown',
+      message: `${filename} was not deleted: ${unreadable.join(', ')} cannot be read, so it may still be used there. Fix ${unreadable.length === 1 ? 'that file' : 'those files'} first.`,
+      unreadable,
     })
   }
   if (!(await context.store.uploads.remove(filename))) {
