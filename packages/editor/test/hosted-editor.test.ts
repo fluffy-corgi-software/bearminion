@@ -499,6 +499,17 @@ describe('taxonomies', () => {
     expect(new Set(contentTokens)).toEqual(new Set(['tok-ann']))
   })
 
+  it.each([['direct'], ['pr']] as const)('refuses to re-key a category to "page" in %s mode, writing nothing', async (mode) => {
+    const { api, github } = await signedIn({ mode })
+    github.push({ 'content/taxonomies/categories/dance.json': stableStringify({ slug: 'dance', title: 'Dance', schemaVersion: 1 }) })
+    const head = github.head
+    const renamed = await api('POST', '/taxonomies/categories/terms/dance/rename', { slug: 'page' })
+    expect(renamed.status).toBe(400)
+    expect(github.head).toBe(head)
+    expect(github.pulls).toEqual([])
+    expect((await api('GET', '/taxonomies/categories/terms')).status).toBe(200)
+  })
+
   it('refuses to delete a term in use, and to give an entry a term that does not exist', async () => {
     const { api } = await signedIn()
     const deleted = await api('DELETE', '/taxonomies/tags/terms/premiere')

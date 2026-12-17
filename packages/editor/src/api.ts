@@ -2099,9 +2099,10 @@ async function renameTerm(request: Request, context: EditorContext, taxonomy: Ta
   if (terms.some(({ term }) => term.slug === next) || (await context.store.exists(nextKey))) {
     return problem(409, 'conflict', `${taxonomy.label} already has a term "${next}".`)
   }
-  const renamed = { ...found.term, slug: next }
-  await writeDocuments(context, [[nextKey, renamed]], [found.key])
-  return json(200, renamed)
+  const renamed = createTermSchema(taxonomy).safeParse({ ...found.term, slug: next })
+  if (!renamed.success) return validation(fieldIssues(renamed.error))
+  await writeDocuments(context, [[nextKey, renamed.data]], [found.key])
+  return json(200, renamed.data)
 }
 
 /**

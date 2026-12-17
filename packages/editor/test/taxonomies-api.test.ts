@@ -288,6 +288,16 @@ describe('terms', () => {
     expect(messages(created.body).join('\n')).toMatch(/parent: "baroque" is 4 levels deep/)
   })
 
+  it('refuses to re-key a category to "page", the stem of page numbers, and the list still opens', async () => {
+    const context = seed()
+    const renamed = await call(context, 'POST', '/taxonomies/categories/terms/music/rename', { slug: 'page' })
+    expect(renamed.status).toBe(400)
+    expect(messages(renamed.body).join('\n')).toMatch(/slug: "page" cannot be the key/)
+    expect(read(context, 'taxonomies/categories/page.json')).toBeUndefined()
+    expect(read(context, 'taxonomies/categories/music.json')).toEqual({ slug: 'music', title: 'Music' })
+    expect((await call(context, 'GET', '/taxonomies/categories/terms')).status).toBe(200)
+  })
+
   it('deletes and re-keys a term nobody uses', async () => {
     const context = seed()
     const renamed = await call(context, 'POST', '/taxonomies/categories/terms/music/rename', { slug: 'sound' })
