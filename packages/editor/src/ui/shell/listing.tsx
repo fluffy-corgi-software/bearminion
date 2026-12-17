@@ -28,6 +28,7 @@ import { useEditor } from '../state/editor.js'
 import type { Catalog, PageSummary } from '../types.js'
 import { isPagesListed } from './nav-items.js'
 import { Pager } from './pager.js'
+import { useSelection } from './use-selection.js'
 
 const FILTERS: readonly { id: ListingFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -64,7 +65,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
   const [filter, setFilter] = useState<ListingFilter>('all')
   const [sort, setSort] = useState<ListingSort>(DEFAULT_LISTING_SORT)
   const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const { selected, allOf, toggle, toggleAll, clear } = useSelection()
   const [creating, setCreating] = useState(false)
   const [pending, setPending] = useState<Pending>(null)
 
@@ -109,7 +110,6 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
   const current = paginate(shown, page)
   const deletable = (row: ListingRow) => canDelete && canDeleteRow(row) && !row.editing
   const pageKeys = current.rows.map((row) => row.key)
-  const allOnPage = pageKeys.length > 0 && pageKeys.every((key) => selected.has(key))
 
   const taken = new Set(items.filter((item) => !item.fixed).map((item) => item.slug))
   const templates = (() => {
@@ -123,16 +123,6 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
   const open = (path: string) => {
     ui.openView('canvas')
     if (new URL(path, location.href).pathname !== location.pathname) session.requestLeave(path)
-  }
-
-  /** From the latest selection, not the one this render saw: two quick ticks both count. */
-  function toggle(key: string) {
-    setSelected((previous) => {
-      const next = new Set(previous)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
   }
 
   async function duplicate(item: PageSummary) {
@@ -163,7 +153,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
       failed.push(`${item.title}: ${refused?.message ?? result.message}`)
     }
     setPending(null)
-    setSelected(new Set())
+    clear()
     if (failed.length > 0)
       ui.toasts.error(failed.length === 1 ? 'Could not delete one item.' : `Could not delete ${failed.length} items.`, { lines: failed })
     await session.refreshLists()
@@ -196,7 +186,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
       const written = await putEntry(entryType, item.slug, next)
       if (!written.ok) failed.push(`${item.title}: ${written.message}`)
     }
-    setSelected(new Set())
+    clear()
     const done = list.length - failed.length
     if (done > 0)
       ui.toasts.info(`${draft ? 'Unpublished' : 'Published'} ${done === 1 ? `1 ${noun}` : `${done} ${pagesType ? 'pages' : 'entries'}`}.`)
@@ -271,7 +261,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
               onClick={() => {
                 setFilter(item.id)
                 setPage(1)
-                setSelected(new Set())
+                clear()
               }}
             >
               {item.label}
@@ -296,7 +286,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
       {selected.size > 0 && (
         <div class="bm-bulk" role="region" aria-label="Selection">
           <span>{selected.size} selected</span>
-          <button type="button" class="bm-bulk-clear" onClick={() => setSelected(new Set())}>
+          <button type="button" class="bm-bulk-clear" onClick={clear}>
             Clear
           </button>
           <button
@@ -356,16 +346,9 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
                 <input
                   type="checkbox"
                   aria-label="Select every row on this page"
-                  checked={allOnPage}
+                  checked={allOf(pageKeys)}
                   disabled={pageKeys.length === 0}
-                  onChange={() => {
-                    const next = new Set(selected)
-                    for (const key of pageKeys) {
-                      if (allOnPage) next.delete(key)
-                      else next.add(key)
-                    }
-                    setSelected(next)
-                  }}
+                  onChange={() => toggleAll(pageKeys)}
                 />
               </th>
               {COLUMNS.map((column) => {

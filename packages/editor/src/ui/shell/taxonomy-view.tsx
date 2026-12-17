@@ -24,6 +24,7 @@ import { ScrollLock } from '../scroll-lock.js'
 import { text } from '../shared.js'
 import { useEditor } from '../state/editor.js'
 import { TranslationCell, Translations } from './languages.js'
+import { useSelection } from './use-selection.js'
 
 /** What the delete or re-key of a term was refused for, as the dialog shows it. */
 interface Refusal {
@@ -71,7 +72,7 @@ export function TaxonomyView({ id, term: open = null }: { id: string; term?: str
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   const [saves, setSaves] = useState(0)
   /** Slugs ticked in the list, and the bulk delete waiting for its confirmation. */
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const { selected, allOf, toggle, toggleAll, clear } = useSelection()
   const [bulk, setBulk] = useState<TermDeletePlan | null>(null)
   // The terms in the document were read with the site; reading them again on opening also tells
   // whether open pull requests were left out of the counts, so the note shows at once.
@@ -160,16 +161,6 @@ export function TaxonomyView({ id, term: open = null }: { id: string; term?: str
     await refresh()
   }
 
-  /** From the latest selection, not the one this render saw: two quick ticks both count. */
-  function toggle(slug: string) {
-    setSelected((previous) => {
-      const next = new Set(previous)
-      if (next.has(slug)) next.delete(slug)
-      else next.add(slug)
-      return next
-    })
-  }
-
   /** Deletes the plan's terms one by one, children first; what the server still refuses is listed in one toast. */
   async function removeAll(plan: TermDeletePlan) {
     setBulk(null)
@@ -178,7 +169,7 @@ export function TaxonomyView({ id, term: open = null }: { id: string; term?: str
       const result = await deleteTerm(id, term.slug)
       if (!result.ok) failed.push(`${term.title}: ${result.message}`)
     }
-    setSelected(new Set())
+    clear()
     const done = plan.delete.length - failed.length
     if (done > 0) ui.toasts.info(done === 1 ? 'Deleted 1 term.' : `Deleted ${done} terms.`)
     if (failed.length > 0)
@@ -261,7 +252,7 @@ export function TaxonomyView({ id, term: open = null }: { id: string; term?: str
       {selected.size > 0 && (
         <div class="bm-bulk" role="region" aria-label="Selection">
           <span>{selected.size} selected</span>
-          <button type="button" class="bm-bulk-clear" onClick={() => setSelected(new Set())}>
+          <button type="button" class="bm-bulk-clear" onClick={clear}>
             Clear
           </button>
           <button type="button" class="bm-bulk-delete" onClick={() => setBulk(termDeletePlan(terms, selected))}>
@@ -287,11 +278,9 @@ export function TaxonomyView({ id, term: open = null }: { id: string; term?: str
                 <input
                   type="checkbox"
                   aria-label={`Select every term in ${taxonomy.label}`}
-                  checked={terms.length > 0 && terms.every((term) => selected.has(term.slug))}
+                  checked={allOf(terms.map((term) => term.slug))}
                   disabled={terms.length === 0}
-                  onChange={() =>
-                    setSelected(terms.every((term) => selected.has(term.slug)) ? new Set() : new Set(terms.map((term) => term.slug)))
-                  }
+                  onChange={() => toggleAll(terms.map((term) => term.slug))}
                 />
               </th>
               <th scope="col" class="bm-td">
