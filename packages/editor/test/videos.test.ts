@@ -1,8 +1,15 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deleteVideo, listVideos, saveVideo, sniffVideo, videoKindFromMime } from '../src/videos.js'
+
+// The real file system, with an `unlink` that a test can make fail the way a locked file does.
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>()
+  return { ...real, unlink: vi.fn(real.unlink) }
+})
+const locked = () => vi.mocked(unlink).mockRejectedValueOnce(Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' }))
 
 const bytes = (...values: (number | string)[]) =>
   Uint8Array.from(values.flatMap((value) => (typeof value === 'number' ? [value] : [...value].map((char) => char.charCodeAt(0)))))
@@ -40,6 +47,16 @@ describe('video files', () => {
   let root = ''
   afterEach(async () => {
     if (root) await rm(root, { recursive: true, force: true })
+  })
+
+  it('says why a video that is there could not be deleted, and false only when there is none', async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'bm-video-'))
+    const videosDir = path.join(root, 'public', 'videos')
+    const saved = await saveVideo({ root, videosDir, originalName: 'demo.mp4', bytes: MP4, kind: 'mp4' })
+    locked()
+    await expect(deleteVideo(videosDir, saved.filename)).rejects.toThrow('EBUSY')
+    expect(await deleteVideo(videosDir, saved.filename)).toBe(true)
+    expect(await deleteVideo(videosDir, saved.filename)).toBe(false)
   })
 
   it('saves under a unique sniffed name, lists with its public address, and deletes', async () => {

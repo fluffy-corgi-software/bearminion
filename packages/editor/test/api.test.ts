@@ -1,7 +1,8 @@
 import fs from 'node:fs'
+import { unlink } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defaultTheme } from '../src/theme.js'
 import { z } from 'zod'
 import { handleEditorRequest } from '../src/api.js'
@@ -15,6 +16,13 @@ import { createFileStore } from '../src/store.js'
 import { StoreError } from '../src/store-error.js'
 import { contentCounts, sectionOptions, sectionRegistry, sectionTypes, siteDefinition, siteOptions } from './starter.js'
 import { stableStringify } from '../src/stable-json.js'
+
+// The real file system, with an `unlink` that a test can make fail the way a locked file does.
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>()
+  return { ...real, unlink: vi.fn(real.unlink) }
+})
+const locked = () => vi.mocked(unlink).mockRejectedValueOnce(Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' }))
 
 const directories: string[] = []
 
@@ -1032,6 +1040,15 @@ describe('missing images', () => {
     page.seo = { ...(page.seo as object), ogImage: undefined }
     expect((await call(context, 'PUT', `${API_PREFIX}/pages/index`, { json: JSON.parse(JSON.stringify(page)) })).status).toBe(200)
     expect((await call(context, 'DELETE', `${API_PREFIX}/images/${logo.filename}`)).status).toBe(200)
+  })
+
+  it('does not call an image missing when it is there and cannot be deleted', async () => {
+    const context = seed()
+    const image = await upload(context, 'locked.png')
+    locked()
+    await expect(call(context, 'DELETE', `${API_PREFIX}/images/${image.filename}`)).rejects.toThrow('EBUSY')
+    expect((await call(context, 'DELETE', `${API_PREFIX}/images/${image.filename}`)).status).toBe(200)
+    expect((await call(context, 'DELETE', `${API_PREFIX}/images/${image.filename}`)).status).toBe(404)
   })
 
   it('counts the site settings as a use', async () => {

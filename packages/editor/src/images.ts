@@ -3,6 +3,7 @@ import type { Dirent } from 'node:fs'
 import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { ListedImage, SavedImage } from './image-sniff.js'
+import { isMissing } from './errno.js'
 import { isInside, resolveInside } from './security.js'
 import { IMAGE_EXTENSION as EXTENSION, type ImageKind, uploadStem } from './upload-names.js'
 
@@ -59,7 +60,8 @@ export async function listImages(root: string, uploadsDir: string): Promise<List
 
 /**
  * Delete one uploaded file. The API refuses first when saved content still points at it (`imageUsages`).
- * Returns false when the file does not exist or the name is not a plain image filename in `uploadsDir`.
+ * Returns false when the file does not exist or the name is not a plain image filename in `uploadsDir`. Throws when it
+ * is there but cannot be deleted.
  */
 export async function deleteImage(uploadsDir: string, filename: string): Promise<boolean> {
   if (filename !== path.basename(filename) || filename.startsWith('.')) return false
@@ -71,8 +73,9 @@ export async function deleteImage(uploadsDir: string, filename: string): Promise
     if (!(await stat(filePath)).isFile()) return false
     await unlink(filePath)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (isMissing(error)) return false
+    throw error
   }
 }
 

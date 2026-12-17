@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import type { Dirent } from 'node:fs'
 import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { isMissing } from './errno.js'
 import { isInside, resolveInside } from './security.js'
 import type { ListedVideo, SavedVideo, VideoKind } from './video-sniff.js'
 
@@ -78,7 +79,7 @@ export async function listVideos(root: string, videosDir: string): Promise<Liste
   return videos
 }
 
-/** Delete one uploaded video by file name. False when there is no such file or the name is not a plain video file name. */
+/** Delete one uploaded video by file name. False when there is no such file or the name is not a plain video file name; throws when it cannot be deleted. */
 export async function deleteVideo(videosDir: string, filename: string): Promise<boolean> {
   if (filename !== path.basename(filename) || filename.startsWith('.')) return false
   if (!Object.values(EXTENSION).includes(path.extname(filename).toLowerCase())) return false
@@ -88,8 +89,9 @@ export async function deleteVideo(videosDir: string, filename: string): Promise<
     if (!(await stat(filePath)).isFile()) return false
     await unlink(filePath)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (isMissing(error)) return false
+    throw error
   }
 }
 
