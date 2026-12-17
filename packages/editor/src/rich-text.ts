@@ -150,7 +150,16 @@ function renderInline(source: string): string {
   return html
 }
 
-function readLink(source: string, start: number): { html: string; end: number } | null {
+/** A markdown link as written: `[label](url)`, with the optional `{new}` or `{same}` after it. */
+interface ParsedLink {
+  label: string
+  url: string
+  /** Where the link ends in the source, its flag included. */
+  end: number
+  flag?: 'new' | 'same'
+}
+
+function parseLink(source: string, start: number): ParsedLink | null {
   const labelEnd = source.indexOf(']', start + 1)
   if (labelEnd === -1 || source[labelEnd + 1] !== '(') return null
   let depth = 1
@@ -162,18 +171,19 @@ function readLink(source: string, start: number): { html: string; end: number } 
     cursor += 1
   }
   if (depth !== 0) return null
-  const urlEnd = cursor - 1
-  const label = renderInline(source.slice(start + 1, labelEnd))
-  const href = classifyHref(source.slice(labelEnd + 2, urlEnd))
-  let end = urlEnd + 1
-  let flag: 'new' | 'same' | undefined
-  if (source.startsWith('{new}', end)) {
-    flag = 'new'
-    end += 5
-  } else if (source.startsWith('{same}', end)) {
-    flag = 'same'
-    end += 6
-  }
+  const label = source.slice(start + 1, labelEnd)
+  const url = source.slice(labelEnd + 2, cursor - 1)
+  if (source.startsWith('{new}', cursor)) return { label, url, end: cursor + 5, flag: 'new' }
+  if (source.startsWith('{same}', cursor)) return { label, url, end: cursor + 6, flag: 'same' }
+  return { label, url, end: cursor }
+}
+
+function readLink(source: string, start: number): { html: string; end: number } | null {
+  const link = parseLink(source, start)
+  if (!link) return null
+  const { end, flag } = link
+  const label = renderInline(link.label)
+  const href = classifyHref(link.url)
   if (!href) return { html: label, end }
   const blank = flag === 'new' || (flag !== 'same' && href.external)
   const mode = flag === 'new' ? ' data-new-tab="true"' : flag === 'same' ? ' data-new-tab="false"' : ''
@@ -417,49 +427,74 @@ function listRichLinks(markdown: string): RichLinkSpan[] {
   }))
 }
 
-function locateRichLinks(source: string): { start: number; end: number; label: string; href: string; flag?: 'new' | 'same' }[] {
-  const found: { start: number; end: number; label: string; href: string; flag?: 'new' | 'same' }[] = []
+interface LocatedLink {
+  start: number
+  end: number
+  label: string
+  href: string
+  flag?: 'new' | 'same'
+}
+
+/**
+ * The links `renderRichText` draws, in the order it draws them: the editor finds a link by its place among the `<a>`
+ * elements of the field. The renderer formats one line at a time, so a mark never reaches into the next.
+ */
+function locateRichLinks(source: string): LocatedLink[] {
+  const found: LocatedLink[] = []
+  let offset = 0
+  for (const line of source.split('\n')) {
+    // The marker of a list item is not text: `* ` is not the start of italics.
+    const marker = /^\s*(?:[-*]|\d+\.)\s+/.exec(line)?.[0].length ?? 0
+    locateInline(line.slice(marker), offset + marker, found)
+    offset += line.length + 1
+  }
+  return found
+}
+
+/** Walks one line as `renderInline` does. Code and `***bold italic***` are drawn as typed, so a link in them is none. */
+function locateInline(source: string, offset: number, found: LocatedLink[]): void {
   let index = 0
   while (index < source.length) {
+    if (source[index] === '`') {
+      const end = source.indexOf('`', index + 1)
+      if (end > index + 1) {
+        index = end + 1
+        continue
+      }
+    }
+    if (source.startsWith('***', index)) {
+      const end = source.indexOf('***', index + 3)
+      if (end !== -1) {
+        index = end + 3
+        continue
+      }
+    }
+    if (source.startsWith('**', index)) {
+      const end = source.indexOf('**', index + 2)
+      if (end !== -1) {
+        locateInline(source.slice(index + 2, end), offset + index + 2, found)
+        index = end + 2
+        continue
+      }
+    }
+    if (source[index] === '*' && source[index + 1] !== '*') {
+      const end = source.indexOf('*', index + 1)
+      if (end !== -1 && source[end + 1] !== '*') {
+        locateInline(source.slice(index + 1, end), offset + index + 1, found)
+        index = end + 1
+        continue
+      }
+    }
     if (source[index] === '[') {
-      const span = readLinkSpan(source, index)
-      if (span) {
-        found.push(span)
-        index = span.end
+      const link = parseLink(source, index)
+      if (link) {
+        if (isSafeHref(link.url)) {
+          found.push({ start: offset + index, end: offset + link.end, label: link.label, href: link.url, flag: link.flag })
+        }
+        index = link.end
         continue
       }
     }
     index += 1
   }
-  return found
-}
-
-function readLinkSpan(
-  source: string,
-  start: number,
-): { start: number; end: number; label: string; href: string; flag?: 'new' | 'same' } | null {
-  const labelEnd = source.indexOf(']', start + 1)
-  if (labelEnd === -1 || source[labelEnd + 1] !== '(') return null
-  let depth = 1
-  let cursor = labelEnd + 2
-  while (cursor < source.length && depth > 0) {
-    const char = source[cursor]
-    if (char === '(') depth += 1
-    else if (char === ')') depth -= 1
-    cursor += 1
-  }
-  if (depth !== 0) return null
-  const urlEnd = cursor - 1
-  const href = source.slice(labelEnd + 2, urlEnd)
-  if (!isSafeHref(href)) return null
-  let end = urlEnd + 1
-  let flag: 'new' | 'same' | undefined
-  if (source.startsWith('{new}', end)) {
-    flag = 'new'
-    end += 5
-  } else if (source.startsWith('{same}', end)) {
-    flag = 'same'
-    end += 6
-  }
-  return { start, end, label: source.slice(start + 1, labelEnd), href, flag }
 }
