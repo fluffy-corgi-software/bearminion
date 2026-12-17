@@ -32,14 +32,23 @@ export interface LocalePlan {
 const SITE_LINE = /^([ \t]*)site: siteDefinition,[ \t]*$/m
 const LIST = /(defineLocales\(\s*\{[\s\S]*?list\s*:\s*\[)([^\]]*)(\])/
 
-/** The site's default language, from `content/site.json`. */
+/**
+ * The site's default language, from `content/site.json`: `en` when it names none. Throws when the file is there and
+ * cannot be read: a guess would be written into the content model as the language of every page.
+ */
 export function siteLanguage(root: string): string {
+  const file = path.join(root, 'content/site.json')
+  if (!fs.existsSync(file)) return 'en'
+  let site: unknown
   try {
-    const site = JSON.parse(fs.readFileSync(path.join(root, 'content/site.json'), 'utf8')) as { lang?: unknown }
-    return typeof site.lang === 'string' && site.lang !== '' ? site.lang.toLowerCase() : 'en'
-  } catch {
-    return 'en'
+    site = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch (error) {
+    throw new Error(
+      `content/site.json could not be read, so the site's own language is not known: ${error instanceof Error ? error.message : String(error)}`,
+    )
   }
+  const lang = typeof site === 'object' && site !== null && 'lang' in site ? site.lang : undefined
+  return typeof lang === 'string' && lang !== '' ? lang.toLowerCase() : 'en'
 }
 
 /**
@@ -63,7 +72,12 @@ export function localeProblem(root: string, code: string, force = false): string
   if (!force && languageNames(code) === undefined) {
     return `Node does not know "${code}" as a language. Check the code (${LOCALES_DOCS}#language-codes), or add it anyway with --force.`
   }
-  const main = siteLanguage(root)
+  let main: string
+  try {
+    main = siteLanguage(root)
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
   if (code === main) return `${code} is already the site's language (lang in content/site.json).`
   if (code === 'pages' || code === 'singles') return `"${code}" is a folder of content/ and cannot be a language.`
   if (fs.existsSync(path.join(root, 'content/pages', `${code}.json`))) {
