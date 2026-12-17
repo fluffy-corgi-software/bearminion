@@ -1,5 +1,8 @@
 /* Pure helpers: the editor overlay imports them too, so nothing here may touch node:*. */
 
+/** Where the dev server and the hosted editor serve an image of the project: `/__bearminion/assets?src=src/assets/...`. */
+export const ASSETS_ROUTE = '/__bearminion/assets'
+
 /** A project-relative image path that content may point at, such as `src/assets/uploads/hero-a1b2c3d4.png`. */
 export function isAssetPath(src: string): boolean {
   if (src.includes('..') || src.includes('\\') || src.startsWith('/')) return false

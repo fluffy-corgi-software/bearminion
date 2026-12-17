@@ -53,6 +53,7 @@ import { ContentReadError, ContentValidationError, type ContentIssue } from './e
 import { imageBodyLimit, imageTooLarge, kindFromMime, sniffImage } from './image-sniff.js'
 import { sniffVideo, videoBodyLimit, videoKindFromMime } from './video-sniff.js'
 import type { EditorContext } from './editor-context.js'
+import { imageMime } from './upload-names.js'
 import type { ListMeta, LocalizedTypeInfo } from './api-types.js'
 import { API_PREFIX, type SectionRegistry } from './model.js'
 import type { CountRule, Option } from './section-options.js'
@@ -919,13 +920,8 @@ const restoreSchema = z.object({ paths: z.array(z.string().min(1).max(512)).max(
 /** Folders besides the content and uploads whose commits count: the Markdown collections. */
 const historyFolders = (context: EditorContext): string[] => Object.values(context.collections ?? {}).map((collection) => collection.dir)
 
+/** The files of a commit that are shown beside the images. */
 const MEDIA_TYPES: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  avif: 'image/avif',
   svg: 'image/svg+xml',
   mp4: 'video/mp4',
   webm: 'video/webm',
@@ -969,7 +965,7 @@ async function versionsRoute(request: Request, context: EditorContext, parts: st
       return new Response(bytes as BodyInit, {
         status: 200,
         headers: {
-          'content-type': MEDIA_TYPES[ext] ?? 'text/plain; charset=utf-8',
+          'content-type': imageMime(file) ?? MEDIA_TYPES[ext] ?? 'text/plain; charset=utf-8',
           // A commit never changes: what it held can be cached for good.
           'cache-control': 'private, max-age=31536000, immutable',
           'x-content-type-options': 'nosniff',

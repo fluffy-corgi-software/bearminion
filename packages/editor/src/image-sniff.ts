@@ -1,18 +1,10 @@
-import type { ImageKind } from './upload-names.js'
+import { IMAGE_MIME, type ImageKind } from './upload-names.js'
 import { DEFAULT_IMAGE_BYTE_LIMIT } from './upload-rules.js'
 
 /*
  * What an uploaded image is, from its bytes, and how large a request may be. Pure: no Node imports, so the editor API
  * can run where there is no file system. The file-system half lives in `images.ts`.
  */
-
-const MIME_TO_KIND: Record<string, ImageKind> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpeg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/avif': 'avif',
-}
 
 export function sniffImage(bytes: Uint8Array): ImageKind | null {
   if (isPng(bytes)) return 'png'
@@ -25,7 +17,7 @@ export function sniffImage(bytes: Uint8Array): ImageKind | null {
 
 export function kindFromMime(mime: string): ImageKind | null {
   const base = mime.split(';', 1)[0]?.trim().toLowerCase() ?? ''
-  return MIME_TO_KIND[base] ?? null
+  return (Object.keys(IMAGE_MIME) as ImageKind[]).find((kind) => IMAGE_MIME[kind] === base) ?? null
 }
 
 export interface SavedImage {

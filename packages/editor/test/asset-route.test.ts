@@ -5,8 +5,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ASSETS_ROUTE } from '../src/asset-paths.js'
 import { createMigrator } from '../src/migrate.js'
-import { ASSETS_PREFIX, createEditorMiddleware, missingImageSvg } from '../src/middleware.js'
+import { createEditorMiddleware, missingImageSvg } from '../src/middleware.js'
 import type { EditorContext } from '../src/options.js'
 import { createFileStore } from '../src/store.js'
 import { defaultTheme } from '../src/theme.js'
@@ -54,7 +55,7 @@ async function serve(): Promise<string> {
     server.close()
     fs.rmSync(root, { recursive: true, force: true })
   })
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}${ASSETS_PREFIX}?src=`
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}${ASSETS_ROUTE}?src=`
 }
 
 describe('dev asset route', () => {
