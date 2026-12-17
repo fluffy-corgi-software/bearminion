@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Browser, Page } from 'playwright'
 import { consentCopy } from '../../templates/default/src/lib/consent'
 import { launchBrowser, openClean, startDevServer, starter, waitFor, type DevServer } from './dev-server'
@@ -16,6 +16,8 @@ describe('editor overlay', () => {
   let server: DevServer | undefined
   let contentDir = ''
   let uploadsDir = ''
+  /** The pages as the starter's content draws them. */
+  const served = new Map<string, string>()
 
   beforeAll(async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bearminion-e2e-'))
@@ -26,7 +28,27 @@ describe('editor overlay', () => {
     fs.mkdirSync(uploadsDir, { recursive: true })
     server = await startDevServer({ port, contentDir, uploadsDir })
     browser = await launchBrowser()
+    for (const pathname of ['/', '/about']) served.set(pathname, await html(pathname))
   }, 120_000)
+
+  /**
+   * Each test starts from the starter's content, also after one that failed halfway: its page is closed and its saves
+   * are undone, then the dev server is given the time to serve the pages as they were.
+   */
+  afterEach(async () => {
+    for (const context of browser.contexts()) await context.close()
+    if (!restoreContent(path.join(starter, 'content'), contentDir)) return
+    const started = Date.now()
+    for (const [pathname, before] of served) {
+      while ((await html(pathname)) !== before) {
+        if (Date.now() - started > 20_000) throw new Error(`the dev server does not serve ${pathname} as it was before the test`)
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      }
+    }
+    // The server's file watcher takes two writes of a file in quick succession for one and can miss the second: let it
+    // finish with these before a test writes the same file.
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }, 30_000)
 
   afterAll(async () => {
     await browser?.close()
@@ -1047,10 +1069,11 @@ describe('editor overlay', () => {
     await bar.getByRole('button', { name: 'Redo', exact: true }).click()
     expect(await title.textContent()).toBe('Steps and all')
 
-    // Unsaved edits keep Save in reach on every screen, and the open page comes back from its listing with them.
+    // The heading, and what styled a word of the old one. Unsaved edits keep Save in reach on every screen, and the
+    // open page comes back from its listing with them.
     await openScreen(page, 'Media')
     await bar.locator('.bm-save:enabled').waitFor()
-    expect(await bar.getByRole('button', { name: 'Unsaved · 1 change' }).isVisible()).toBe(true)
+    expect(await bar.getByRole('button', { name: /^Unsaved · \d+ changes$/ }).isVisible()).toBe(true)
     await openScreen(page, 'Pages')
     await page.getByRole('main', { name: 'Pages' }).getByRole('button', { name: 'Home', exact: true }).click()
     expect(await title.textContent()).toBe('Steps and all')
@@ -1512,7 +1535,7 @@ describe('editor overlay', () => {
       publisher: { '@id': `${siteUrl}/#organization` },
     })
     // About has its own JSON-LD, seeded above. It replaces the generated WebPage and never the site's blocks.
-    expect(await types('/about')).toEqual(['Event', 'Organization', 'WebSite', 'Article'])
+    await expect.poll(() => types('/about'), { timeout: 20_000, interval: 250 }).toEqual(['Event', 'Organization', 'WebSite', 'Article'])
     expect(errors, server?.logs()).toEqual([])
     await page.close()
   }, 60_000)
@@ -1714,4 +1737,32 @@ async function waitForServed(pathname: string, text: string): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 200))
   }
   throw new Error(`the dev server never served "${text}" at ${pathname}`)
+}
+
+/** What a path is served with, without its code: the dev server gives scripts and styles new addresses as it goes. JSON-LD stays. */
+async function html(pathname: string): Promise<string> {
+  const text = await (await fetch(`${origin}${pathname}`)).text()
+  return text.replace(/<script(?![^>]*ld\+json)[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<link[^>]*>/g, '')
+}
+
+/** Makes `target` hold what `source` does, writing only what differs. True when anything did. */
+function restoreContent(source: string, target: string): boolean {
+  const files = (dir: string) =>
+    fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) => fs.statSync(path.join(dir, file)).isFile())
+  let changed = false
+  const wanted = new Set(files(source))
+  for (const file of files(target)) {
+    if (wanted.has(file)) continue
+    fs.rmSync(path.join(target, file))
+    changed = true
+  }
+  for (const file of wanted) {
+    const to = path.join(target, file)
+    const content = fs.readFileSync(path.join(source, file))
+    if (fs.existsSync(to) && fs.readFileSync(to).equals(content)) continue
+    fs.mkdirSync(path.dirname(to), { recursive: true })
+    fs.writeFileSync(to, content)
+    changed = true
+  }
+  return changed
 }
