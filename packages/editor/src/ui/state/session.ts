@@ -2,7 +2,7 @@ import { batch } from '@preact/signals'
 import { applyPendingEdits, type PageDraft, slugFromPath } from '../../draft.js'
 import { reloadDecision } from '../../draft-store.js'
 import { setSlashPolicy } from '../../public-path.js'
-import type { ContentTypeInfo, EntryListItem } from '../../api-types.js'
+import type { ContentTypeInfo, EntryListItem, TaxonomyInfo, TermInfo } from '../../api-types.js'
 import {
   currentLocale,
   getCatalog,
@@ -107,6 +107,26 @@ export function localeOfPath(locales: { default: string; list: readonly string[]
   return found ?? null
 }
 
+/** The entries of each declared type and the terms of each taxonomy. `complete` is false when one could not be read. */
+async function readLists(types: readonly ContentTypeInfo[], taxonomies: readonly TaxonomyInfo[]) {
+  const declared = types.filter((type) => type.kind === 'multi' && !type.builtIn)
+  const [entryLists, termLists] = await Promise.all([
+    Promise.all(declared.map((type) => getEntries(type.id))),
+    Promise.all(taxonomies.map((taxonomy) => getTerms(taxonomy.id))),
+  ])
+  const entries: Record<string, EntryListItem[]> = {}
+  const terms: Record<string, TermInfo[]> = {}
+  declared.forEach((type, index) => {
+    const list = entryLists[index]
+    if (list?.ok) entries[type.id] = list.value.entries
+  })
+  taxonomies.forEach((taxonomy, index) => {
+    const list = termLists[index]
+    if (list?.ok) terms[taxonomy.id] = list.value.terms
+  })
+  return { entries, terms, complete: [...entryLists, ...termLists].every((list) => list.ok) }
+}
+
 /** Where the session keeps the last content model it loaded, per tab. */
 const MODEL_KEY = 'bearminion:model'
 
@@ -120,6 +140,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   /** Set once the editor gave up the page (discard and go), so nothing persists or prompts on the way out. */
   let leaving = false
   let loadSeq = 0
+  let listSeq = 0
   let saveInFlight = false
   /** A content reload arrived during a save. It runs once the save settles. */
   let reloadQueued = false
@@ -151,15 +172,10 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     ])
     if (seq !== loadSeq) return
     const types = typesRes.ok ? typesRes.value.types : []
-    const declared = types.filter((type) => type.kind === 'multi' && !type.builtIn)
     // An API from before taxonomies answers 404: no taxonomies, nothing to pick.
     const taxonomies = taxonomiesRes.ok ? taxonomiesRes.value.taxonomies : []
-    const [lists, termLists] = await Promise.all([
-      Promise.all(declared.map((type) => getEntries(type.id))),
-      Promise.all(taxonomies.map((taxonomy) => getTerms(taxonomy.id))),
-    ])
+    const { entries, terms } = await readLists(types, taxonomies)
     if (seq !== loadSeq) return
-    const entries = Object.fromEntries(declared.map((type, index) => [type.id, lists[index]?.ok ? lists[index].value.entries : []]))
     const opened = openedRes.ok ? openedRes.value : null
     const slug = opened?.slug ?? slugFromPath(location.pathname)
     // A listing page's document has no slug of its own. The draft carries the listing's, so it reads like any page.
@@ -192,12 +208,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       doc.savedSlug.value = slug
       doc.types.value = types
       doc.taxonomies.value = taxonomies
-      doc.terms.value = Object.fromEntries(
-        taxonomies.flatMap((taxonomy, index) => {
-          const listed = termLists[index]
-          return listed?.ok ? [[taxonomy.id, listed.value.terms] as const] : []
-        }),
-      )
+      doc.terms.value = terms
       doc.newTerms.value = {}
       if (listRes.ok) doc.pages.value = [...listRes.value.pages, ...typeDocuments(types, entries)]
       if (imageRes.ok) {
@@ -225,6 +236,31 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     ui.loaded.value = true
     markReady()
     document.documentElement.setAttribute('data-bearminion-ready', '')
+  }
+
+  /**
+   * Read the lists again after an entry was created, deleted or published from one of them: the pages, the entries of
+   * each type and the terms with how often they are used. The open document and its unsaved edits are left alone.
+   */
+  async function refreshLists() {
+    if (!ready) return load()
+    const seq = ++listSeq
+    const loadAtStart = loadSeq
+    const types = doc.types.peek()
+    const [pages, lists] = await Promise.all([getPages(), readLists(types, doc.taxonomies.peek())])
+    if (seq !== listSeq || loadAtStart !== loadSeq) return
+    if (!pages.ok || !lists.complete) {
+      ui.toasts.warning('The list could not be read again.', {
+        key: 'lists',
+        lines: ['It may not show your last change. Reload the page to see it.'],
+      })
+      return
+    }
+    batch(() => {
+      doc.pages.value = [...pages.value.pages, ...typeDocuments(types, lists.entries)]
+      doc.terms.value = lists.terms
+      ui.toasts.dismissKey('lists')
+    })
   }
 
   /** Load the page at the current URL. */
@@ -488,6 +524,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   return {
     start,
     load,
+    refreshLists,
     save,
     saveAndGo,
     requestLeave,

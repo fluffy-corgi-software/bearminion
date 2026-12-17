@@ -99,15 +99,15 @@ function server(opened: unknown) {
       return url in answers ? json(answers[url]) : json({ error: 'not_found', message: url }, 404)
     }),
   )
-  return sent
+  return { sent, answers }
 }
 
 async function open(pathname: string, opened: unknown) {
-  const sent = server(opened)
+  const { sent, answers } = server(opened)
   window.history.replaceState(null, '', pathname)
   const editor = createEditor()
   await editor.session.load()
-  return { editor, sent }
+  return { editor, sent, answers }
 }
 
 afterEach(() => {
@@ -137,6 +137,31 @@ describe('the editor on a page, as before content types', () => {
     expect(editor.doc.page.value).toBeNull()
     expect(editor.doc.site.value).toEqual(site)
     expect(editor.doc.ref.value).toEqual({ type: 'pages', kind: 'entry' })
+  })
+})
+
+describe('refreshing the lists after an entry was created, deleted or published from one', () => {
+  const contact = { type: 'pages', kind: 'entry', slug: 'contact', document: draft('contact') }
+
+  it('lists what is stored now and keeps the unsaved edits of the open page', async () => {
+    const { editor, answers } = await open('/contact', contact)
+    const { doc } = editor
+    editor.edits.updatePage({ ...(doc.page.value as PageDraft), title: 'Not saved yet' })
+    answers['/pages'] = { pages: [{ slug: 'contact-copy', title: 'Contact (copy)', file: 'contact-copy.json', draft: true }] }
+    answers['/types/blog/entries'] = { entries: [] }
+    await editor.session.refreshLists()
+    expect(doc.pages.value.map((item) => item.slug)).toEqual(['contact-copy', 'about', 'blog'])
+    expect(doc.page.value?.title).toBe('Not saved yet')
+    expect(doc.pageDirty.value).toBe(true)
+  })
+
+  it('keeps the list it had, and says so, when one cannot be read', async () => {
+    const { editor, answers } = await open('/contact', contact)
+    const before = editor.doc.pages.value
+    delete answers['/types/blog/entries']
+    await editor.session.refreshLists()
+    expect(editor.doc.pages.value).toBe(before)
+    expect(editor.ui.toasts.list.value.map((toast) => toast.title)).toEqual(['The list could not be read again.'])
   })
 })
 

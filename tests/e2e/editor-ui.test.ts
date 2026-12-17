@@ -1122,6 +1122,41 @@ describe('editor overlay', () => {
     await page.close()
   }, 60_000)
 
+  it('keeps unsaved edits when another page is duplicated and deleted from the list', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    const copy = path.join(contentDir, 'pages', 'about-copy.json')
+    try {
+      await openClean(page)
+      const kept = `Not saved ${Date.now()}`
+      const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
+      await title.click()
+      await title.fill(kept)
+      await openScreen(page, 'Pages')
+      const listing = page.getByRole('main', { name: 'Pages' })
+      const row = (name: string) => listing.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) })
+      // The new file makes the dev server ask for a reload, and the editor asks first because of the unsaved edit.
+      const staying = page.getByRole('alertdialog', { name: 'Unsaved changes' }).getByRole('button', { name: 'Cancel' })
+      await page.addLocatorHandler(staying, () => staying.click())
+
+      await row('About').hover()
+      await row('About').getByRole('button', { name: 'Duplicate', exact: true }).click()
+      await row('About (copy)').waitFor()
+      expect(fs.existsSync(copy)).toBe(true)
+      await row('About (copy)').hover()
+      await row('About (copy)').getByRole('button', { name: 'Delete', exact: true }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+      await row('About (copy)').waitFor({ state: 'detached' })
+      expect(fs.existsSync(copy)).toBe(false)
+
+      await page.keyboard.press('Escape')
+      expect(await title.innerText()).toContain(kept)
+      await page.getByRole('button', { name: /^Unsaved/ }).waitFor()
+    } finally {
+      await page.close()
+      fs.rmSync(copy, { force: true })
+    }
+  }, 90_000)
+
   it('paints stats labels with the section tone', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     await page.goto(`http://127.0.0.1:${port}/variants`, { waitUntil: 'load' })

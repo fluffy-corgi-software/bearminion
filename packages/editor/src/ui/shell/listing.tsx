@@ -144,7 +144,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
       ...(draftField ? {} : { status: 'draft' as const }),
     })
     if (!result.ok) ui.toasts.error(`Could not duplicate ${item.title}.`, { lines: [result.message] })
-    await session.load()
+    await session.refreshLists()
   }
 
   /**
@@ -166,7 +166,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
     setSelected(new Set())
     if (failed.length > 0)
       ui.toasts.error(failed.length === 1 ? 'Could not delete one item.' : `Could not delete ${failed.length} items.`, { lines: failed })
-    await session.load()
+    await session.refreshLists()
   }
 
   /** Entries a status change can reach: not the home or 404 page, a single or a listing, which are always published. */
@@ -206,7 +206,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
       ui.toasts.error(failed.length === 1 ? 'Could not change one status.' : `Could not change ${failed.length} statuses.`, {
         lines: failed,
       })
-    await session.load()
+    await session.refreshLists()
   }
 
   const locales = doc.catalog.value?.locales
