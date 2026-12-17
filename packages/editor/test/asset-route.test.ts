@@ -85,6 +85,25 @@ describe('dev asset route', () => {
     expect(await gone.text()).toBe('')
   })
 
+  it('refuses a request to another host name, and one another site sends', async () => {
+    const url = new URL(`${await serve()}src/assets/uploads/here.png`)
+    // `fetch` does not let a Host header through.
+    const status = (headers: Record<string, string>) =>
+      new Promise<number | undefined>((resolve, reject) => {
+        http
+          .get(url, { headers }, (response) => {
+            response.resume()
+            resolve(response.statusCode)
+          })
+          .on('error', reject)
+      })
+    expect(await status({ host: url.host })).toBe(200)
+    expect(await status({ host: url.host, origin: url.origin })).toBe(200)
+    expect(await status({ host: 'rebound.example:4321' })).toBe(403)
+    expect(await status({ host: url.host, origin: 'https://evil.example' })).toBe(403)
+    expect(await status({ host: url.host, 'sec-fetch-site': 'cross-site' })).toBe(403)
+  })
+
   it('refuses paths outside the image folders and other methods', async () => {
     const base = await serve()
     expect((await fetch(`${base}content/site.json`)).status).toBe(404)
