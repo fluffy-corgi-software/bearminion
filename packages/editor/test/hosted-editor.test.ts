@@ -140,13 +140,19 @@ function world(
   const same = { 'sec-fetch-site': 'same-origin', origin: ORIGIN }
   const cookiesOf = (response: Response): string[] => response.headers.getSetCookie().map((line) => line.split(';')[0] ?? '')
 
+  /** A code GitHub would send `token`'s owner back with, for the sign-in that sent `challenge`. */
+  function issueCode(token: string, challenge: string, refresh?: string): string {
+    const code = `code-${Object.keys(codes).length}`
+    codes[code] = { token, ...(refresh ? { refresh } : {}), challenge }
+    return code
+  }
+
   /** Walks sign-in as `token`: login, GitHub's redirect back with a code, the callback. */
   async function signIn(token: string, returnTo?: string, refresh?: string) {
     const login = await call('GET', `${AUTH_PREFIX}/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`)
     const authorize = new URL(login.headers.get('location') ?? '')
     const stateCookie = cookiesOf(login).join('; ')
-    const code = `code-${Object.keys(codes).length}`
-    codes[code] = { token, ...(refresh ? { refresh } : {}), challenge: authorize.searchParams.get('code_challenge') ?? '' }
+    const code = issueCode(token, authorize.searchParams.get('code_challenge') ?? '', refresh)
     const callback = await call('GET', `${AUTH_PREFIX}/callback?code=${code}&state=${authorize.searchParams.get('state')}`, {
       cookie: stateCookie,
     })
@@ -161,6 +167,7 @@ function world(
   return {
     github,
     call,
+    issueCode,
     signIn,
     inject,
     same,
@@ -253,15 +260,23 @@ describe('sign-in', () => {
     expect((await call('GET', `${AUTH_PREFIX}/callback?code=code-0&state=${state}`, { cookie: otherCookie })).status).toBe(400)
   })
 
-  it('rejects a code redeemed with the wrong PKCE verifier', async () => {
-    const { call, tokenCalls } = world()
-    const login = await call('GET', `${AUTH_PREFIX}/login`)
-    const authorize = new URL(login.headers.get('location') ?? '')
-    const callback = await call('GET', `${AUTH_PREFIX}/callback?code=unknown&state=${authorize.searchParams.get('state')}`, {
-      cookie: (login.headers.get('set-cookie') ?? '').split(';')[0] ?? '',
-    })
-    expect(callback.status).toBe(502)
+  it('rejects a real code that was issued to another sign-in, by its PKCE challenge', async () => {
+    const { call, issueCode, tokenCalls, cookiesOf } = world()
+    const start = async () => {
+      const login = await call('GET', `${AUTH_PREFIX}/login`)
+      return { query: new URL(login.headers.get('location') ?? '').searchParams, cookie: cookiesOf(login).join('; ') }
+    }
+    const finish = (code: string, by: Awaited<ReturnType<typeof start>>) =>
+      call('GET', `${AUTH_PREFIX}/callback?code=${code}&state=${by.query.get('state')}`, { cookie: by.cookie })
+    const [mine, theirs] = [await start(), await start()]
+    const code = issueCode('tok-ann', theirs.query.get('code_challenge') ?? '')
+
+    const stolen = await finish(code, mine)
+    expect(stolen.status).toBe(502)
+    expect(cookiesOf(stolen).filter((cookie) => cookie.startsWith('__Host-bm-session='))).toEqual([])
     expect(tokenCalls[0]?.code_verifier).toHaveLength(43)
+    // The same code works for the sign-in it was issued to.
+    expect((await finish(code, theirs)).status).toBe(302)
   })
 
   it.each([
