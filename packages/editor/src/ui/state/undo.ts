@@ -27,8 +27,14 @@ export const HISTORY_SETTLE_MS = 450
 export function createUndo(
   doc: DocumentStore,
   apply: (snapshot: DraftSnapshot) => void,
-  storage: KeyValueStorage | null = typeof window === 'undefined' ? null : sessionUndoStorage(),
+  openStorage: () => KeyValueStorage | null = () => (typeof window === 'undefined' ? null : sessionUndoStorage()),
 ) {
+  // Opened when a step is first read or written: building an editor touches nothing in the browser.
+  let opened: KeyValueStorage | null | undefined
+  function storage(): KeyValueStorage | null {
+    if (opened === undefined) opened = openStorage()
+    return opened
+  }
   const history = signal<UndoState | null>(null)
   const undoable = computed(() => history.value !== null && canUndo(history.value))
   const redoable = computed(() => history.value !== null && canRedo(history.value))
@@ -53,14 +59,16 @@ export function createUndo(
     const kept = stacks.get(slug)
     if (kept) return kept
     const id = doc.projectId.peek()
-    return storage && id ? readUndoStack(storage, id, slug) : null
+    const store = id ? storage() : null
+    return store && id ? readUndoStack(store, id, slug) : null
   }
 
   function set(next: UndoState) {
     history.value = next
     stacks.set(next.slug, next)
     const id = doc.projectId.peek()
-    if (storage && id) writeUndoStack(storage, id, next)
+    const store = id ? storage() : null
+    if (store && id) writeUndoStack(store, id, next)
   }
 
   /** Record the draft as it is now. Called when edits settle, and before an undo so pending edits count as a step. */
