@@ -1001,6 +1001,36 @@ function withRegistry(seeded: EditorContext, sections?: SectionRegistry): Editor
   return { ...seeded, sections }
 }
 
+describe('renaming a page', () => {
+  const draftOf = (slug: string) => ({
+    slug,
+    title: slug,
+    seo: { title: slug, description: '', noindex: false, nofollow: false },
+    sections: [],
+  })
+
+  it.each([
+    ['the home page', 'index', 'start', {}],
+    ['a page onto the home page', 'about', 'index', {}],
+    ['a page onto the 404 page', 'about', '404', {}],
+    ['a page onto one that exists', 'about', 'contact', {}],
+    ['a page onto a file that is not a page', 'about', 'notes', {}],
+    ['any page when renaming is off', 'about', 'us', { pageRules: { rename: false, delete: true } }],
+  ])('refuses %s with the same answer from /rename and from /save', async (_name, from, to, rules) => {
+    const context: EditorContext = { ...seed(), ...rules }
+    const { exists } = context.store
+    context.store = { ...context.store, exists: async (key) => key === 'pages/notes.json' || exists(key) }
+    for (const slug of ['about', 'contact']) {
+      fs.writeFileSync(path.join(context.contentDir, 'pages', `${slug}.json`), stableStringify(draftOf(slug)))
+    }
+    const renamed = await call(context, 'POST', `${API_PREFIX}/pages/${from}/rename`, { json: { slug: to } })
+    const saved = await call(context, 'POST', `${API_PREFIX}/save`, { json: { page: { from, document: draftOf(to) } } })
+    expect(renamed.status).toBe(409)
+    expect(saved.status).toBe(409)
+    expect(await saved.json()).toEqual(await renamed.json())
+  })
+})
+
 describe('missing images', () => {
   async function upload(context: EditorContext, name: string): Promise<{ filename: string; path: string }> {
     const response = await call(context, 'POST', `${API_PREFIX}/images`, { form: fileForm(PNG, name, 'image/png') })

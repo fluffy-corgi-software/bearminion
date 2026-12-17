@@ -861,29 +861,11 @@ async function planPageSave(
   if (terms.length > 0) return { issues: terms }
 
   if (target === from) return { page, writes: [...created.writes, [found.key, page]], removals: [] }
-  if (!entryRules(context, type).rename) return { response: locked('rename', type) }
-
-  if (isPages(type)) {
-    if (from === HOME_SLUG) {
-      return { response: problem(409, 'conflict', 'The home page is served at / and keeps the slug index.') }
-    }
-    if (isSystemPage(from) || isSystemPage(target)) {
-      return { response: problem(409, 'reserved_slug', 'System pages cannot be renamed, and no page can take their slug.') }
-    }
-    if (target === HOME_SLUG) return { response: homeIsFixed() }
-  }
-  const reserved = reservedSlug(context, type, target)
-  if (reserved) return { response: reserved }
-  if (loaded.pages.some((entry) => entry.page.slug === target)) {
-    return { response: problem(409, 'conflict', `A ${noun(type)} with slug "${target}" already exists.`) }
-  }
-  const nextKey = entryKey(type, target)
-  if (await context.store.exists(nextKey)) {
-    return { response: problem(409, 'conflict', `A file named ${target}.json already exists.`) }
-  }
+  const refused = renameRefusal(context, type, from, target) ?? (await takenSlug(context, type, target, loaded.pages))
+  if (refused) return { response: refused }
   const redirects = await movedRedirects(context, type, found.page, page, input.redirect === true)
   if (redirects instanceof Response) return { response: redirects }
-  return { page, writes: [...created.writes, [nextKey, page], ...redirects], removals: [found.key] }
+  return { page, writes: [...created.writes, [entryKey(type, target), page], ...redirects], removals: [found.key] }
 }
 
 const commitSchema = z
@@ -1178,14 +1160,8 @@ async function createPage(request: Request, baseContext: EditorContext, type: Mu
   if (reserved) return reserved
   const loaded = await loadStoredPages(context, { allowMissing: true }, type)
   if (loaded.response) return loaded.response
-  if (loaded.pages.some((entry) => entry.page.slug === slug)) {
-    return problem(409, 'conflict', `A ${noun(type)} with slug "${slug}" already exists.`)
-  }
-
-  const key = entryKey(type, slug)
-  if (await context.store.exists(key)) {
-    return problem(409, 'conflict', `A file named ${slug}.json already exists.`)
-  }
+  const taken = await takenSlug(context, type, slug, loaded.pages)
+  if (taken) return taken
 
   const drafted = draftPage(parsed.data, loaded.pages, context.sections, type)
   if (drafted.response) return drafted.response
@@ -1198,13 +1174,36 @@ async function createPage(request: Request, baseContext: EditorContext, type: Mu
   if (terms instanceof Response) return terms
   if (terms.length > 0) return validation(terms)
 
-  await writeDocuments(context, [[key, validated.data]])
+  await writeDocuments(context, [[entryKey(type, slug), validated.data]])
   return json(201, validated.data)
 }
 
-/** The home page is its own fixed document: no other page can be moved onto its slug. A site without one creates it. */
-function homeIsFixed(): Response {
-  return problem(409, 'reserved_slug', 'The home page is fixed at /. Edit its content instead of moving another page there.')
+/**
+ * Why the entry at `from` cannot be renamed to `to`, whatever is stored: the type's rules, the pages with a slug of
+ * their own, and the addresses other types have. Null when nothing is in the way. `/save` and `/rename` both ask.
+ */
+function renameRefusal(context: EditorContext, type: MultiType, from: string, to: string): Response | null {
+  if (!entryRules(context, type).rename) return locked('rename', type)
+  if (isPages(type)) {
+    if (from === HOME_SLUG) return problem(409, 'conflict', 'The home page is served at / and keeps the slug index.')
+    if (isSystemPage(from) || isSystemPage(to)) {
+      return problem(409, 'reserved_slug', 'System pages cannot be renamed, and no page can take their slug.')
+    }
+    // The home page is its own fixed document: no other page moves onto its slug. A site without one creates it.
+    if (to === HOME_SLUG) {
+      return problem(409, 'reserved_slug', 'The home page is fixed at /. Edit its content instead of moving another page there.')
+    }
+  }
+  return reservedSlug(context, type, to)
+}
+
+/** The answer when an entry of `type`, or a file that is not listed as one, already has `slug`. Null when it is free. */
+async function takenSlug(context: EditorContext, type: MultiType, slug: string, stored: readonly StoredPage[]): Promise<Response | null> {
+  if (stored.some((entry) => entry.page.slug === slug)) {
+    return problem(409, 'conflict', `A ${noun(type)} with slug "${slug}" already exists.`)
+  }
+  if (await context.store.exists(entryKey(type, slug))) return problem(409, 'conflict', `A file named ${slug}.json already exists.`)
+  return null
 }
 
 function locked(operation: 'rename' | 'delete', type: MultiType): Response {
@@ -1258,41 +1257,23 @@ async function renamePage(request: Request, context: EditorContext, slug: string
   const parsed = renameSchema.safeParse(body.value)
   if (!parsed.success) return validation(fieldIssues(parsed.error))
   const nextSlug = parsed.data.slug
-  if (!entryRules(context, type).rename) return locked('rename', type)
-  if (nextSlug === slug) {
-    return problem(400, 'invalid_slug', 'The new slug is the same as the current slug.')
-  }
-  if (isPages(type)) {
-    if (slug === HOME_SLUG) {
-      return problem(409, 'conflict', 'Refusing to rename the index page.')
-    }
-    if (isSystemPage(slug) || isSystemPage(nextSlug)) {
-      return problem(409, 'reserved_slug', 'System pages cannot be renamed, and no page can take their slug.')
-    }
-    if (nextSlug === HOME_SLUG) return homeIsFixed()
-  }
-  const reserved = reservedSlug(context, type, nextSlug)
-  if (reserved) return reserved
+  const refused = renameRefusal(context, type, slug, nextSlug)
+  if (refused) return refused
+  if (nextSlug === slug) return problem(400, 'invalid_slug', 'The new slug is the same as the current slug.')
 
   const loaded = await loadStoredPages(context, {}, type)
   if (loaded.response) return loaded.response
   const found = loaded.pages.find((entry) => entry.page.slug === slug)
   if (!found) return problem(404, 'not_found', `No ${noun(type)} with slug "${slug}".`)
-  if (loaded.pages.some((entry) => entry.page.slug === nextSlug)) {
-    return problem(409, 'conflict', `A ${noun(type)} with slug "${nextSlug}" already exists.`)
-  }
-
-  const nextKey = entryKey(type, nextSlug)
-  if (await context.store.exists(nextKey)) {
-    return problem(409, 'conflict', `A file named ${nextSlug}.json already exists.`)
-  }
+  const taken = await takenSlug(context, type, nextSlug, loaded.pages)
+  if (taken) return taken
 
   const renamed = { ...found.page, slug: nextSlug }
   const validated = validateEntry(context, type, nextSlug, renamed)
   if (!validated.success) return validation(fieldIssues(validated.error))
   const redirects = await movedRedirects(context, type, found.page, validated.data, parsed.data.redirect === true)
   if (redirects instanceof Response) return redirects
-  await writeDocuments(context, [[nextKey, validated.data], ...redirects], [found.key])
+  await writeDocuments(context, [[entryKey(type, nextSlug), validated.data], ...redirects], [found.key])
   return json(200, validated.data)
 }
 
