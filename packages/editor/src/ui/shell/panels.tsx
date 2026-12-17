@@ -81,6 +81,13 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
         </div>
       )
     }
+    if (ui.loadError.value !== null) {
+      return (
+        <p class="bm-note" role="alert">
+          This page could not be loaded: {ui.loadError.value} Reload to try again. Site settings are still editable.
+        </p>
+      )
+    }
     return <p class="bm-note">This address is not a content document. Site settings are still editable.</p>
   }
   const archiveOf = ref.kind === 'archive' ? doc.taxonomies.value.find((item) => item.id === ref.taxonomy) : undefined

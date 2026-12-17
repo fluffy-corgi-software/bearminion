@@ -23,7 +23,7 @@ import type { PageSummary, SiteDraft } from '../types.js'
 import { type DocumentStore, pruneDraft } from './document.js'
 import type { Edits } from './edits.js'
 import type { LocalDrafts } from './local-drafts.js'
-import { SAVE_TOAST, type UiState } from './ui.js'
+import { issueLine, SAVE_TOAST, type UiState } from './ui.js'
 
 /** How long a save waits for the first load before giving up. */
 const READY_TIMEOUT_MS = 8000
@@ -222,9 +222,20 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       doc.page.value = nextPage
       doc.redirectOld.value = true
       doc.savedPageJson.value = nextPage ? savedPageJson : ''
+      // 404: nothing at this address is a document. Anything else is a document the editor could not get.
+      const failed = !openedRes.ok && openedRes.status !== 404 ? openedRes : null
+      ui.loadError.value = failed?.message ?? null
+      if (failed) {
+        ui.toasts.error('This page could not be loaded.', {
+          key: 'load',
+          lines: [failed.message, ...failed.issues.filter((issue) => issue.message !== failed.message).map(issueLine)],
+        })
+      } else ui.toasts.dismissKey('load')
       if (nextPage) {
         ui.selectedId.value = nextPage.sections[0]?.id ?? null
         ui.status.value = 'Edits stay in the browser until you save.'
+      } else if (failed) {
+        ui.status.value = 'This page could not be loaded. Site settings are still editable.'
       } else {
         ui.status.value = 'This route is not a content page. Site settings are still editable.'
       }

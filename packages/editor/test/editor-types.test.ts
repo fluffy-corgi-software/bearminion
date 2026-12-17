@@ -71,6 +71,8 @@ const json = (body: unknown, status = 200) =>
 /** A dev server that answers the routes the editor loads from, and records what it is sent. */
 function server(opened: unknown) {
   const sent: { url: string; body: unknown }[] = []
+  /** The answer to the next `/document`, in place of the document. */
+  let refusal: Response | null = null
   const answers: Record<string, unknown> = {
     '/schema': catalog,
     '/site': site,
@@ -91,6 +93,11 @@ function server(opened: unknown) {
     vi.fn(async (input: string, init?: RequestInit) => {
       const url = String(input).replace('/__bearminion/api', '')
       if (init?.body) sent.push({ url, body: JSON.parse(String(init.body)) })
+      if (url.startsWith('/document') && refusal) {
+        const answer = refusal
+        refusal = null
+        return answer
+      }
       if (url.startsWith('/document')) return opened === null ? json({ error: 'not_found', message: 'none' }, 404) : json(opened)
       if (url === '/save') {
         const body = JSON.parse(String(init?.body)) as { page?: { document: unknown } }
@@ -99,15 +106,15 @@ function server(opened: unknown) {
       return url in answers ? json(answers[url]) : json({ error: 'not_found', message: url }, 404)
     }),
   )
-  return { sent, answers }
+  return { sent, answers, refuse: (answer: Response) => (refusal = answer) }
 }
 
 async function open(pathname: string, opened: unknown) {
-  const { sent, answers } = server(opened)
+  const { sent, answers, refuse } = server(opened)
   window.history.replaceState(null, '', pathname)
   const editor = createEditor()
   await editor.session.load()
-  return { editor, sent, answers }
+  return { editor, sent, answers, refuse }
 }
 
 afterEach(() => {
@@ -137,6 +144,30 @@ describe('the editor on a page, as before content types', () => {
     expect(editor.doc.page.value).toBeNull()
     expect(editor.doc.site.value).toEqual(site)
     expect(editor.doc.ref.value).toEqual({ type: 'pages', kind: 'entry' })
+    expect(editor.ui.loadError.value).toBeNull()
+    expect(editor.ui.toasts.list.value).toEqual([])
+  })
+
+  it('says that a content page could not be loaded, and why, until it can be', async () => {
+    const invalid = {
+      error: 'validation',
+      message: 'Invalid content in pages/contact.json.',
+      issues: [{ path: 'title', message: 'Required' }],
+    }
+    const { editor, refuse } = await open('/contact', { type: 'pages', kind: 'entry', slug: 'contact', document: draft('contact') })
+    refuse(json(invalid, 422))
+    await editor.session.load()
+    expect(editor.doc.page.value).toBeNull()
+    expect(editor.ui.loadError.value).toBe('Invalid content in pages/contact.json.')
+    expect(editor.ui.status.value).toContain('could not be loaded')
+    expect(editor.ui.toasts.list.value).toMatchObject([
+      { tone: 'error', title: 'This page could not be loaded.', lines: ['Invalid content in pages/contact.json.', 'title: Required'] },
+    ])
+
+    await editor.session.load()
+    expect(editor.doc.page.value?.slug).toBe('contact')
+    expect(editor.ui.loadError.value).toBeNull()
+    expect(editor.ui.toasts.list.value).toEqual([])
   })
 })
 
