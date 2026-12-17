@@ -148,6 +148,18 @@ interface TokenReply {
   refresh_token_expires_in?: number
 }
 
+/** Why GitHub gave no token: it refused the app, refused this code or refresh token, or did not answer. */
+type TokenFailure = 'app' | 'expired' | 'unreachable'
+
+/** GitHub's `error` codes that are about the app's own settings, which signing in again does not change. */
+const APP_ERRORS = new Set(['incorrect_client_credentials', 'redirect_uri_mismatch', 'application_suspended'])
+
+const SIGN_IN_FAILURES: Record<TokenFailure, string> = {
+  app: 'GitHub refused the app this editor signs in with. The site’s developer has to check its client id, client secret and callback URL; the reason is in the server log.',
+  expired: 'GitHub did not accept the sign-in: its code has expired or was already used. Start again.',
+  unreachable: 'GitHub could not be reached. Try again in a moment.',
+}
+
 function page(status: number, title: string, message: string, extra?: Record<string, string>): Response {
   const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><body style="font:16px system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.25rem">${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>`
   return new Response(body, {
@@ -197,19 +209,29 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
     return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure(request) ? '; Secure' : ''}`
   }
 
-  async function tokenRequest(body: Record<string, string>): Promise<TokenReply | null> {
+  async function tokenRequest(body: Record<string, string>): Promise<TokenReply | { failure: TokenFailure }> {
+    let response: Response
+    let reply: Partial<TokenReply> & { error?: unknown }
     try {
-      const response = await doFetch(`${githubUrl}/login/oauth/access_token`, {
+      response = await doFetch(`${githubUrl}/login/oauth/access_token`, {
         method: 'POST',
         headers: { accept: 'application/json', 'content-type': 'application/json', 'user-agent': 'bearminion' },
         body: JSON.stringify({ client_id: options.clientId, client_secret: options.clientSecret, ...body }),
       })
-      const reply = (await response.json()) as Partial<TokenReply> & { error?: string }
-      if (!response.ok || reply.error || typeof reply.access_token !== 'string') return null
-      return reply as TokenReply
-    } catch {
-      return null
+      reply = ((await response.json()) ?? {}) as typeof reply
+    } catch (error) {
+      // The message of a failed request names the host, never the body with the secret.
+      console.error(`[bearminion] GitHub could not be reached for a sign-in token: ${error instanceof Error ? error.message : 'no answer'}`)
+      return { failure: 'unreachable' }
     }
+    if (response.ok && !reply.error && typeof reply.access_token === 'string') return reply as TokenReply
+    // Only a code in GitHub's own form is logged: nothing else of the answer belongs in a log.
+    const code = typeof reply.error === 'string' && /^[a-z_]{1,64}$/.test(reply.error) ? reply.error : `status ${response.status}`
+    // Two servers renewing the same token at once is ordinary: the later one gets this and carries on.
+    if (code !== 'bad_refresh_token') console.error(`[bearminion] GitHub refused a sign-in token: ${code}`)
+    if (response.status >= 500) return { failure: 'unreachable' }
+    // An unknown client id is answered with 404, without a code.
+    return { failure: APP_ERRORS.has(code) || response.status === 404 ? 'app' : 'expired' }
   }
 
   async function githubGet(token: string, route: string): Promise<Response | null> {
@@ -259,7 +281,7 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
   async function renew(request: Request, stored: HostedSession, refreshToken: string) {
     const reply = await tokenRequest({ grant_type: 'refresh_token', refresh_token: refreshToken })
     // No answer: GitHub refused the token (another server may have used it a moment ago) or could not be reached.
-    if (!reply) return null
+    if ('failure' in reply) return null
     if (!(await hasPushAccess(reply.access_token))) return 'denied' as const
     const session = sessionFrom(reply, stored, stored.issuedAt)
     return { session, cookie: await sessionCookie(request, session) }
@@ -337,7 +359,7 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
       redirect_uri: `${originOf(request)}${AUTH_PREFIX}/callback`,
       code_verifier: saved.verifier,
     })
-    if (!reply) return page(502, 'Sign-in failed', 'GitHub did not accept the sign-in. Start again.', { 'set-cookie': clearState })
+    if ('failure' in reply) return page(502, 'Sign-in failed', SIGN_IN_FAILURES[reply.failure], { 'set-cookie': clearState })
     const userReply = await githubGet(reply.access_token, '/user')
     if (!userReply?.ok) return page(502, 'Sign-in failed', 'GitHub did not say who you are. Start again.', { 'set-cookie': clearState })
     const who = (await userReply.json()) as { login?: unknown; id?: unknown }

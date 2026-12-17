@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { multi } from '../src/content-types.js'
 import { type HostedEditorConfig, AUTH_PREFIX, EDITOR_SCRIPT_PATH, createHostedAuth, createHostedEditor } from '../src/hosted.js'
@@ -47,6 +47,8 @@ function world(
   const tokenCalls: Record<string, string>[] = []
   let expiresIn = 3600
   let refreshWorks = true
+  /** What GitHub answers to a request for a token, in place of the fake's own answer. */
+  let tokenAnswer: (() => Response) | undefined
 
   const fetchFake: typeof fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
@@ -55,7 +57,9 @@ function world(
     if (url.origin === 'https://github.com' && url.pathname === '/login/oauth/access_token') {
       const body = JSON.parse(String(init?.body)) as Record<string, string>
       tokenCalls.push(body)
-      if (body.client_id !== 'client-1' || body.client_secret !== 'secret-1') return Response.json({ error: 'bad_client' })
+      if (tokenAnswer) return tokenAnswer()
+      if (body.client_id !== 'client-1' || body.client_secret !== 'secret-1')
+        return Response.json({ error: 'incorrect_client_credentials' })
       if (body.grant_type === 'refresh_token') {
         const next = refreshWorks ? refreshes[body.refresh_token ?? ''] : undefined
         return next
@@ -165,6 +169,7 @@ function world(
     tokenCalls,
     advance: (ms: number) => (clock += ms),
     setExpiresIn: (value: number) => (expiresIn = value),
+    answerToken: (answer: () => Response) => (tokenAnswer = answer),
     breakRefresh: () => (refreshWorks = false),
   }
 }
@@ -253,6 +258,51 @@ describe('sign-in', () => {
     })
     expect(callback.status).toBe(502)
     expect(tokenCalls[0]?.code_verifier).toHaveLength(43)
+  })
+
+  it.each([
+    [
+      'the app is refused',
+      () => Response.json({ error: 'incorrect_client_credentials', error_description: 'secret-1 is wrong' }),
+      /refused the app/,
+      'GitHub refused a sign-in token: incorrect_client_credentials',
+    ],
+    [
+      'the client id is unknown',
+      () => Response.json({ error: 'Not Found' }, { status: 404 }),
+      /refused the app/,
+      'refused a sign-in token: status 404',
+    ],
+    [
+      'the code has expired',
+      () => Response.json({ error: 'bad_verification_code' }),
+      /expired or was already used/,
+      'GitHub refused a sign-in token: bad_verification_code',
+    ],
+    [
+      'GitHub does not answer',
+      () => {
+        throw new TypeError('fetch failed')
+      },
+      /could not be reached/,
+      'GitHub could not be reached for a sign-in token: fetch failed',
+    ],
+    ['GitHub is down', () => Response.json({}, { status: 503 }), /could not be reached/, 'refused a sign-in token: status 503'],
+  ])('says why the sign-in failed when %s, and logs GitHub’s code without the secret', async (_name, answer, shown, logged) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { signIn, answerToken } = world()
+      answerToken(answer)
+      const { callback, session } = await signIn('tok-ann')
+      expect(callback.status).toBe(502)
+      expect(await callback.text()).toMatch(shown)
+      expect(session).toBeUndefined()
+      const lines = log.mock.calls.flat().map(String)
+      expect(lines).toEqual([expect.stringContaining(logged)])
+      expect(lines.join()).not.toContain('secret-1')
+    } finally {
+      log.mockRestore()
+    }
   })
 
   it('refuses a person without push access and sets no session', async () => {
