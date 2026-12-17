@@ -1,3 +1,4 @@
+import { escapeHtml } from './escape-html.js'
 import { AUTH_PREFIX } from './hosted-auth.js'
 import type { HostedEditor, HostedScope } from './hosted-editor.js'
 import type { ThemePreviewSource } from './preview.js'
@@ -43,8 +44,6 @@ function redirectToSignIn(request: Request): Response {
     headers: { location: `${AUTH_PREFIX}/login?returnTo=${encodeURIComponent(returnTo)}`, 'cache-control': 'no-store' },
   })
 }
-
-const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
 /**
  * What a signed-in person sees when their page could not be drawn: the reason, in words, instead of a blank 500. Only

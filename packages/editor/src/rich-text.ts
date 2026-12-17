@@ -1,3 +1,7 @@
+import { escapeHtml } from './escape-html.js'
+
+export { escapeHtml }
+
 /**
  * The subset the editor toolbar writes: paragraphs, line breaks, bold, italic, inline code (backticks),
  * links, and bulleted or numbered lists. Images are not supported. Headings are not either, unless a field asks
@@ -47,7 +51,7 @@ export function renderRichText(markdown: string, options: RichOptions = {}): str
     .join('')
   const { href } = options
   // Every link this renderer writes starts `<a href="`; text that looks like one is escaped, so it never matches.
-  return href ? rendered.replace(/<a href="([^"]*)"/g, (_, url: string) => `<a href="${escapeAttr(href(unescapeAttr(url)))}"`) : rendered
+  return href ? rendered.replace(/<a href="([^"]*)"/g, (_, url: string) => `<a href="${escapeHtml(href(unescapeHtml(url)))}"`) : rendered
 }
 
 /**
@@ -188,7 +192,7 @@ function readLink(source: string, start: number): { html: string; end: number } 
   const blank = flag === 'new' || (flag !== 'same' && href.external)
   const mode = flag === 'new' ? ' data-new-tab="true"' : flag === 'same' ? ' data-new-tab="false"' : ''
   const extra = blank ? ' target="_blank" rel="noopener noreferrer"' : ''
-  return { html: `<a href="${escapeAttr(href.url)}"${mode}${extra}>${label}</a>`, end }
+  return { html: `<a href="${escapeHtml(href.url)}"${mode}${extra}>${label}</a>`, end }
 }
 
 function classifyHref(url: string): { url: string; external: boolean } | null {
@@ -199,15 +203,7 @@ function classifyHref(url: string): { url: string; external: boolean } | null {
   return { url, external: /^https?:\/\//i.test(url) }
 }
 
-export function escapeHtml(value: string): string {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-}
-
-function escapeAttr(value: string): string {
-  return escapeHtml(value)
-}
-
-function unescapeAttr(value: string): string {
+function unescapeHtml(value: string): string {
   return value.replaceAll('&quot;', '"').replaceAll('&gt;', '>').replaceAll('&lt;', '<').replaceAll('&amp;', '&')
 }
 

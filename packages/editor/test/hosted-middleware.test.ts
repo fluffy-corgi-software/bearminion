@@ -90,7 +90,7 @@ describe('createHostedMiddleware', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store')
     const html = await response.text()
     expect(html).toContain('This page could not be drawn')
-    expect(html).toContain('No file in src/assets for image path &#34;src/assets/uploads/&#60;new&#62;.png&#34;.')
+    expect(html).toContain('No file in src/assets for image path &quot;src/assets/uploads/&lt;new&gt;.png&quot;.')
     expect(calls).toContain('inject')
     // A request that is not a page load gets the error as it is.
     await expect(

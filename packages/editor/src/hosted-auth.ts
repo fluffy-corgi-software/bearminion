@@ -1,3 +1,4 @@
+import { escapeHtml } from './escape-html.js'
 import { isSameOriginRequest } from './request-guards.js'
 
 /*
@@ -129,10 +130,6 @@ function readCookies(header: string | null): Map<string, string> {
     if (at > 0) cookies.set(part.slice(0, at).trim(), part.slice(at + 1).trim())
   }
   return cookies
-}
-
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 }
 
 /** Only a path on this site: no other origin, no protocol-relative `//host`, no backslash tricks. */
