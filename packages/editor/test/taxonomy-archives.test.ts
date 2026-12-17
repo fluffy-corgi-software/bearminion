@@ -342,9 +342,9 @@ describe('the route file check', () => {
   })
 
   it('names a route file from before archives when the model has them', () => {
-    expect(staleRouteFile({ ...model, site: siteDefinition }, root("getRoute route.kind === 'listing'"))).toMatch(
-      /add taxonomy --files-only/,
-    )
+    const stale = staleRouteFile({ ...model, site: siteDefinition }, root("getRoute route.kind === 'listing'"))
+    expect(stale?.lacks).toBe('archives')
+    expect(stale?.message).toMatch(/add taxonomy --files-only/)
     expect(staleRouteFile({ ...model, site: siteDefinition }, root("getRoute route.kind === 'archive'"))).toBeUndefined()
     const noArchives = { ...model, site: siteDefinition, types: { blog: multi({ listing: {}, taxonomies: { tags: {} } }) } }
     expect(staleRouteFile(noArchives, root("getRoute route.kind === 'listing'"))).toBeUndefined()

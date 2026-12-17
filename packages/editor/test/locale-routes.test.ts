@@ -297,7 +297,7 @@ describe('route checks with locales', () => {
 
   it('flags a route file from before locales in dev, and nothing for a site without them', () => {
     const root = project({ 'src/pages/[...slug].astro': 'const route = await getRoute(pathname)\n' })
-    expect(staleRouteFile(localesOnly, root)).toContain('from before locales')
+    expect(staleRouteFile(localesOnly, root)).toEqual({ lacks: 'locales', message: expect.stringContaining('from before locales') })
     expect(staleRouteFile(contentModel, root)).toBeUndefined()
     fs.writeFileSync(path.join(root, 'src/pages/[...slug].astro'), 'routeAlternates(contentModel, all, route)\n')
     expect(staleRouteFile(localesOnly, root)).toBeUndefined()

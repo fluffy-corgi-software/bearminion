@@ -35,4 +35,12 @@ export class ContentValidationError extends ContentError {
 }
 
 /** A content file or directory is missing, unreadable, or not valid JSON. */
-export class ContentReadError extends ContentError {}
+export class ContentReadError extends ContentError {
+  /** True when there is no such file or directory, as opposed to one that cannot be read. */
+  readonly missing: boolean
+
+  constructor(filePath: string, message: string, options: { missing?: boolean } = {}) {
+    super(filePath, message)
+    this.missing = options.missing === true
+  }
+}

@@ -3113,7 +3113,7 @@ async function readSite(context: EditorContext): Promise<Site> {
   if (context.locale !== undefined && context.defaultContext) return readLocaleSite(context, context.locale)
   const raw = await context.store.read(SITE_KEY)
   if (raw === undefined) {
-    throw new ContentReadError(SITE_KEY, `Content file not found: ${SITE_KEY}`)
+    throw new ContentReadError(SITE_KEY, `Content file not found: ${SITE_KEY}`, { missing: true })
   }
   let parsed: unknown
   try {
@@ -3213,8 +3213,7 @@ function contentFailure(error: unknown): Response {
     })
   }
   if (error instanceof ContentReadError) {
-    const missing = /not found/i.test(error.message)
-    return problem(missing ? 404 : 400, missing ? 'not_found' : 'invalid_json', error.message)
+    return problem(error.missing ? 404 : 400, error.missing ? 'not_found' : 'invalid_json', error.message)
   }
   const message = error instanceof Error ? error.message : 'Unexpected error.'
   return problem(500, 'write_failed', message)

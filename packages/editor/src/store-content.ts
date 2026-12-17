@@ -311,7 +311,7 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
     },
     async getSite(): Promise<unknown> {
       const raw = await read(SITE_KEY, 'site')
-      if (raw === undefined) throw new ContentReadError(SITE_KEY, `Content file not found: ${SITE_KEY}`)
+      if (raw === undefined) throw new ContentReadError(SITE_KEY, `Content file not found: ${SITE_KEY}`, { missing: true })
       const parsed = model.site.schema.safeParse(raw)
       if (!parsed.success) throw new ContentValidationError(SITE_KEY, parsed.error.issues)
       return parsed.data

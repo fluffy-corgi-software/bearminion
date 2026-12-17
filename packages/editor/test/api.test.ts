@@ -1001,6 +1001,17 @@ function withRegistry(seeded: EditorContext, sections?: SectionRegistry): Editor
   return { ...seeded, sections }
 }
 
+it('calls a site.json that is there invalid, also when its text says "not found"', async () => {
+  const context = seed()
+  const file = path.join(context.contentDir, 'site.json')
+  fs.writeFileSync(file, 'not found')
+  const invalid = await call(context, 'GET', `${API_PREFIX}/site`)
+  expect([invalid.status, ((await invalid.json()) as { error: string }).error]).toEqual([400, 'invalid_json'])
+  fs.rmSync(file)
+  const missing = await call(context, 'GET', `${API_PREFIX}/site`)
+  expect([missing.status, ((await missing.json()) as { error: string }).error]).toEqual([404, 'not_found'])
+})
+
 describe('renaming a page', () => {
   const draftOf = (slug: string) => ({
     slug,

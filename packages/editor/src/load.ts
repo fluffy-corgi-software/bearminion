@@ -319,7 +319,7 @@ function jsonFiles(dir: string, options: { missing: 'empty' | 'throw' }): string
   } catch (error) {
     if (isErrno(error) && error.code === 'ENOENT') {
       if (options.missing === 'empty') return []
-      throw new ContentReadError(dir, `Pages directory not found: ${dir}`)
+      throw new ContentReadError(dir, `Pages directory not found: ${dir}`, { missing: true })
     }
     const message = error instanceof Error ? error.message : String(error)
     throw new ContentReadError(dir, `Unable to read pages directory ${dir}: ${message}`)
@@ -407,7 +407,7 @@ function readJsonFile(filePath: string): unknown {
     raw = fs.readFileSync(filePath, 'utf8')
   } catch (error) {
     if (isErrno(error) && error.code === 'ENOENT') {
-      throw new ContentReadError(filePath, `Content file not found: ${filePath}`)
+      throw new ContentReadError(filePath, `Content file not found: ${filePath}`, { missing: true })
     }
     const message = error instanceof Error ? error.message : String(error)
     throw new ContentReadError(filePath, `Unable to read ${filePath}: ${message}`)
