@@ -3,7 +3,8 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { Readable } from 'node:stream'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMigrator } from '../src/migrate.js'
 import { ASSETS_PREFIX, createEditorMiddleware, missingImageSvg } from '../src/middleware.js'
 import type { EditorContext } from '../src/options.js'
@@ -14,6 +15,7 @@ import { sectionRegistry, siteDefinition } from './starter.js'
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 const cleanup: (() => void)[] = []
 afterEach(() => {
+  vi.restoreAllMocks()
   for (const step of cleanup.splice(0)) step()
 })
 
@@ -87,6 +89,41 @@ describe('dev asset route', () => {
     expect((await fetch(`${base}content/site.json`)).status).toBe(404)
     expect((await fetch(`${base}src/assets/../content/x.png`)).status).toBe(404)
     expect((await fetch(`${base}src/assets/uploads/here.png`, { method: 'POST' })).status).toBe(405)
+  })
+
+  describe('when the file cannot be read after all', () => {
+    /** The next image read gives `first`, then fails, as a file that is taken away or locked does. */
+    const failing = (first?: Uint8Array) =>
+      vi.spyOn(fs, 'createReadStream').mockImplementationOnce(() => {
+        let sent = first === undefined
+        const stream = new Readable({
+          read() {
+            if (sent) {
+              setTimeout(() => stream.destroy(new Error('EACCES')), 20)
+              return
+            }
+            sent = true
+            this.push(first)
+          },
+        })
+        return stream as unknown as fs.ReadStream
+      })
+
+    it('answers 500, and the server goes on', async () => {
+      const base = await serve()
+      failing()
+      expect((await fetch(`${base}src/assets/uploads/here.png`)).status).toBe(500)
+      expect((await fetch(`${base}src/assets/uploads/here.png`)).status).toBe(200)
+    })
+
+    it('cuts the answer off when part of it is already sent', async () => {
+      const base = await serve()
+      failing(PNG.subarray(0, 8))
+      const response = await fetch(`${base}src/assets/uploads/here.png`)
+      expect(response.status).toBe(200)
+      await expect(response.arrayBuffer()).rejects.toThrow()
+      expect((await fetch(`${base}src/assets/uploads/here.png`)).status).toBe(200)
+    })
   })
 
   it('escapes the file name in the placeholder', () => {

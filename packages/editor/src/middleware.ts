@@ -221,7 +221,19 @@ function serveAsset(req: IncomingMessage, res: ServerResponse, context: EditorCo
     res.end()
     return
   }
-  fs.createReadStream(absolute).pipe(res)
+  const stream = fs.createReadStream(absolute)
+  // A file that went between the check and the read, or that may not be read: without this the dev server stops.
+  stream.on('error', () => {
+    if (res.headersSent) {
+      res.destroy()
+      return
+    }
+    res.statusCode = 500
+    res.setHeader('content-type', 'text/plain; charset=utf-8')
+    res.end('The image could not be read.')
+  })
+  res.on('close', () => stream.destroy())
+  stream.pipe(res)
 }
 
 function stripTrailingSlash(pathname: string): string {
