@@ -154,6 +154,31 @@ export async function isFileMissing(previewUrl: string): Promise<boolean> {
   }
 }
 
+/** The hosted editor's sign-in routes. The dev server has none. */
+const AUTH = '/__bearminion/auth'
+
+/** Who is signed in to the hosted editor, or `null` on the dev server, signed out, or with no answer. */
+export async function getAccount(): Promise<{ login: string; id: number } | null> {
+  try {
+    const response = await fetch(`${AUTH}/session`, { cache: 'no-store' })
+    if (!response.ok) return null
+    const body: unknown = await response.json()
+    if (typeof body !== 'object' || body === null || !('login' in body) || typeof body.login !== 'string') return null
+    return { login: body.login, id: 'id' in body && typeof body.id === 'number' ? body.id : 0 }
+  } catch {
+    return null
+  }
+}
+
+/** Ends the hosted session: the server clears the cookie and revokes the GitHub token. False when it did not answer. */
+export async function signOut(): Promise<boolean> {
+  try {
+    return (await fetch(`${AUTH}/logout`, { method: 'POST' })).ok
+  } catch {
+    return false
+  }
+}
+
 export const getVideos = () => request<{ videos: UploadedVideo[]; maxBytes: number }>('/videos')
 export const deleteVideo = (filename: string) =>
   request<{ deleted: true; filename: string }>(`/videos/${segment(filename)}`, { method: 'DELETE' })

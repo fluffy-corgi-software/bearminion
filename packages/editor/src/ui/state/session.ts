@@ -5,6 +5,7 @@ import { setSlashPolicy } from '../../public-path.js'
 import type { ContentTypeInfo, EntryListItem, TaxonomyInfo, TermInfo } from '../../api-types.js'
 import {
   currentLocale,
+  getAccount,
   getCatalog,
   getDocumentAt,
   getEntries,
@@ -17,6 +18,7 @@ import {
   getTypes,
   saveDraft,
   setRequestLocale,
+  signOut as endHostedSession,
 } from '../api-client.js'
 import { setUploadRules } from '../prepare-image.js'
 import type { PageSummary, SiteDraft } from '../types.js'
@@ -287,6 +289,25 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     doc.savedSlug.value = slugFromPath(location.pathname)
     rememberedModel()
     void load()
+    // Online, the navigation shows who is signed in, with Sign out. The dev server has no sign-in.
+    if (!devServer)
+      void getAccount().then((account) => {
+        ui.account.value = account
+      })
+  }
+
+  /**
+   * Ends the hosted session (the server clears the cookie and revokes the GitHub token), then reloads: the page then
+   * comes without the editor. Unsaved edits are not kept; the caller asks first.
+   */
+  async function signOut(): Promise<void> {
+    if (!(await endHostedSession())) {
+      ui.toasts.error('Could not sign out.', { key: 'sign-out', lines: ['The server did not answer. Try again.'] })
+      return
+    }
+    drafts.dropStored()
+    leaving = true
+    nativeReload()
   }
 
   /**
@@ -610,6 +631,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     requestLeave,
     onContentReload,
     writeLists,
+    signOut,
     discardAndGo,
     deleteOpen,
     loadGit,

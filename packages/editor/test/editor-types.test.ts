@@ -387,3 +387,55 @@ describe('the form for a type’s own fields', () => {
     expect(fieldLabel('date')).toBe('Date')
   })
 })
+
+describe('signing out of the hosted editor', () => {
+  it('shows who is signed in, and Sign out ends the session and reloads', async () => {
+    server({ type: 'pages', kind: 'entry', slug: 'contact', document: draft('contact') })
+    const answered = vi.mocked(fetch).getMockImplementation()
+    const calls: string[] = []
+    let signedIn = true
+    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/__bearminion/auth/session') return signedIn ? json({ login: 'ann', id: 1 }) : json({ error: 'unauthenticated' }, 401)
+      if (url === '/__bearminion/auth/logout') {
+        calls.push(`${init?.method} ${url}`)
+        signedIn = false
+        return new Response(null, { status: 204 })
+      }
+      return (answered as (input: string, init?: RequestInit) => Promise<Response>)(url, init)
+    })
+    window.history.replaceState(null, '', '/contact')
+    const editor = createEditor({ devServer: false })
+    const reload = vi.fn()
+    editor.session.setNativeReload(reload)
+    editor.session.start()
+    await vi.waitFor(() => expect(editor.ui.account.value).toEqual({ login: 'ann', id: 1 }))
+    await editor.session.signOut()
+    expect(calls).toEqual(['POST /__bearminion/auth/logout'])
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('says so and stays when the server does not answer', async () => {
+    server({ type: 'pages', kind: 'entry', slug: 'contact', document: draft('contact') })
+    const answered = vi.mocked(fetch).getMockImplementation()
+    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input) === '/__bearminion/auth/logout') throw new TypeError('offline')
+      return (answered as (input: string, init?: RequestInit) => Promise<Response>)(String(input), init)
+    })
+    const editor = createEditor({ devServer: false })
+    const reload = vi.fn()
+    editor.session.setNativeReload(reload)
+    await editor.session.signOut()
+    expect(reload).not.toHaveBeenCalled()
+    expect(editor.ui.toasts.list.value.map((toast) => toast.title)).toEqual(['Could not sign out.'])
+  })
+
+  it('shows no account on the dev server', async () => {
+    const { answers } = server({ type: 'pages', kind: 'entry', slug: 'contact', document: draft('contact') })
+    answers['/__bearminion/auth/session'] = { login: 'ann', id: 1 }
+    const editor = createEditor()
+    editor.session.start()
+    await editor.session.load()
+    expect(editor.ui.account.value).toBeNull()
+  })
+})

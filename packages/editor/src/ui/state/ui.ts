@@ -93,6 +93,8 @@ export function createUiState() {
   const historyCommit = signal<string | null>(null)
   const draftOffer = signal<DraftOffer | null>(null)
   const gitState = signal<GitState | null>(null)
+  /** The person signed in to the hosted editor. `null` on the dev server, which has no sign-in. */
+  const account = signal<{ login: string; id: number } | null>(null)
   /** Errors and warnings over the editor. They stay until dismissed, on every screen. */
   const toasts = createToasts()
 
@@ -215,6 +217,7 @@ export function createUiState() {
     draftOffer,
     toasts,
     gitState,
+    account,
     selectSection,
     showPageField,
     showSection,
