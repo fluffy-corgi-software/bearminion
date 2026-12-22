@@ -512,7 +512,13 @@ describe('the editor API behind sign-in', () => {
     expect(html).toContain('Signed out')
     // Signing out of the editor leaves github.com signed in: on a shared computer the next person could sign in as you.
     expect(html).toContain('not of GitHub')
-    expect(html).toContain('href="https://github.com/logout">Sign out of GitHub too</a>')
+    expect(html).toMatch(/<a class="button danger" href="https:\/\/github\.com\/logout">.*Sign out of GitHub too<\/a>/)
+    expect(html).toMatch(/<a class="button quiet" href="[^"]+">Sign in again<\/a>/)
+    // The editor's typeface comes from the package, not from the site.
+    expect(html).toContain(`url(${AUTH_PREFIX}/font.woff2)`)
+    const font = await call('GET', `${AUTH_PREFIX}/font.woff2`)
+    expect(font.headers.get('content-type')).toBe('font/woff2')
+    expect(new TextDecoder().decode((await font.arrayBuffer()).slice(0, 4))).toBe('wOF2')
     expect(html).toContain(`href="${AUTH_PREFIX}/login?prompt=select_account&amp;returnTo=%2Fblog%3Fpage%3D2"`)
     const away = await (await call('GET', `${AUTH_PREFIX}/signed-out?returnTo=${encodeURIComponent('//evil.example')}`)).text()
     expect(away).toContain(`href="${AUTH_PREFIX}/login?prompt=select_account&amp;returnTo=%2F"`)

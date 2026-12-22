@@ -1,3 +1,4 @@
+import { BEAR_MARK_SVG, UI_FONT_WOFF2_BASE64 } from './auth-page-assets.js'
 import { escapeHtml } from './escape-html.js'
 import { isSameOriginRequest } from './request-guards.js'
 
@@ -159,20 +160,53 @@ const SIGN_IN_FAILURES: Record<TokenFailure, string> = {
   unreachable: 'GitHub could not be reached. Try again in a moment.',
 }
 
-function page(
-  status: number,
-  title: string,
-  message: string,
-  extra?: Record<string, string>,
-  links: readonly { href: string; label: string; note?: string }[] = [],
-): Response {
+let fontBytes: Uint8Array<ArrayBuffer> | undefined
+/** The font, decoded on first use. */
+function uiFont(): Uint8Array<ArrayBuffer> {
+  fontBytes ??= Uint8Array.from(atob(UI_FONT_WOFF2_BASE64), (char) => char.charCodeAt(0))
+  return fontBytes
+}
+
+/** A link on a sign-in page: `danger` is the filled red button, `quiet` a text link under it. */
+interface PageLink {
+  href: string
+  label: string
+  kind: 'danger' | 'quiet'
+  note?: string
+}
+
+const LOG_OUT_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>'
+
+/**
+ * The sign-in pages (signed out, sign-in failed, no access): the editor's look, its bear and its typeface, served
+ * from the package (`/font.woff2`), never from the site.
+ */
+const PAGE_STYLE = `@font-face{font-family:"Bricolage Grotesque Variable";font-style:normal;font-display:swap;font-weight:200 800;src:url(${AUTH_PREFIX}/font.woff2) format("woff2")}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1.5rem;background:oklch(0.97 0.004 90);color:oklch(0.21 0.012 255);font:16px/1.5 "Bricolage Grotesque Variable","Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif}
+main{width:100%;max-width:26rem;padding:2rem;border-radius:16px;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.06),0 12px 32px -16px rgb(0 0 0/.18),inset 0 0 0 1px oklch(0.9 0.005 255)}
+.brand{display:flex;align-items:center;gap:.625rem;margin-bottom:1.5rem;font-weight:650;font-size:1.0625rem;letter-spacing:-.01em}
+.brand svg{width:28px;height:auto}
+h1{margin:0 0 .5rem;font-size:1.5rem;line-height:1.2;font-weight:650;letter-spacing:-.02em}
+p{margin:0 0 1rem;color:oklch(0.4 0.01 255)}
+.actions{display:grid;gap:.75rem;margin-top:1.5rem}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;padding:.625rem 1rem;border-radius:10px;font-weight:600;text-decoration:none}
+.danger{background:oklch(0.55 0.19 25);color:#fff}
+.danger:hover{background:oklch(0.48 0.18 25)}
+.quiet{color:oklch(0.21 0.012 255);text-decoration:underline;text-underline-offset:3px;text-decoration-color:oklch(0.75 0.01 255)}
+.quiet:hover{text-decoration-color:currentColor}
+.note{margin:-.25rem 0 .5rem;font-size:.875rem;color:oklch(0.5 0.01 255);text-align:center}
+a:focus-visible{outline:2px solid oklch(0.46 0.13 145);outline-offset:3px}`
+
+function page(status: number, title: string, message: string, extra?: Record<string, string>, links: readonly PageLink[] = []): Response {
   const action = links
     .map(
       (link) =>
-        `<p><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>${link.note ? `<br><small>${escapeHtml(link.note)}</small>` : ''}</p>`,
+        `<a class="button ${link.kind}" href="${escapeHtml(link.href)}">${link.kind === 'danger' ? LOG_OUT_ICON : ''}${escapeHtml(link.label)}</a>${link.note ? `<p class="note">${escapeHtml(link.note)}</p>` : ''}`,
     )
     .join('')
-  const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><body style="font:16px system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.25rem">${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>${action}`
+  const body = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${PAGE_STYLE}</style><body><main><div class="brand">${BEAR_MARK_SVG}BearMinion</div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>${action ? `<div class="actions">${action}</div>` : ''}</main></body></html>`
   return new Response(body, {
     status,
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra },
@@ -451,6 +485,19 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
       return jsonResponse(200, { login: found.session.login, id: found.session.id }, found.cookie ? { 'set-cookie': found.cookie } : {})
     }
 
+    // The sign-in pages' typeface, from the package: the pages never read the site's assets.
+    if (route === '/font.woff2') {
+      if (method !== 'GET' && method !== 'HEAD')
+        return jsonResponse(405, { error: 'method_not_allowed', message: 'Allowed: GET.' }, { allow: 'GET' })
+      return new Response(method === 'HEAD' ? null : uiFont(), {
+        headers: {
+          'content-type': 'font/woff2',
+          'cache-control': 'public, max-age=31536000, immutable',
+          'x-content-type-options': 'nosniff',
+        },
+      })
+    }
+
     if (route === '/logout') {
       // POST only, and only from this site: a GET or a cross-site POST must not be able to sign a person out.
       if (method !== 'POST') return jsonResponse(405, { error: 'method_not_allowed', message: 'Allowed: POST.' }, { allow: 'POST' })
@@ -483,9 +530,14 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
           {
             href: `${githubUrl}/logout`,
             label: 'Sign out of GitHub too',
+            kind: 'danger',
             note: 'Do this on a shared or public computer. GitHub asks you to confirm.',
           },
-          { href: `${AUTH_PREFIX}/login?prompt=select_account&returnTo=${encodeURIComponent(returnTo)}`, label: 'Sign in again' },
+          {
+            href: `${AUTH_PREFIX}/login?prompt=select_account&returnTo=${encodeURIComponent(returnTo)}`,
+            label: 'Sign in again',
+            kind: 'quiet',
+          },
         ],
       )
     }
