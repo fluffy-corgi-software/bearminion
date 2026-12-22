@@ -42,19 +42,30 @@ export function runNewScripts(root: Element, ran: Set<string>) {
 }
 
 /**
- * Puts freshly drawn sections on the page. A listing or an archive (`keepList`) draws its list and page numbers from the
- * entries, then its sections: the list stays and only what comes after it is redrawn. A theme without the starter's
- * markers gets the whole main redrawn.
+ * Puts freshly drawn sections on the page. The preview draws sections only, so what the theme draws around them stays:
+ * a listing's or an archive's list and page numbers (`keepList`) before them, an entry's header before them and its
+ * links to the previous and next entries after them. A theme without the starter's markers gets the whole main redrawn.
  */
 export function replaceSections(main: Element, html: string, keepList: boolean) {
   const list = keepList ? main.querySelector(':scope > [data-entry-list]') : null
-  if (!list) {
+  const before = list
+    ? list.nextElementSibling?.matches('[data-pagination]')
+      ? list.nextElementSibling
+      : list
+    : main.querySelector(':scope > [data-entry-header]')
+  const after = keepList ? null : main.querySelector(':scope > [data-entry-nav]')
+  if (!before && !after) {
     main.innerHTML = html
     return
   }
-  const after = list.nextElementSibling?.matches('[data-pagination]') ? list.nextElementSibling : list
-  while (after.nextSibling) after.nextSibling.remove()
-  after.insertAdjacentHTML('afterend', html)
+  const first = before ? before.nextSibling : main.firstChild
+  for (let node = first; node && node !== after; ) {
+    const next = node.nextSibling
+    node.remove()
+    node = next
+  }
+  if (before) before.insertAdjacentHTML('afterend', html)
+  else after?.insertAdjacentHTML('beforebegin', html)
 }
 
 /**

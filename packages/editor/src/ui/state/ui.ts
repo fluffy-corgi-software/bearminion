@@ -113,6 +113,16 @@ export function createUiState() {
     })
   }
 
+  /** Back to the page with the Page tab open and `field` (its `data-editor-field`) focused. */
+  function showPageField(field: string) {
+    batch(() => {
+      inspectorTab.value = 'page'
+      open.value = true
+      view.value = 'canvas'
+      focusField.value = field
+    })
+  }
+
   /** Cover the canvas with a listing, Media or a settings screen; `canvas` goes back to the page. */
   function openView(next: View) {
     const screen = screenSave.peek()
@@ -206,6 +216,7 @@ export function createUiState() {
     toasts,
     gitState,
     selectSection,
+    showPageField,
     showSection,
     openView,
     closePopovers,

@@ -1,12 +1,16 @@
 ---
 import type { Entry, EntryContext } from 'bearminion'
 import Typography from '../atoms/Typography.astro'
+import { typography } from '../atoms/typography'
 import MediaFrame from '../molecules/MediaFrame.astro'
 
 /**
  * The top of an entry's page (a blog post): a link back to the listing, the date, the title and the excerpt, the
  * cover, and the terms it is filed under, each a link to its archive. It reads `date`, `excerpt` and `cover` when the
  * type declares fields by those names. The entry's sections follow it. Yours to change.
+ *
+ * In the editor the title and the excerpt are typed on the page (`data-field`); a click on the date opens its field in
+ * the sidebar (`data-field-kind="date"`). `data-field-optional` hides a field while it is empty.
  */
 interface Props {
   entry: Entry
@@ -45,21 +49,20 @@ const chip =
           date && (
             <>
               {context.listing && <span aria-hidden="true">·</span>}
-              <time datetime={date.iso}>{date.label}</time>
+              <time datetime={date.iso} data-field="fields.date" data-field-kind="date">
+                {date.label}
+              </time>
             </>
           )
         }
       </p>
-      <Typography as="h1" size="h2-md" class="text-balance">
+      <Typography as="h1" size="h2-md" class="text-balance" data-field="title">
         {entry.title}
       </Typography>
-      {
-        excerpt && (
-          <Typography as="p" size="lead" color="muted">
-            {excerpt}
-          </Typography>
-        )
-      }
+      {/* Drawn while empty too, hidden, so text added in the editor's sidebar shows at once. */}
+      <p class={typography({ size: 'lead', color: 'muted' })} data-field="fields.excerpt" data-field-optional hidden={!excerpt}>
+        {excerpt}
+      </p>
       {
         context.terms.length > 0 && (
           <ul class="flex flex-wrap gap-2" data-entry-terms>

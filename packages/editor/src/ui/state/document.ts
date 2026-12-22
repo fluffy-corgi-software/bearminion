@@ -6,9 +6,12 @@ import { isOptionalPath, type OptionalContent, pruneSectionProps } from '../../s
 import type { LibraryImage } from '../image-field.js'
 import type { Catalog, DocumentRef, PageSummary, SiteDraft } from '../types.js'
 
-/** Paths under `sections.` live in the page draft; every other path lives in the site draft. */
+/**
+ * The page draft holds its sections, its title and its type's fields (an entry's header draws those); every other path
+ * lives in the site draft.
+ */
 export function isPagePath(path: string): boolean {
-  return path.startsWith('sections.')
+  return path === 'title' || /^(sections|fields)\./.test(path)
 }
 
 /**
