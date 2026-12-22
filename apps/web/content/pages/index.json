@@ -7,7 +7,7 @@
       "props": {
         "badge": {
           "href": "https://github.com/fluffy-corgi-software/bearminion/releases",
-          "tag": "BearMinion 1.30",
+          "tag": "BearMinion 1.31",
           "text": "Section spacing: None, Half or Full"
         },
         "button": false,
@@ -421,16 +421,16 @@
         "releases": [
           {
             "items": [
-              "Duplicate, publish or delete a page from the list and your unsaved edits on the open one stay. They used to hibernate for good.",
-              "Click a link in a text and that link opens, not the one before it.",
-              "A failed sign-in, a page that will not load or a broken content file now tells you why. The bear grunted before."
+              "Type a post's title and excerpt right on the page. Click its date and the sidebar opens on it.",
+              "Delete the page you are on, straight from its list. The editor walks you to the list or the home page.",
+              "Signing out revokes your GitHub token too. Plus a full review's worth of fixes: images still in use stay put, and errors say why."
             ],
             "link": {
-              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1302",
+              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1310",
               "label": "Read more on GitHub"
             },
-            "title": "Your edits stay put",
-            "version": "1.30.2"
+            "title": "Posts you edit where they live",
+            "version": "1.31"
           },
           {
             "items": [
@@ -746,7 +746,7 @@
           "https://www.npmjs.com/package/bearminion"
         ],
         "softwareRequirements": "Node.js 22.12 or later, Astro 7.3 or later",
-        "softwareVersion": "1.30.2",
+        "softwareVersion": "1.31.0",
         "url": "https://bearminion.com/"
       }
     ],
