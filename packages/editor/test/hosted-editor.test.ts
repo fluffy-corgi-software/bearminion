@@ -510,6 +510,9 @@ describe('the editor API behind sign-in', () => {
     expect(page.status).toBe(200)
     const html = await page.text()
     expect(html).toContain('Signed out')
+    // Signing out of the editor leaves github.com signed in: on a shared computer the next person could sign in as you.
+    expect(html).toContain('not of GitHub')
+    expect(html).toContain('href="https://github.com/logout">Sign out of GitHub too</a>')
     expect(html).toContain(`href="${AUTH_PREFIX}/login?prompt=select_account&amp;returnTo=%2Fblog%3Fpage%3D2"`)
     const away = await (await call('GET', `${AUTH_PREFIX}/signed-out?returnTo=${encodeURIComponent('//evil.example')}`)).text()
     expect(away).toContain(`href="${AUTH_PREFIX}/login?prompt=select_account&amp;returnTo=%2F"`)

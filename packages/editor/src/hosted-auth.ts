@@ -164,9 +164,14 @@ function page(
   title: string,
   message: string,
   extra?: Record<string, string>,
-  link?: { href: string; label: string },
+  links: readonly { href: string; label: string; note?: string }[] = [],
 ): Response {
-  const action = link ? `<p><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></p>` : ''
+  const action = links
+    .map(
+      (link) =>
+        `<p><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>${link.note ? `<br><small>${escapeHtml(link.note)}</small>` : ''}</p>`,
+    )
+    .join('')
   const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><body style="font:16px system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.25rem">${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>${action}`
   return new Response(body, {
     status,
@@ -472,9 +477,16 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
       return page(
         200,
         'Signed out',
-        'You are signed out of the editor. You stay signed in on github.com: signing in again shows which GitHub account to use.',
+        'You are signed out of the editor, but not of GitHub. While github.com keeps you signed in, anyone at this browser can sign in to the editor as you without a password.',
         {},
-        { href: `${AUTH_PREFIX}/login?prompt=select_account&returnTo=${encodeURIComponent(returnTo)}`, label: 'Sign in again' },
+        [
+          {
+            href: `${githubUrl}/logout`,
+            label: 'Sign out of GitHub too',
+            note: 'Do this on a shared or public computer. GitHub asks you to confirm.',
+          },
+          { href: `${AUTH_PREFIX}/login?prompt=select_account&returnTo=${encodeURIComponent(returnTo)}`, label: 'Sign in again' },
+        ],
       )
     }
 
