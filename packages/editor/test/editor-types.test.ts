@@ -186,6 +186,33 @@ describe('refreshing the lists after an entry was created, deleted or published 
     expect(doc.pageDirty.value).toBe(true)
   })
 
+  it('holds the reloads a list action sets off: no prompt with unsaved edits, one reload when clean', async () => {
+    const { editor, answers } = await open('/contact', contact)
+    const { doc, session, ui } = editor
+    const reload = vi.fn()
+    session.setNativeReload(reload)
+    editor.edits.updatePage({ ...(doc.page.value as PageDraft), title: 'Not saved yet' })
+    answers['/pages'] = { pages: [{ slug: 'contact-copy', title: 'Contact (copy)', file: 'contact-copy.json', draft: true }] }
+    answers['/types/blog/entries'] = { entries: [] }
+    // The dev server reloads once per file written, during the action and just after it.
+    await session.writeLists(async () => {
+      session.onContentReload()
+      queueMicrotask(() => session.onContentReload())
+    })
+    expect(ui.dialog.value).toBeNull()
+    expect(reload).not.toHaveBeenCalled()
+    expect(doc.page.value?.title).toBe('Not saved yet')
+    expect(doc.pages.value.map((item) => item.slug)).toContain('contact-copy')
+    // Nothing unsaved: the page reloads once, after the action, so it shows the change.
+    doc.markSaved(doc.page.value, doc.site.value)
+    await session.writeLists(async () => {
+      session.onContentReload()
+      session.onContentReload()
+    })
+    expect(ui.dialog.value).toBeNull()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the list it had, and says so, when one cannot be read', async () => {
     const { editor, answers } = await open('/contact', contact)
     const before = editor.doc.pages.value

@@ -124,8 +124,10 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
             }),
           )
         }
+        // Every write through the editor API, not only Save: a list action (duplicate, publish, delete) writes content
+        // too, and Vite's bare reload for it would reload the page past the editor's guard and drop the unsaved draft.
         server.middlewares.use((req, _res, next) => {
-          if (req.method === 'POST' && (req.url ?? '').split('?')[0]?.replace(/\/$/, '') === `${API_PREFIX}/save`) reloads.saving()
+          if (req.method !== 'GET' && req.method !== 'HEAD' && (req.url ?? '').startsWith(`${API_PREFIX}/`)) reloads.saving()
           next()
         })
         server.middlewares.use(

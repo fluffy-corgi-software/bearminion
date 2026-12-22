@@ -1124,9 +1124,15 @@ describe('editor overlay', () => {
       await openScreen(page, 'Pages')
       const listing = page.getByRole('main', { name: 'Pages' })
       const row = (name: string) => listing.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) })
-      // The new file makes the dev server ask for a reload, and the editor asks first because of the unsaved edit.
+      // Each file written makes the dev server reload the page. Vite's own reload went past the editor and lost the draft a
+      // second after the delete; the editor's reload asked about the unsaved edit after every action. Neither may come:
+      // a prompt is counted (and closed, so the test goes on).
+      let prompts = 0
       const staying = page.getByRole('alertdialog', { name: 'Unsaved changes' }).getByRole('button', { name: 'Cancel' })
-      await page.addLocatorHandler(staying, () => staying.click())
+      await page.addLocatorHandler(staying, async () => {
+        prompts += 1
+        await staying.click()
+      })
 
       await row('About').hover()
       await row('About').getByRole('button', { name: 'Duplicate', exact: true }).click()
@@ -1138,9 +1144,12 @@ describe('editor overlay', () => {
       await row('About (copy)').waitFor({ state: 'detached' })
       expect(fs.existsSync(copy)).toBe(false)
 
+      // The reloads of the delete come after its answer: give them time to arrive.
+      await page.waitForTimeout(1500)
       await page.keyboard.press('Escape')
       expect(await title.innerText()).toContain(kept)
       await page.getByRole('button', { name: /^Unsaved/ }).waitFor()
+      expect(prompts).toBe(0)
     } finally {
       await page.close()
       fs.rmSync(copy, { force: true })

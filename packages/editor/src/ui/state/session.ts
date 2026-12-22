@@ -29,6 +29,8 @@ import { issueLine, SAVE_TOAST, type UiState } from './ui.js'
 const READY_TIMEOUT_MS = 8000
 /** Astro reloads once its content loader has refreshed (about a second on a slow machine), so give it room. */
 const RELOAD_WAIT_MS = 2500
+/** After a list action's first reload, more may follow (one per file written): they are taken this long after it. */
+const LIST_RELOAD_SETTLE_MS = 400
 
 export type SaveOutcome = 'saved' | 'clean' | 'failed'
 
@@ -141,6 +143,10 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   let leaving = false
   /** The open document is being deleted: a content reload waits for the outcome. */
   let deletingOpen = false
+  /** List actions running (duplicate, publish, delete another document): the reloads their writes set off are theirs. */
+  let listWrites = 0
+  let listReloadSeen = false
+  let listReloadArrived: (() => void) | null = null
   let loadSeq = 0
   let listSeq = 0
   let saveInFlight = false
@@ -516,6 +522,11 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       reloadQueued = true
       return
     }
+    if (listWrites > 0) {
+      listReloadSeen = true
+      listReloadArrived?.()
+      return
+    }
     if (reloadArrived) {
       reloadArrived()
       return
@@ -551,6 +562,40 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     return deleted
   }
 
+  /**
+   * Runs a list action that writes other documents, then reads the lists again. The dev server reloads the page for
+   * each file written: with unsaved edits that asked to leave after every action, and a reload in the middle of
+   * deleting several entries stopped the rest. Those reloads are held until the action is done; then a clean editor
+   * reloads once, so the page shows the change, and one with unsaved edits stays and keeps them.
+   */
+  async function writeLists(run: () => Promise<void>): Promise<void> {
+    if (listWrites === 0) listReloadSeen = false
+    listWrites += 1
+    try {
+      await run()
+      await refreshLists()
+      if (devServer && !listReloadSeen) {
+        await new Promise<void>((resolve) => {
+          const timer = window.setTimeout(() => {
+            listReloadArrived = null
+            resolve()
+          }, RELOAD_WAIT_MS)
+          listReloadArrived = () => {
+            window.clearTimeout(timer)
+            listReloadArrived = null
+            resolve()
+          }
+        })
+      }
+      if (devServer && listReloadSeen) await new Promise<void>((resolve) => window.setTimeout(resolve, LIST_RELOAD_SETTLE_MS))
+    } finally {
+      listWrites -= 1
+    }
+    if (listWrites > 0 || !listReloadSeen || leaving) return
+    listReloadSeen = false
+    if (!doc.dirty.peek() && ui.screenSave.peek()?.dirty !== true) nativeReload()
+  }
+
   async function loadGit() {
     const result = await getGit()
     ui.gitState.value = result.ok ? result.value : null
@@ -564,6 +609,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     saveAndGo,
     requestLeave,
     onContentReload,
+    writeLists,
     discardAndGo,
     deleteOpen,
     loadGit,

@@ -133,15 +133,16 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
   }
 
   async function duplicate(item: PageSummary) {
-    const slug = copySlug(item.slug, taken)
-    const result = await createEntry(item.type ?? 'pages', {
-      slug,
-      title: `${item.title} (copy)`,
-      template: item.slug,
-      ...(draftField ? {} : { status: 'draft' as const }),
+    await session.writeLists(async () => {
+      const slug = copySlug(item.slug, taken)
+      const result = await createEntry(item.type ?? 'pages', {
+        slug,
+        title: `${item.title} (copy)`,
+        template: item.slug,
+        ...(draftField ? {} : { status: 'draft' as const }),
+      })
+      if (!result.ok) ui.toasts.error(`Could not duplicate ${item.title}.`, { lines: [result.message] })
     })
-    if (!result.ok) ui.toasts.error(`Could not duplicate ${item.title}.`, { lines: [result.message] })
-    await session.refreshLists()
   }
 
   /**
@@ -149,6 +150,14 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
    * address was refused when nothing was deleted yet, so the dialog can stay open for another.
    */
   async function remove(list: PageSummary[], redirect?: string): Promise<string | undefined> {
+    let answer: string | undefined
+    await session.writeLists(async () => {
+      answer = await removeAll(list, redirect)
+    })
+    return answer
+  }
+
+  async function removeAll(list: PageSummary[], redirect?: string): Promise<string | undefined> {
     const failed: string[] = []
     let refusedAddress: string | undefined
     // Drafts last: the first answer about the address then comes before anything is deleted. The open document last of
@@ -175,7 +184,6 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
     clear()
     if (failed.length > 0)
       ui.toasts.error(failed.length === 1 ? 'Could not delete one item.' : `Could not delete ${failed.length} items.`, { lines: failed })
-    await session.refreshLists()
   }
 
   /** Entries a status change can reach: not the home or 404 page, a single or a listing, which are always published. */
@@ -188,6 +196,10 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
 
   /** Publishes or unpublishes the selected entries one by one: each is read as stored, its status set, and written back. */
   async function setStatus(list: readonly ListingRow[], draft: boolean) {
+    await session.writeLists(() => writeStatus(list, draft))
+  }
+
+  async function writeStatus(list: readonly ListingRow[], draft: boolean) {
     const failed: string[] = []
     for (const row of list) {
       const item = byKey.get((row as ListingRow & { key: string }).key)
@@ -215,7 +227,6 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
       ui.toasts.error(failed.length === 1 ? 'Could not change one status.' : `Could not change ${failed.length} statuses.`, {
         lines: failed,
       })
-    await session.refreshLists()
   }
 
   const locales = doc.catalog.value?.locales
