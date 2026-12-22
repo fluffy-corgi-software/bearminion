@@ -73,6 +73,8 @@ const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 const STATE_MINUTES = 10
 const REFRESH_MARGIN_MS = 60_000
+/** Sign-out waits this long for GitHub to revoke the token, then goes on without it. */
+const REVOKE_TIMEOUT_MS = 5_000
 
 function toBase64Url(bytes: Uint8Array): string {
   let text = ''
@@ -246,6 +248,34 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
     }
   }
 
+  /**
+   * Revoke a session's token on GitHub, so a copy of the cookie stops working there too. Best effort: sign-out goes on
+   * whatever GitHub answers, and only the outcome is logged, never the token or the secret.
+   */
+  async function revoke(token: string): Promise<void> {
+    try {
+      const response = await doFetch(`${apiUrl}/applications/${encodeURIComponent(options.clientId)}/token`, {
+        method: 'DELETE',
+        headers: {
+          accept: 'application/vnd.github+json',
+          authorization: `Basic ${btoa(`${options.clientId}:${options.clientSecret}`)}`,
+          'content-type': 'application/json',
+          'x-github-api-version': '2022-11-28',
+          'user-agent': 'bearminion',
+        },
+        body: JSON.stringify({ access_token: token }),
+        signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
+      })
+      // 404: the token was already gone (expired, or revoked on GitHub).
+      if (!response.ok && response.status !== 404)
+        console.error(`[bearminion] GitHub did not revoke the token at sign-out: status ${response.status}`)
+    } catch (error) {
+      console.error(
+        `[bearminion] GitHub could not be reached to revoke the token at sign-out: ${error instanceof Error ? error.name : 'no answer'}`,
+      )
+    }
+  }
+
   async function hasPushAccess(token: string): Promise<boolean> {
     const response = await githubGet(token, `/repos/${options.repo}`)
     if (!response?.ok) return false
@@ -412,6 +442,13 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
       if (method !== 'POST') return jsonResponse(405, { error: 'method_not_allowed', message: 'Allowed: POST.' }, { allow: 'POST' })
       if (!isSameOriginRequest(request.headers, request.url))
         return jsonResponse(403, { error: 'forbidden', message: 'Cross-site request refused.' })
+      // The token is revoked whatever the session's age or the login list say: it may still work on GitHub.
+      const stored = (await open(
+        await keyPromise,
+        'session',
+        readCookies(request.headers.get('cookie')).get(names(request).session),
+      )) as HostedSession | null
+      if (stored && typeof stored.token === 'string') await revoke(stored.token)
       return new Response(null, {
         status: 204,
         headers: { 'set-cookie': cookie(request, names(request).session, '', 0), 'cache-control': 'no-store' },

@@ -49,6 +49,10 @@ function world(
   let refreshWorks = true
   /** What GitHub answers to a request for a token, in place of the fake's own answer. */
   let tokenAnswer: (() => Response) | undefined
+  /** Tokens revoked through the app's token endpoint. */
+  const revoked: string[] = []
+  /** What GitHub does with a revocation, in place of the fake's own answer. */
+  let revokeAnswer: (() => Response) | undefined
 
   const fetchFake: typeof fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
@@ -80,6 +84,16 @@ function world(
         expires_in: expiresIn,
         ...(issued.refresh ? { refresh_token: issued.refresh, refresh_token_expires_in: 86_400 * 100 } : {}),
       })
+    }
+    if (url.origin === 'https://api.github.com' && url.pathname === '/applications/client-1/token' && init?.method === 'DELETE') {
+      if (revokeAnswer) return revokeAnswer()
+      if (headers.get('authorization') !== `Basic ${btoa('client-1:secret-1')}`)
+        return Response.json({ message: 'Requires authentication' }, { status: 401 })
+      const body = JSON.parse(String(init.body)) as { access_token?: string }
+      if (!body.access_token || !users[body.access_token]) return Response.json({ message: 'Not Found' }, { status: 404 })
+      revoked.push(body.access_token)
+      delete users[body.access_token]
+      return new Response(null, { status: 204 })
     }
     if (url.origin === 'https://api.github.com' && url.pathname === '/user') {
       const user = users[token]
@@ -174,6 +188,8 @@ function world(
     cookiesOf,
     contentTokens,
     tokenCalls,
+    revoked,
+    answerRevoke: (answer: () => Response) => (revokeAnswer = answer),
     advance: (ms: number) => (clock += ms),
     setExpiresIn: (value: number) => (expiresIn = value),
     answerToken: (answer: () => Response) => (tokenAnswer = answer),
@@ -486,6 +502,44 @@ describe('the editor API behind sign-in', () => {
     expect(out.status).toBe(204)
     expect(out.headers.get('set-cookie')).toMatch(/Max-Age=0/)
     expect(cookiesOf(out)).toEqual(['__Host-bm-session='])
+  })
+
+  it('revokes the GitHub token on sign-out, so a copied cookie stops working on GitHub too', async () => {
+    const { call, signIn, same, revoked } = world()
+    const { session } = await signIn('tok-ann')
+    const out = await call('POST', `${AUTH_PREFIX}/logout`, { cookie: session ?? '', headers: same })
+    expect(out.status).toBe(204)
+    expect(revoked).toEqual(['tok-ann'])
+    // The old cookie still opens, but every call on its token is refused by GitHub now.
+    expect((await call('GET', `${API_PREFIX}/site`, { cookie: session ?? '', headers: same })).status).not.toBe(200)
+    // Without a session there is nothing to revoke.
+    expect((await call('POST', `${AUTH_PREFIX}/logout`, { headers: same })).status).toBe(204)
+    expect(revoked).toEqual(['tok-ann'])
+  })
+
+  it('signs out even when GitHub refuses or cannot be reached, and logs no secret', async () => {
+    const { call, signIn, same, answerRevoke, revoked } = world()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      for (const answer of [
+        () => Response.json({ message: 'Server Error' }, { status: 500 }),
+        () => {
+          throw new TypeError('fetch failed: api.github.com')
+        },
+      ]) {
+        answerRevoke(answer)
+        const { session } = await signIn('tok-ann')
+        const out = await call('POST', `${AUTH_PREFIX}/logout`, { cookie: session ?? '', headers: same })
+        expect(out.status).toBe(204)
+        expect(out.headers.get('set-cookie')).toMatch(/Max-Age=0/)
+      }
+      expect(revoked).toEqual([])
+      const logged = errors.mock.calls.flat().join(' ')
+      expect(logged).toContain('revoke')
+      expect(logged).not.toMatch(/tok-ann|secret-1/)
+    } finally {
+      errors.mockRestore()
+    }
   })
 
   it('leaves other paths to the site', async () => {
