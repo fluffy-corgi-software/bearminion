@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { starter } from './dev-server'
-import { productionEnv } from './site-copy'
+import { productionEnv, withoutFooterBadge } from './site-copy'
 
 /*
  * A site made from the 1.27.1 starter, upgraded: it builds the same pages before and after `add taxonomy --files-only`,
@@ -73,11 +73,12 @@ describe.skipIf(!tagged)('upgrading a 1.27.1 site to taxonomies', () => {
     expect(added).toContain('Adding taxonomies')
     const after = files(build())
     expect([...after.keys()].map(hashed).sort()).toEqual([...before.keys()].map(hashed).sort())
-    // The one change the updated files make on purpose: the not-found page's canonical URL loses the slash, since the page
-    // is `404.html` and `/404/` is not an address on the site.
+    // The changes the updated files make on purpose: the footer badge shows in every layout (undone before comparing),
+    // and the not-found page's canonical URL loses the slash, since the page is `404.html` and `/404/` is not an address
+    // on the site.
     const fixed = (file: string, text: string) => (file === '404.html' ? text.replaceAll('example.com/404/"', 'example.com/404"') : text)
     for (const [file, text] of before)
-      if (file.endsWith('.html')) expect(hashed(after.get(file) ?? ''), file).toBe(hashed(fixed(file, text)))
+      if (file.endsWith('.html')) expect(withoutFooterBadge(hashed(after.get(file) ?? '')), file).toBe(hashed(fixed(file, text)))
   }, 300_000)
 
   it('declares a taxonomy with archives, and builds a term’s archive', () => {

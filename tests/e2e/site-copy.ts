@@ -37,6 +37,19 @@ export function copyStarter(options: { label: string; imports?: string; model?: 
 }
 
 /** A production build of a copy: vitest's own variables (NODE_ENV=test, DEV, MODE…) would make Astro build as dev. */
+/**
+ * A page as an older release's footer drew it. The footer now draws the badge in every layout, not in Columns only,
+ * so an upgrade test that takes the new Footer.astro compares pages with that one change undone.
+ */
+export function withoutFooterBadge(html: string): string {
+  return html
+    .replace(/<span class="[^"]*" data-field="footer\.badge"><span[^>]*><\/span>[^<]*<\/span>/g, '')
+    .replaceAll(
+      '<div class="mr-auto flex max-w-md flex-[2_1_18rem] flex-col items-start gap-4">',
+      '<div class="mr-auto max-w-md flex-[2_1_18rem]">',
+    )
+}
+
 export function productionEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: 'production' }
   for (const name of ['DEV', 'PROD', 'MODE', 'SSR', 'BASE_URL', 'VITEST', 'VITEST_MODE', 'VITEST_POOL_ID', 'VITEST_WORKER_ID', 'TEST']) {
