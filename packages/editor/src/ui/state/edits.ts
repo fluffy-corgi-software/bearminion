@@ -24,11 +24,15 @@ export function createEdits(doc: DocumentStore, preview: LivePreview) {
     else if (affectsSitePreview(path)) preview.scheduleSite()
   }
 
-  /** Set a value, or remove the key when it is empty. */
+  /**
+   * Set a value, or remove the key when it is empty. A site value redraws the header or footer: an optional one (the
+   * footer badge, text or legal line) adds or removes markup, which typing in place cannot do.
+   */
   function writeOrClear(path: string, value: string) {
     const current = doc.docFor(path)
     if (!current) return
     doc.setDoc(path, value ? editField(current, path, value) : clearField(current, path))
+    if (!isPagePath(path) && affectsSitePreview(path)) preview.scheduleSite()
   }
 
   /** `undefined` removes the value. */
