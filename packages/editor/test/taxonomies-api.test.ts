@@ -288,6 +288,16 @@ describe('terms', () => {
     expect(messages(created.body).join('\n')).toMatch(/parent: "baroque" is 4 levels deep/)
   })
 
+  it('refuses to re-key a category to "page", the stem of page numbers, and the list still opens', async () => {
+    const context = seed()
+    const renamed = await call(context, 'POST', '/taxonomies/categories/terms/music/rename', { slug: 'page' })
+    expect(renamed.status).toBe(400)
+    expect(messages(renamed.body).join('\n')).toMatch(/slug: "page" cannot be the key/)
+    expect(read(context, 'taxonomies/categories/page.json')).toBeUndefined()
+    expect(read(context, 'taxonomies/categories/music.json')).toEqual({ slug: 'music', title: 'Music' })
+    expect((await call(context, 'GET', '/taxonomies/categories/terms')).status).toBe(200)
+  })
+
   it('deletes and re-keys a term nobody uses', async () => {
     const context = seed()
     const renamed = await call(context, 'POST', '/taxonomies/categories/terms/music/rename', { slug: 'sound' })
@@ -602,5 +612,42 @@ describe('the translations of a term', () => {
   it('has no archive address for a taxonomy no type gives archives', async () => {
     const { body } = await call(seed(), 'GET', '/translations?taxonomy=tags&slug=premiere')
     expect((body.locales as { path: string | null }[]).map((row) => row.path)).toEqual([null, null])
+  })
+})
+
+describe('media used by taxonomies and other languages', () => {
+  it('counts an image in an archive template or a term, and a video on a page in another language', async () => {
+    const context = seed()
+    fs.mkdirSync(context.uploadsDir, { recursive: true })
+    for (const name of ['archive.png', 'term.png']) fs.writeFileSync(path.join(context.uploadsDir, name), 'png')
+    write(context, 'taxonomies/categories/_archive.json', {
+      title: 'A',
+      seo: { ...seo('A'), ogImage: 'src/assets/uploads/archive.png' },
+      sections: [],
+    })
+    write(context, 'taxonomies/tags/family.json', {
+      slug: 'family',
+      title: 'Family',
+      seo: { ...seo('F'), ogImage: 'src/assets/uploads/term.png' },
+    })
+    fs.mkdirSync(context.videosDir, { recursive: true })
+    fs.writeFileSync(path.join(context.videosDir, 'clip.mp4'), 'mp4')
+    write(
+      context,
+      'de/pages/index.json',
+      page('index', 'Start', { sections: [{ id: 'm', type: 'media', props: { video: '/videos/clip.mp4' } }] }),
+    )
+
+    const archive = await call(context, 'DELETE', '/images/archive.png')
+    expect([archive.status, (archive.body as { usages: string[] }).usages]).toEqual([
+      409,
+      ['Categories archive page › social preview image'],
+    ])
+    const term = await call(context, 'DELETE', '/images/term.png')
+    expect([term.status, (term.body as { usages: string[] }).usages]).toEqual([409, ['Tags › Family page › social preview image']])
+    const video = await call(context, 'DELETE', '/videos/clip.mp4')
+    expect([video.status, (video.body as { usages: string[] }).usages]).toEqual([409, ['Start › Media (de)']])
+    expect(fs.readdirSync(context.uploadsDir).sort()).toEqual(['archive.png', 'term.png'])
+    expect(fs.readdirSync(context.videosDir)).toEqual(['clip.mp4'])
   })
 })

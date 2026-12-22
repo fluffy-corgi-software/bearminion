@@ -1,5 +1,6 @@
 import { type GithubStoreOptions, githubStore } from './github-store.js'
-import { ASSETS_ROUTE, serveStoreAsset } from './asset-route.js'
+import { ASSETS_ROUTE } from './asset-paths.js'
+import { serveStoreAsset } from './asset-route.js'
 import { AUTH_PREFIX, type HostedAuth, type HostedAuthOptions, createHostedAuth } from './hosted-auth.js'
 import { type HostedEditorOptions, createHostedContext, handleHostedRequest } from './hosted-context.js'
 import { API_PREFIX } from './model.js'

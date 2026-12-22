@@ -1,3 +1,4 @@
+import { SLUG_PATTERN } from './slug-pattern.js'
 import { z } from 'zod'
 import type { SectionDefinition } from './define-section.js'
 import { toneSchema, type Tone } from './fields.js'
@@ -12,7 +13,7 @@ export const sectionIdSchema = z
 /** A section's top or bottom spacing. Unset means `full`. */
 export const sectionSpaceSchema = z.enum(sectionSpaces)
 
-export const anchorSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Anchor must be a lowercase slug')
+export const anchorSchema = z.string().regex(SLUG_PATTERN, 'Anchor must be a lowercase slug')
 
 /** The shape every section has, whatever its type. `props` is typed per section by {@link SectionOf}. */
 export interface BaseSection {

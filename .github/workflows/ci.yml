@@ -79,6 +79,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Here and not in `check`: a pull request with content only skips that job, and the version badge is content.
+      - run: pnpm check-versions
       # The template's own build is the reference for the style check below.
       - run: pnpm build
       # Syncs the template's code into apps/web, then builds it: the content is validated against the template's schemas.

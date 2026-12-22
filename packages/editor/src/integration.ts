@@ -55,7 +55,7 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
         // A route file from before taxonomies still draws every route, archives as empty pages: a build would publish
         // them blank, so it stops. The dev server only says so.
         if (command !== 'dev') {
-          if (stale?.includes('add taxonomy --files-only')) throw new Error(stale)
+          if (stale?.lacks === 'archives') throw new Error(stale.message)
           if (command === 'build') {
             const contentDir = resolveDir(rootPath(config.root), options.contentDir, DEFAULT_CONTENT_DIR)
             const host = redirectsHost(config, options.redirects)
@@ -66,7 +66,7 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
           }
           return
         }
-        if (stale) logger.warn(stale)
+        if (stale) logger.warn(stale.message)
         const context = resolveEditorContext(options, rootInput(config.root))
         updateConfig({
           vite: {
@@ -124,8 +124,10 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
             }),
           )
         }
+        // Every write through the editor API, not only Save: a list action (duplicate, publish, delete) writes content
+        // too, and Vite's bare reload for it would reload the page past the editor's guard and drop the unsaved draft.
         server.middlewares.use((req, _res, next) => {
-          if (req.method === 'POST' && (req.url ?? '').split('?')[0]?.replace(/\/$/, '') === `${API_PREFIX}/save`) reloads.saving()
+          if (req.method !== 'GET' && req.method !== 'HEAD' && (req.url ?? '').startsWith(`${API_PREFIX}/`)) reloads.saving()
           next()
         })
         server.middlewares.use(

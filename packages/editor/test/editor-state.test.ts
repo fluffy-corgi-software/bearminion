@@ -151,6 +151,30 @@ describe('editor state', () => {
     expect(ui.status.value).toBe('Redone.')
   })
 
+  it('touches no browser storage until there is a step to keep', () => {
+    vi.useFakeTimers()
+    const read = vi.fn(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+    const original = Object.getOwnPropertyDescriptor(window, 'sessionStorage')
+    Object.defineProperty(window, 'sessionStorage', { configurable: true, get: read })
+    try {
+      editor = loaded()
+      expect(read).not.toHaveBeenCalled()
+      editor.doc.projectId.value = 'project-1'
+      editor.undo.noteChange()
+      expect(read).toHaveBeenCalledTimes(1)
+      // Blocked storage costs the reload, not the undo.
+      editor.edits.writeField(HEADING, 'One')
+      editor.stepUndo()
+      expect(getAt(editor.doc.page.value, HEADING)).toBe('Hello')
+      expect(read).toHaveBeenCalledTimes(1)
+    } finally {
+      if (original) Object.defineProperty(window, 'sessionStorage', original)
+      else Reflect.deleteProperty(window, 'sessionStorage')
+    }
+  })
+
   it('keeps undo steps for the tab across a reload, and goes to any step', () => {
     vi.useFakeTimers()
     sessionStorage.clear()

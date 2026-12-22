@@ -7,7 +7,7 @@
       "props": {
         "badge": {
           "href": "https://github.com/fluffy-corgi-software/bearminion/releases",
-          "tag": "BearMinion 1.30",
+          "tag": "BearMinion 1.31",
           "text": "Section spacing: None, Half or Full"
         },
         "button": false,
@@ -421,6 +421,19 @@
         "releases": [
           {
             "items": [
+              "Type a post's title and excerpt right on the page. Click its date and the sidebar opens on it.",
+              "Delete the page you are on, straight from its list. The editor walks you to the list or the home page.",
+              "Signing out revokes your GitHub token too. Plus a full review's worth of fixes: images still in use stay put, and errors say why."
+            ],
+            "link": {
+              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1310",
+              "label": "Read more on GitHub"
+            },
+            "title": "Posts you edit where they live",
+            "version": "1.31"
+          },
+          {
+            "items": [
               "A redirect to an address with a colon or brackets in it, say a Wikipedia page, no longer stops a deploy on Vercel. Run npx bearminion add redirects once more to get the fix.",
               "A space, a quote or an invisible character in the new address is refused on the spot, before it can reach a build.",
               "Type /pocałunek-łez and it is saved as /pocalunek-lez, the way your pages spell it. Links to other sites stay as typed."
@@ -444,19 +457,6 @@
             },
             "title": "Redirects",
             "version": "1.30"
-          },
-          {
-            "items": [
-              "Choose /about/ or /about once, with build.format in astro.config.ts. Links, the canonical URL, hreflang, breadcrumbs and the sitemap all follow it.",
-              "Each language can have its own addresses: /de/beitraege/hallo instead of /de/blog/hallo, with hreflang, the switcher and the sitemap following.",
-              "SEO patterns like {title} – articles for every category archive, and categories get linked translations."
-            ],
-            "link": {
-              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1290",
-              "label": "Read more on GitHub"
-            },
-            "title": "One form of address, translated paths, SEO patterns",
-            "version": "1.29"
           }
         ]
       },
@@ -746,7 +746,7 @@
           "https://www.npmjs.com/package/bearminion"
         ],
         "softwareRequirements": "Node.js 22.12 or later, Astro 7.3 or later",
-        "softwareVersion": "1.30.1",
+        "softwareVersion": "1.31.0",
         "url": "https://bearminion.com/"
       }
     ],

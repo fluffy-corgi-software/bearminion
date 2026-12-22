@@ -2,15 +2,37 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { LOCK_FILE, REGISTRY_SCHEMA_VERSION, type LockFile, type Registry } from '../registry/types.js'
 
-/** The site's lock file, or an empty one for the template when it has none. */
+function isLockShape(value: unknown): value is Omit<LockFile, 'schemaVersion'> & { schemaVersion: unknown } {
+  if (typeof value !== 'object' || value === null) return false
+  const { template, files } = value as Record<string, unknown>
+  if (typeof template !== 'string' || typeof files !== 'object' || files === null || Array.isArray(files)) return false
+  return Object.values(files).every(
+    (file) => typeof file === 'object' && file !== null && typeof file.version === 'string' && typeof file.hash === 'string',
+  )
+}
+
+/** The site's lock file, or an empty one for the template when it has none. Throws, saying why, when it cannot be used. */
 export function readLock(root: string, template: string): LockFile {
   const file = path.join(root, LOCK_FILE)
   if (!fs.existsSync(file)) return { schemaVersion: REGISTRY_SCHEMA_VERSION, template, files: {} }
-  const lock = JSON.parse(fs.readFileSync(file, 'utf8')) as LockFile
+  let lock: unknown
+  try {
+    lock = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch (error) {
+    throw new Error(`${LOCK_FILE} could not be read: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  // The version first: a later format may well have another shape.
+  const version = typeof lock === 'object' && lock !== null && 'schemaVersion' in lock ? lock.schemaVersion : undefined
+  if (typeof version === 'number' && version > REGISTRY_SCHEMA_VERSION) {
+    throw new Error(`${LOCK_FILE} was written by a newer bearminion. Update the package: npm install bearminion@latest.`)
+  }
+  if (version !== REGISTRY_SCHEMA_VERSION || !isLockShape(lock)) {
+    throw new Error(`${LOCK_FILE} is not a lock file bearminion wrote. Restore it from git.`)
+  }
   if (lock.template !== template) {
     throw new Error(`${LOCK_FILE} belongs to the "${lock.template}" template, and this is "${template}".`)
   }
-  return lock
+  return { ...lock, schemaVersion: REGISTRY_SCHEMA_VERSION }
 }
 
 /**

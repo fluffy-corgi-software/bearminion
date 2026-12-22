@@ -260,6 +260,25 @@ describe('packages', () => {
   })
 })
 
+describe('the lock file', () => {
+  it.each([
+    ['not JSON', '{', /could not be read/],
+    ['a later format', '{ "schemaVersion": 2, "entries": [] }', /written by a newer bearminion/],
+    ['no version', '{ "template": "default", "files": {} }', /not a lock file/],
+    ['no files', '{ "schemaVersion": 1, "template": "default" }', /not a lock file/],
+    [
+      'a file without a hash',
+      '{ "schemaVersion": 1, "template": "default", "files": { "a.ts": { "version": "1.8.0" } } }',
+      /not a lock file/,
+    ],
+    ['another template', '{ "schemaVersion": 1, "template": "other", "files": {} }', /belongs to the "other" template/],
+  ])('is refused with the reason: %s', (_name, text, reason) => {
+    const site = makeSite()
+    write(site, 'bearminion.lock.json', text)
+    expect(() => readLock(site, 'default')).toThrow(reason)
+  })
+})
+
 describe('bearminion add', () => {
   it('lists the sections and marks the ones the site has', async () => {
     const { registryDir } = build(makeTemplate())

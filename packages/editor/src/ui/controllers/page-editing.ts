@@ -1,7 +1,17 @@
 import { batch, effect } from '@preact/signals'
 import { getAt, imageObjectPath, isHeadingField, isImageField, isMultilineField, isRichField } from '../../draft.js'
 import { richLinkAt } from '../../rich-text.js'
-import { editableField, fieldPathOf, insertPlainText, isInEditor, pageArea, resolvePath, sectionIdOf, textOffset } from '../dom.js'
+import {
+  editableField,
+  fieldPathOf,
+  insertPlainText,
+  isDateField,
+  isInEditor,
+  pageArea,
+  resolvePath,
+  sectionIdOf,
+  textOffset,
+} from '../dom.js'
 import { mountRichEditor, richEditorOf } from '../rich-editor.js'
 import { isLinkRecord } from '../shared.js'
 import { isPagePath } from '../state/document.js'
@@ -94,7 +104,7 @@ export function attachPageEditing(editor: Editor): Dispose {
     if (editing && editing.field !== field && !isInEditor(event.target)) editing.destroy()
     if (!field) return
     const path = fieldPathOf(field)
-    if (isImageField(path) || path.endsWith('.label')) return
+    if (isImageField(path) || path.endsWith('.label') || isDateField(field)) return
     // The browser places the caret in the page's own markup; the click that follows hands it to the field's editor.
     field.setAttribute('contenteditable', 'true')
   }
@@ -137,6 +147,11 @@ export function attachPageEditing(editor: Editor): Dispose {
     const id = sectionIdOf(field)
     if (id) ui.selectSection(id)
     const resolved = pathOf(field, path)
+    // A date is picked, not typed: its control in the sidebar opens.
+    if (isDateField(field)) {
+      ui.showPageField(resolved)
+      return
+    }
     if (isImageField(path)) {
       // The picker opens over the page. The sidebar stays as it is.
       ui.pagePick.value = imageObjectPath(resolved)

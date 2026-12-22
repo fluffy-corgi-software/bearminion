@@ -2,9 +2,10 @@ import { batch } from '@preact/signals'
 import { applyPendingEdits, type PageDraft, slugFromPath } from '../../draft.js'
 import { reloadDecision } from '../../draft-store.js'
 import { setSlashPolicy } from '../../public-path.js'
-import type { ContentTypeInfo, EntryListItem } from '../../api-types.js'
+import type { ContentTypeInfo, EntryListItem, TaxonomyInfo, TermInfo } from '../../api-types.js'
 import {
   currentLocale,
+  getAccount,
   getCatalog,
   getDocumentAt,
   getEntries,
@@ -17,18 +18,22 @@ import {
   getTypes,
   saveDraft,
   setRequestLocale,
+  signedOutHref,
+  signOut as endHostedSession,
 } from '../api-client.js'
 import { setUploadRules } from '../prepare-image.js'
 import type { PageSummary, SiteDraft } from '../types.js'
 import { type DocumentStore, pruneDraft } from './document.js'
 import type { Edits } from './edits.js'
 import type { LocalDrafts } from './local-drafts.js'
-import { SAVE_TOAST, type UiState } from './ui.js'
+import { issueLine, SAVE_TOAST, type UiState } from './ui.js'
 
 /** How long a save waits for the first load before giving up. */
 const READY_TIMEOUT_MS = 8000
 /** Astro reloads once its content loader has refreshed (about a second on a slow machine), so give it room. */
 const RELOAD_WAIT_MS = 2500
+/** After a list action's first reload, more may follow (one per file written): they are taken this long after it. */
+const LIST_RELOAD_SETTLE_MS = 400
 
 export type SaveOutcome = 'saved' | 'clean' | 'failed'
 
@@ -107,6 +112,26 @@ export function localeOfPath(locales: { default: string; list: readonly string[]
   return found ?? null
 }
 
+/** The entries of each declared type and the terms of each taxonomy. `complete` is false when one could not be read. */
+async function readLists(types: readonly ContentTypeInfo[], taxonomies: readonly TaxonomyInfo[]) {
+  const declared = types.filter((type) => type.kind === 'multi' && !type.builtIn)
+  const [entryLists, termLists] = await Promise.all([
+    Promise.all(declared.map((type) => getEntries(type.id))),
+    Promise.all(taxonomies.map((taxonomy) => getTerms(taxonomy.id))),
+  ])
+  const entries: Record<string, EntryListItem[]> = {}
+  const terms: Record<string, TermInfo[]> = {}
+  declared.forEach((type, index) => {
+    const list = entryLists[index]
+    if (list?.ok) entries[type.id] = list.value.entries
+  })
+  taxonomies.forEach((taxonomy, index) => {
+    const list = termLists[index]
+    if (list?.ok) terms[taxonomy.id] = list.value.terms
+  })
+  return { entries, terms, complete: [...entryLists, ...termLists].every((list) => list.ok) }
+}
+
 /** Where the session keeps the last content model it loaded, per tab. */
 const MODEL_KEY = 'bearminion:model'
 
@@ -119,7 +144,14 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   })
   /** Set once the editor gave up the page (discard and go), so nothing persists or prompts on the way out. */
   let leaving = false
+  /** The open document is being deleted: a content reload waits for the outcome. */
+  let deletingOpen = false
+  /** List actions running (duplicate, publish, delete another document): the reloads their writes set off are theirs. */
+  let listWrites = 0
+  let listReloadSeen = false
+  let listReloadArrived: (() => void) | null = null
   let loadSeq = 0
+  let listSeq = 0
   let saveInFlight = false
   /** A content reload arrived during a save. It runs once the save settles. */
   let reloadQueued = false
@@ -151,15 +183,10 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     ])
     if (seq !== loadSeq) return
     const types = typesRes.ok ? typesRes.value.types : []
-    const declared = types.filter((type) => type.kind === 'multi' && !type.builtIn)
     // An API from before taxonomies answers 404: no taxonomies, nothing to pick.
     const taxonomies = taxonomiesRes.ok ? taxonomiesRes.value.taxonomies : []
-    const [lists, termLists] = await Promise.all([
-      Promise.all(declared.map((type) => getEntries(type.id))),
-      Promise.all(taxonomies.map((taxonomy) => getTerms(taxonomy.id))),
-    ])
+    const { entries, terms } = await readLists(types, taxonomies)
     if (seq !== loadSeq) return
-    const entries = Object.fromEntries(declared.map((type, index) => [type.id, lists[index]?.ok ? lists[index].value.entries : []]))
     const opened = openedRes.ok ? openedRes.value : null
     const slug = opened?.slug ?? slugFromPath(location.pathname)
     // A listing page's document has no slug of its own. The draft carries the listing's, so it reads like any page.
@@ -192,12 +219,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       doc.savedSlug.value = slug
       doc.types.value = types
       doc.taxonomies.value = taxonomies
-      doc.terms.value = Object.fromEntries(
-        taxonomies.flatMap((taxonomy, index) => {
-          const listed = termLists[index]
-          return listed?.ok ? [[taxonomy.id, listed.value.terms] as const] : []
-        }),
-      )
+      doc.terms.value = terms
       doc.newTerms.value = {}
       if (listRes.ok) doc.pages.value = [...listRes.value.pages, ...typeDocuments(types, entries)]
       if (imageRes.ok) {
@@ -211,9 +233,20 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       doc.page.value = nextPage
       doc.redirectOld.value = true
       doc.savedPageJson.value = nextPage ? savedPageJson : ''
+      // 404: nothing at this address is a document. Anything else is a document the editor could not get.
+      const failed = !openedRes.ok && openedRes.status !== 404 ? openedRes : null
+      ui.loadError.value = failed?.message ?? null
+      if (failed) {
+        ui.toasts.error('This page could not be loaded.', {
+          key: 'load',
+          lines: [failed.message, ...failed.issues.filter((issue) => issue.message !== failed.message).map(issueLine)],
+        })
+      } else ui.toasts.dismissKey('load')
       if (nextPage) {
         ui.selectedId.value = nextPage.sections[0]?.id ?? null
         ui.status.value = 'Edits stay in the browser until you save.'
+      } else if (failed) {
+        ui.status.value = 'This page could not be loaded. Site settings are still editable.'
       } else {
         ui.status.value = 'This route is not a content page. Site settings are still editable.'
       }
@@ -227,11 +260,56 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     document.documentElement.setAttribute('data-bearminion-ready', '')
   }
 
+  /**
+   * Read the lists again after an entry was created, deleted or published from one of them: the pages, the entries of
+   * each type and the terms with how often they are used. The open document and its unsaved edits are left alone.
+   */
+  async function refreshLists() {
+    if (!ready) return load()
+    const seq = ++listSeq
+    const loadAtStart = loadSeq
+    const types = doc.types.peek()
+    const [pages, lists] = await Promise.all([getPages(), readLists(types, doc.taxonomies.peek())])
+    if (seq !== listSeq || loadAtStart !== loadSeq) return
+    if (!pages.ok || !lists.complete) {
+      ui.toasts.warning('The list could not be read again.', {
+        key: 'lists',
+        lines: ['It may not show your last change. Reload the page to see it.'],
+      })
+      return
+    }
+    batch(() => {
+      doc.pages.value = [...pages.value.pages, ...typeDocuments(types, lists.entries)]
+      doc.terms.value = lists.terms
+      ui.toasts.dismissKey('lists')
+    })
+  }
+
   /** Load the page at the current URL. */
   function start() {
     doc.savedSlug.value = slugFromPath(location.pathname)
     rememberedModel()
     void load()
+    // Online, the navigation shows who is signed in, with Sign out. The dev server has no sign-in.
+    if (!devServer)
+      void getAccount().then((account) => {
+        ui.account.value = account
+      })
+  }
+
+  /**
+   * Ends the hosted session (the server clears the cookie and revokes the GitHub token), then opens the signed-out page.
+   * A reload would not do: the page asks for sign-in, and GitHub, still signed in with the app authorized, answers
+   * at once with a new session. Unsaved edits are not kept; the caller asks first.
+   */
+  async function signOut(): Promise<void> {
+    if (!(await endHostedSession())) {
+      ui.toasts.error('Could not sign out.', { key: 'sign-out', lines: ['The server did not answer. Try again.'] })
+      return
+    }
+    drafts.dropStored()
+    leaving = true
+    navigate(signedOutHref(`${location.pathname}${location.search}`))
   }
 
   /**
@@ -463,8 +541,13 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       reloadQueued = true
       return
     }
-    if (saveInFlight) {
+    if (saveInFlight || deletingOpen) {
       reloadQueued = true
+      return
+    }
+    if (listWrites > 0) {
+      listReloadSeen = true
+      listReloadArrived?.()
       return
     }
     if (reloadArrived) {
@@ -480,6 +563,62 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     navigate(href)
   }
 
+  /**
+   * Deletes the open document with `run`, which says whether it went. Then the editor goes to `href` without asking about
+   * unsaved edits, which the delete dialog said are lost. The reload the delete sets off waits until it is known.
+   */
+  async function deleteOpen(run: () => Promise<boolean>, href: string): Promise<boolean> {
+    deletingOpen = true
+    let deleted = false
+    try {
+      deleted = await run()
+    } finally {
+      deletingOpen = false
+    }
+    if (deleted) {
+      reloadQueued = false
+      discardAndGo(href)
+    } else if (reloadQueued) {
+      reloadQueued = false
+      requestLeave(null)
+    }
+    return deleted
+  }
+
+  /**
+   * Runs a list action that writes other documents, then reads the lists again. The dev server reloads the page for
+   * each file written: with unsaved edits that asked to leave after every action, and a reload in the middle of
+   * deleting several entries stopped the rest. Those reloads are held until the action is done; then a clean editor
+   * reloads once, so the page shows the change, and one with unsaved edits stays and keeps them.
+   */
+  async function writeLists(run: () => Promise<void>): Promise<void> {
+    if (listWrites === 0) listReloadSeen = false
+    listWrites += 1
+    try {
+      await run()
+      await refreshLists()
+      if (devServer && !listReloadSeen) {
+        await new Promise<void>((resolve) => {
+          const timer = window.setTimeout(() => {
+            listReloadArrived = null
+            resolve()
+          }, RELOAD_WAIT_MS)
+          listReloadArrived = () => {
+            window.clearTimeout(timer)
+            listReloadArrived = null
+            resolve()
+          }
+        })
+      }
+      if (devServer && listReloadSeen) await new Promise<void>((resolve) => window.setTimeout(resolve, LIST_RELOAD_SETTLE_MS))
+    } finally {
+      listWrites -= 1
+    }
+    if (listWrites > 0 || !listReloadSeen || leaving) return
+    listReloadSeen = false
+    if (!doc.dirty.peek() && ui.screenSave.peek()?.dirty !== true) nativeReload()
+  }
+
   async function loadGit() {
     const result = await getGit()
     ui.gitState.value = result.ok ? result.value : null
@@ -488,11 +627,15 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   return {
     start,
     load,
+    refreshLists,
     save,
     saveAndGo,
     requestLeave,
     onContentReload,
+    writeLists,
+    signOut,
     discardAndGo,
+    deleteOpen,
     loadGit,
     /** Autosave and the leave prompt apply only while the editor owns the page. */
     isActive: () => ready && !leaving,

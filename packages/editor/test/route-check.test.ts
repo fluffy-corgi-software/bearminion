@@ -88,7 +88,10 @@ describe('staleRouteFile', () => {
 
   it('warns when the model declares types and the route file predates them', () => {
     const root = project({ [route]: "---\nconst page = await getPage(Astro.params.slug ?? 'index')\n---\n" })
-    expect(staleRouteFile(withTypes, root)).toContain('npx bearminion add type --files-only')
+    expect(staleRouteFile(withTypes, root)).toEqual({
+      lacks: 'types',
+      message: expect.stringContaining('npx bearminion add type --files-only'),
+    })
   })
 
   it('is quiet for a current route file, a site without types, and a site with routes of its own', () => {

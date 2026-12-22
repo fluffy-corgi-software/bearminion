@@ -26,7 +26,7 @@ The hosted editor (`bearminion/hosted`, see [Edit online](docs/hosted-editor.md)
 
 - **Who may edit.** A person signs in with their own GitHub account through a GitHub App. Sign-in succeeds only when that account has push access to the configured repository and, if `allowedLogins` is set, is on the list. Everyone else gets a 403 page and no cookie.
 - **No shared credential.** Every request runs on the signed-in person's own GitHub token. GitHub authors the commits as them and applies branch protection and required reviews to them. The deployment holds no write token of its own.
-- **Session.** One AES-GCM sealed cookie (`HttpOnly`, `SameSite=Lax`, `Secure` and the `__Host-` prefix on https), at most 7 days, holding the person's token. Changing the session secret signs everyone out.
+- **Session.** One AES-GCM sealed cookie (`HttpOnly`, `SameSite=Lax`, `Secure` and the `__Host-` prefix on https), at most 7 days, holding the person's token. Signing out clears it and asks GitHub to revoke the token (best effort: sign-out never fails on GitHub's answer). It does not end the person's session on github.com, which apps cannot do: on a shared computer the next person could sign back in as them without a password, so the signed-out page says so and links to GitHub's own sign-out. Changing the session secret signs everyone out.
 - **Sign-in flow.** OAuth with PKCE and a one-time `state`; a return address must be a path on the site.
 - **Requests.** Every `/__bearminion/*` route except sign-in needs a session. Writes also need a same-origin request (`Sec-Fetch-Site`, `Origin`). A page with the editor overlay is never cacheable.
 - **Writes** are validated against the same schemas as the dev editor before anything is committed.

@@ -1,6 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { isSafeHref, markdownFromHtml, renderRichText, sanitizeRichHtml, stripPlainRich } from '../src/rich-text.js'
+import {
+  isSafeHref,
+  markdownFromHtml,
+  renderRichText,
+  richLinkAt,
+  sanitizeRichHtml,
+  stripPlainRich,
+  updateRichLink,
+} from '../src/rich-text.js'
 
 describe('renderRichText', () => {
   it('renders bold, italic, paragraphs, and line breaks', () => {
@@ -121,5 +129,40 @@ describe('markdownFromHtml', () => {
       '<p>Keep me</p><ul><li>Listed</li></ul>',
     )
     expect(stripPlainRich('# Nope\nKeep me\n![pic](/x.png)\n- Listed')).toBe('\nKeep me\n\n- Listed')
+  })
+})
+
+describe('the links of a field, by their place among the rendered <a> elements', () => {
+  /** What `richLinkAt` finds for every `<a>` the renderer draws, and nothing after the last one. */
+  function expectSameLinks(markdown: string) {
+    const drawn = [...renderRichText(markdown).matchAll(/<a href="([^"]*)"/g)].map((match) => match[1])
+    const located: (string | undefined)[] = drawn.map((_, index) => richLinkAt(markdown, index)?.href)
+    expect(located).toEqual(drawn)
+    expect(richLinkAt(markdown, drawn.length)).toBeNull()
+    return drawn
+  }
+
+  it('skips a link in inline code', () => {
+    expect(expectSameLinks('Write `[a](/code)` to get [a](/real)')).toEqual(['/real'])
+  })
+
+  it('skips a link in bold italic, which is drawn as typed', () => {
+    expect(expectSameLinks('***[a](/both)*** then [b](/real)')).toEqual(['/real'])
+  })
+
+  it.each([
+    ['bold and italic', '**[a](/one)** and *[b](/two)* and [c](/three)'],
+    ['an unsafe link', '[x](javascript:alert(1)) [b](/real)'],
+    ['an unclosed backtick on an earlier line', 'one ` tick\n[a](/one) and ` here\n\n[b](/two)'],
+    ['list items', '* see `[x](/code)`\n* a *[b](/one)*\n\n1. [c](/two)'],
+    ['parentheses and flags', '[a](/one(1)){new} [b](https://example.com){same} [c](/three)'],
+  ])('agrees with the renderer on %s', (_name, markdown) => {
+    expect(expectSameLinks(markdown).length).toBeGreaterThan(0)
+  })
+
+  it('changes the link that was clicked, not the one written in code before it', () => {
+    expect(updateRichLink('Write `[a](/code)` or **[b](/real)**', 0, { label: 'c', href: '/new', newTab: false })).toBe(
+      'Write `[a](/code)` or **[c](/new)**',
+    )
   })
 })

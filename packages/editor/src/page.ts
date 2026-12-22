@@ -1,3 +1,4 @@
+import { SLUG_PATTERN } from './slug-pattern.js'
 import { z } from 'zod'
 import { textSchema } from './fields.js'
 import { jsonLdSchema } from './json-ld.js'
@@ -92,9 +93,9 @@ export const pageStatusSchema = z.enum(['published', 'draft'])
 export type PageStatus = z.infer<typeof pageStatusSchema>
 
 /** The key pages share when they translate each other: any slug-like name, unique per type and locale. */
-export const translationSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'A translation key is lowercase kebab-case, like a slug')
+export const translationSchema = z.string().regex(SLUG_PATTERN, 'A translation key is lowercase kebab-case, like a slug')
 
-export const slugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug must be lowercase kebab-case (the home page uses "index")')
+export const slugSchema = z.string().regex(SLUG_PATTERN, 'Slug must be lowercase kebab-case (the home page uses "index")')
 
 /** The slugs of an entry's terms, by taxonomy id: `{ categories: ['theatre'], tags: ['premiere'] }`. */
 export type EntryTerms = Record<string, string[]>
@@ -105,7 +106,7 @@ export type EntryTerms = Record<string, string[]>
  * never by the schema: a site that unbinds a taxonomy keeps building.
  */
 export const entryTermsSchema = z
-  .record(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'A taxonomy id is lowercase kebab-case'), z.array(slugSchema))
+  .record(z.string().regex(SLUG_PATTERN, 'A taxonomy id is lowercase kebab-case'), z.array(slugSchema))
   .superRefine((terms, ctx) => {
     for (const [id, slugs] of Object.entries(terms)) {
       const seen = new Set<string>()

@@ -123,7 +123,12 @@ export function TypeFieldsForm({
             <label class="bm-label" key={field.name}>
               {label}
               {widget === 'date' ? (
-                <input type="date" value={typeof value === 'string' ? value : ''} onInput={(event) => set(event.currentTarget.value)} />
+                <input
+                  type="date"
+                  data-editor-field={path}
+                  value={typeof value === 'string' ? value : ''}
+                  onInput={(event) => set(event.currentTarget.value)}
+                />
               ) : (
                 <input
                   type="number"

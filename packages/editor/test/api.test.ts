@@ -1,7 +1,8 @@
 import fs from 'node:fs'
+import { unlink } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defaultTheme } from '../src/theme.js'
 import { z } from 'zod'
 import { handleEditorRequest } from '../src/api.js'
@@ -10,9 +11,18 @@ import { API_PREFIX, type EditorContext, type SectionRegistry } from '../src/opt
 import { IMAGE_BYTE_LIMIT, JSON_BODY_LIMIT } from '../src/security.js'
 import { createMigrator } from '../src/migrate.js'
 import { formFile } from '../src/forms-dev.js'
+import { defineLocales, resolveLocales } from '../src/locales.js'
 import { createFileStore } from '../src/store.js'
+import { StoreError } from '../src/store-error.js'
 import { contentCounts, sectionOptions, sectionRegistry, sectionTypes, siteDefinition, siteOptions } from './starter.js'
 import { stableStringify } from '../src/stable-json.js'
+
+// The real file system, with an `unlink` that a test can make fail the way a locked file does.
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>()
+  return { ...real, unlink: vi.fn(real.unlink) }
+})
+const locked = () => vi.mocked(unlink).mockRejectedValueOnce(Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' }))
 
 const directories: string[] = []
 
@@ -600,8 +610,13 @@ describe('editor API', () => {
     const saved = (await uploaded.json()) as { filename: string }
     const missing = await call(context, 'DELETE', `${API_PREFIX}/images/nope.png`)
     expect(missing.status).toBe(404)
-    const traversal = await call(context, 'DELETE', `${API_PREFIX}/images/..%2Fsite.json`)
+    const outside = path.join(context.uploadsDir, '..', 'logo.png')
+    fs.writeFileSync(outside, PNG)
+    const traversal = await call(context, 'DELETE', `${API_PREFIX}/images/..%2Flogo.png`)
     expect(traversal.status).toBe(404)
+    // The store is asked directly too: the API only passes on names from its own list.
+    for (const name of ['../logo.png', outside]) expect(await context.store.uploads.remove(name)).toBe(false)
+    expect(fs.existsSync(outside)).toBe(true)
     const wrongMethod = await call(context, 'GET', `${API_PREFIX}/images/${saved.filename}`)
     expect(wrongMethod.status).toBe(405)
     const removed = await call(context, 'DELETE', `${API_PREFIX}/images/${saved.filename}`)
@@ -991,6 +1006,47 @@ function withRegistry(seeded: EditorContext, sections?: SectionRegistry): Editor
   return { ...seeded, sections }
 }
 
+it('calls a site.json that is there invalid, also when its text says "not found"', async () => {
+  const context = seed()
+  const file = path.join(context.contentDir, 'site.json')
+  fs.writeFileSync(file, 'not found')
+  const invalid = await call(context, 'GET', `${API_PREFIX}/site`)
+  expect([invalid.status, ((await invalid.json()) as { error: string }).error]).toEqual([400, 'invalid_json'])
+  fs.rmSync(file)
+  const missing = await call(context, 'GET', `${API_PREFIX}/site`)
+  expect([missing.status, ((await missing.json()) as { error: string }).error]).toEqual([404, 'not_found'])
+})
+
+describe('renaming a page', () => {
+  const draftOf = (slug: string) => ({
+    slug,
+    title: slug,
+    seo: { title: slug, description: '', noindex: false, nofollow: false },
+    sections: [],
+  })
+
+  it.each([
+    ['the home page', 'index', 'start', {}],
+    ['a page onto the home page', 'about', 'index', {}],
+    ['a page onto the 404 page', 'about', '404', {}],
+    ['a page onto one that exists', 'about', 'contact', {}],
+    ['a page onto a file that is not a page', 'about', 'notes', {}],
+    ['any page when renaming is off', 'about', 'us', { pageRules: { rename: false, delete: true } }],
+  ])('refuses %s with the same answer from /rename and from /save', async (_name, from, to, rules) => {
+    const context: EditorContext = { ...seed(), ...rules }
+    const { exists } = context.store
+    context.store = { ...context.store, exists: async (key) => key === 'pages/notes.json' || exists(key) }
+    for (const slug of ['about', 'contact']) {
+      fs.writeFileSync(path.join(context.contentDir, 'pages', `${slug}.json`), stableStringify(draftOf(slug)))
+    }
+    const renamed = await call(context, 'POST', `${API_PREFIX}/pages/${from}/rename`, { json: { slug: to } })
+    const saved = await call(context, 'POST', `${API_PREFIX}/save`, { json: { page: { from, document: draftOf(to) } } })
+    expect(renamed.status).toBe(409)
+    expect(saved.status).toBe(409)
+    expect(await saved.json()).toEqual(await renamed.json())
+  })
+})
+
 describe('missing images', () => {
   async function upload(context: EditorContext, name: string): Promise<{ filename: string; path: string }> {
     const response = await call(context, 'POST', `${API_PREFIX}/images`, { form: fileForm(PNG, name, 'image/png') })
@@ -1032,6 +1088,15 @@ describe('missing images', () => {
     expect((await call(context, 'DELETE', `${API_PREFIX}/images/${logo.filename}`)).status).toBe(200)
   })
 
+  it('does not call an image missing when it is there and cannot be deleted', async () => {
+    const context = seed()
+    const image = await upload(context, 'locked.png')
+    locked()
+    await expect(call(context, 'DELETE', `${API_PREFIX}/images/${image.filename}`)).rejects.toThrow('EBUSY')
+    expect((await call(context, 'DELETE', `${API_PREFIX}/images/${image.filename}`)).status).toBe(200)
+    expect((await call(context, 'DELETE', `${API_PREFIX}/images/${image.filename}`)).status).toBe(404)
+  })
+
   it('counts the site settings as a use', async () => {
     const context = seed()
     const favicon = await upload(context, 'favicon.png')
@@ -1041,6 +1106,47 @@ describe('missing images', () => {
     )
     const refused = await call(context, 'DELETE', `${API_PREFIX}/images/${favicon.filename}`)
     expect(((await refused.json()) as { usages: string[] }).usages).toEqual(['Site settings › favicon'])
+  })
+
+  describe('with a file that cannot be read', () => {
+    async function withGerman(): Promise<{ context: EditorContext; image: { filename: string; path: string } }> {
+      const context = { ...seed(), locales: resolveLocales({ locales: defineLocales({ default: 'en', list: ['en', 'de'] }) }) }
+      return { context, image: await upload(context, 'logo.png') }
+    }
+    const listed = async (context: EditorContext) => {
+      const response = await call(context, 'GET', `${API_PREFIX}/images?usage=1`)
+      return { status: response.status, body: (await response.json()) as { images: { filename: string }[] } }
+    }
+
+    it.each(['site.de.json', 'site.json', 'pages/index.json', 'de/pages/index.json'])(
+      'refuses to delete an image while %s is not JSON, and still lists the library',
+      async (key) => {
+        const { context, image } = await withGerman()
+        fs.mkdirSync(path.dirname(path.join(context.contentDir, key)), { recursive: true })
+        fs.writeFileSync(path.join(context.contentDir, key), `{ "ogImage": "${image.path}", `)
+        const refused = await call(context, 'DELETE', `${API_PREFIX}/images/${image.filename}`)
+        expect(refused.status).toBe(409)
+        expect(await refused.json()).toMatchObject({ error: 'usage_unknown', unreadable: [key], message: expect.stringContaining(key) })
+        expect(fs.existsSync(path.join(context.root, image.path))).toBe(true)
+        expect((await listed(context)).body.images.map((item) => item.filename)).toEqual([image.filename])
+      },
+    )
+
+    it('answers with the store’s own error when the store cannot read it', async () => {
+      const { context, image } = await withGerman()
+      const { store } = context
+      context.store = {
+        ...store,
+        read: async (key) => {
+          if (key === 'site.de.json') throw new StoreError(502, 'github_unavailable', 'GitHub is not answering.')
+          return store.read(key)
+        },
+      }
+      const refused = await call(context, 'DELETE', `${API_PREFIX}/images/${image.filename}`)
+      expect(refused.status).toBe(502)
+      expect(fs.existsSync(path.join(context.root, image.path))).toBe(true)
+      expect((await listed(context)).status).toBe(200)
+    })
   })
 
   it('rejects a save that points at an image file that is not there, and writes nothing', async () => {

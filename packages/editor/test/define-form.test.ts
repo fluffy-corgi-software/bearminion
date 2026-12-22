@@ -264,6 +264,11 @@ describe('a browser posting the form itself', () => {
     expect(foreign.status).toBe(200)
     const lookalike = await send(handler, { accept: 'text/html', referer: 'https://example.com.evil.example/x' })
     expect(lookalike.status).toBe(200)
+    for (const path of ['//evil.example/x', '/\\evil.example/x', '///evil.example/x']) {
+      const response = await send(handler, { accept: 'text/html', referer: `${site}${path}` })
+      expect(response.status, path).toBe(200)
+      expect(response.headers.get('location')).toBeNull()
+    }
   })
 })
 

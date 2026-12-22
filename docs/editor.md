@@ -98,7 +98,7 @@ The left column has four groups, and a fifth, **Taxonomies**, on a site that dec
 | Settings | **Site**, **Design**, **SEO**, **[Redirects](#redirects)** |
 | Developer | **[Site status](#site-status)** |
 
-An item opens its [full-screen view](#full-screen-views) over the page. On the page, the content type of the open document is highlighted. **Collapse** at the bottom (Ctrl+\\ or Cmd+\\) turns the column into an icon rail with a tooltip on each icon. The choice is kept in `localStorage` as `bearminion:shell-nav-open`.
+An item opens its [full-screen view](#full-screen-views) over the page. On the page, the content type of the open document is highlighted. **Collapse** at the bottom (Ctrl+\\ or Cmd+\\) turns the column into an icon rail with a tooltip on each icon. The choice is kept in `localStorage` as `bearminion:shell-nav-open`. In the [online editor](hosted-editor.md), the GitHub login of the person signed in sits above Collapse (its first letter in the rail); a click opens **Sign out**, which asks first when there are unsaved changes and discards them. It signs you out of the editor, not of github.com: see [signing out](hosted-editor.md#who-can-edit) for shared computers.
 
 ### The top bar
 
@@ -135,7 +135,7 @@ It starts at 352px. Drag its left edge, use the arrow keys on it (16px a step, H
 
 **Translations**, on a site with more than one language: the open page in each other language. A linked translation opens with a click. For a missing one, **Add translation** copies the page there as a draft with the title and address you give it, and **Link existing…** links a page that is already there. **Unlink**, at the end of a linked translation's row, takes that translation out of the set; the open page keeps its key, and a page left with a key no other page holds is offered by **Link existing…** again. Adding or linking also writes the open page, so save it first. See [Locales](locales.md).
 
-**Fields.** When the document belongs to a content type with fields of its own (a post's date, excerpt and cover), they follow. An optional field you empty is removed from the file.
+**Fields.** When the document belongs to a content type with fields of its own (a post's date, excerpt and cover), they follow. An optional field you empty is removed from the file. On an entry's page the starter's header lets you type the title and the excerpt where they are drawn, and a click on the date opens it here. A change made here or by undo shows in the header at once; an empty excerpt stays hidden until it has text. A theme marks such text with `data-field="title"` or `data-field="fields.<name>"`, a date with `data-field-kind="date"`, and text that hides while empty with `data-field-optional`.
 
 **Terms.** When the entry's content type uses [taxonomies](taxonomies.md): a searchable picker per taxonomy: type to find a term (accents and case aside; a term with parents is listed by its path, Culture › Theatre), pick it with a click or Enter, and remove a chosen term with its ×. Where the entry takes one term, a new pick replaces it. In a flat taxonomy (tags), a word no term matches can be added with **Add “…”**: the new term is written with the entry when it is saved, in the same commit or pull request. Categories and other hierarchical taxonomies are added to under Taxonomies, where each term finds its place in the tree. A required taxonomy is marked so, and a published entry cannot be saved without one of its terms; a draft can. A slug the entry names that is no term (a term deleted by hand, a taxonomy the type no longer uses) is shown with **Remove**, never dropped on its own. **Manage …** opens the taxonomy's screen to add a term that is missing. The terms are saved with the entry.
 
@@ -198,7 +198,7 @@ A content listing, Media and the settings screens cover the page and the inspect
 - **Search** matches the title and the slug.
 - **All, Published, Draft, Unsaved** filter by status, each with a count. Unsaved is the document open on the page while it has unsaved changes.
 - Click a column header to sort by it. The default is Last updated, newest first. The time is the file's, so it shows what changed on disk.
-- Hover a row for **Edit**, **Duplicate** (a draft copy called “… (copy)” at `<slug>-copy`), **View** (the page in a new tab) and **Delete**. Select rows with their checkboxes for a bar that acts on all of them: **Publish**, **Unpublish** and **Delete**. Publish and Unpublish write each selected file at once (the status, or the type's own `draft` field) and leave out the home and 404 pages, singles and listing pages, which are always published, and the open document, whose status is changed on its Page tab. The home and 404 pages, singles, listing pages and the open document are never deleted, and a type that turns deleting off has no Delete at all. Deleting asks first and removes the file at once, not on the next save. For published entries the same dialog has **Redirect the old address**, off until you tick it, to send its visitors to another page.
+- Hover a row for **Edit**, **Duplicate** (a draft copy called “… (copy)” at `<slug>-copy`), **View** (the page in a new tab) and **Delete**. Select rows with their checkboxes for a bar that acts on all of them: **Publish**, **Unpublish** and **Delete**. Publish and Unpublish write each selected file at once (the status, or the type's own `draft` field) and leave out the home and 404 pages, singles and listing pages, which are always published, and the open document, whose status is changed on its Page tab. The home and 404 pages, singles and listing pages are never deleted, and a type that turns deleting off has no Delete at all. Deleting asks first and removes the file at once, not on the next save. The open document can be deleted too: the dialog says that its unsaved changes are lost, and the editor then opens the type's list page, or the home page. For published entries the same dialog has **Redirect the old address**, off until you tick it, to send its visitors to another page.
 - Ten rows a page.
 
 A listing page and a single are marked `listing` and `single`: their content is edited like any page, but their address is set in the content model. A listing page also has a **Description**, shown under its title above the list; its sections come under the list. On a term's archive address the editor opens the taxonomy's **archive template**: its sections (under the list) and shared SEO apply to every term's archive, while the title and description are the term's, edited under Taxonomies. See [Taxonomies](taxonomies.md). Unsaved drafts, undo steps and saved versions are kept per document, so the page `contact` and the post `contact` never mix.
@@ -217,7 +217,7 @@ A term that pages or entries use is not deleted, and its key does not change: th
 
 ![The Media screen: a grid of uploaded images, each with where it is used.](images/editor-media.webp)
 
-Every uploaded image in `src/assets/uploads`, with where the saved content uses it (“Used on Home page › Hero”) or “Not used”. **Upload**, or images dropped anywhere on the screen, adds them; an image nothing uses can be deleted from its card. The same rules as the [image picker](#images) apply.
+Every uploaded image in `src/assets/uploads`, with where the saved content uses it (“Used on Home page › Hero”) or “Not used”. Pages and site settings of every language count, and so do taxonomy archive pages and terms. **Upload**, or images dropped anywhere on the screen, adds them; an image nothing uses can be deleted from its card. The same rules as the [image picker](#images) apply.
 
 #### Site status
 
@@ -259,7 +259,7 @@ An internal link to a missing page or anchor shows a warning. It does not block 
 ![The Footer screen: layout, text, legal line, badge and columns.](images/editor-tab-footer.webp)
 
 - **Layout.** Variant and tone.
-- **Text.** Footer text, the legal line and the badge, and a **Powered by BearMinion** switch. It controls the small link to bearminion.com in the footer's bottom row. Turn it off to remove the link.
+- **Text.** Footer text, the legal line and the badge (shown in every layout), and a **Powered by BearMinion** switch. It controls the small link to bearminion.com in the footer's bottom row. Turn it off to remove the link.
 - **Columns.** Up to three. Add and remove columns, drag a column by its header to reorder, and drag a link onto another column to move it. Each drag shows what a drop will do.
 
 On the page, the columns stack on small screens, left-aligned: 1 column, then 2 from 416px of footer width, then 3 from 640px. From 896px they sit in a row on the right edge of the footer.
@@ -276,7 +276,7 @@ The footer also carries a small “Footer” bar with a settings button that ope
 
 **In the page.** The layout injects `themeCss(site.theme.colors)` as `<style id="bm-theme">`. A site without colors ships nothing extra.
 
-**Override individual colors.** The Advanced switch replaces any token per mode and tone, via `theme.colors.tones.<light|dark>.<tone>.<token>`. Tokens are background, text, muted text, surface, accent, text on accent and link. The border follows the text color. The same contrast panel checks overrides.
+**Override individual colors.** The Advanced switch replaces any token per mode and tone, via `theme.colors.tones.<light|dark>.<tone>.<token>`. Tokens are background, text, muted text, surface, accent, text on accent and link. The border follows the text color. The same contrast panel checks overrides. A color that is part of a pair under 4.5:1 shows the lowest ratio on its own row (hover it for the pairs), the Light/Dark and tone tabs holding such a pair carry a dot, and a line of the summary opens its mode and tone.
 
 Turning the switch off sets `theme.colors.customTones` to `false`: the overrides stay in the file but are not applied.
 

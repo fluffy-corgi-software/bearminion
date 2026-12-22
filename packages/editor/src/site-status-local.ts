@@ -25,12 +25,14 @@ export function localSiteStatus(context: EditorContext, registryFile = REGISTRY_
   return async () => {
     const catalog = readCatalog(registryFile)
     let files: Record<string, FileCounts> | undefined
+    let problem: string | undefined
     if (catalog) {
       try {
         const status = statusOf(context.root, catalog, readLock(context.root, catalog.template), SECTIONS_PATH)
         files = Object.fromEntries(status.sections.filter((section) => section.added).map((section) => [section.dir, section.counts]))
-      } catch {
-        // An unreadable lock or file: the list still shows what is installed.
+      } catch (error) {
+        // An unreadable lock or file: the list still shows what is installed, with the reason it says no more.
+        problem = error instanceof Error ? error.message : String(error)
       }
     }
     return buildSiteStatus({
@@ -39,6 +41,7 @@ export function localSiteStatus(context: EditorContext, registryFile = REGISTRY_
       sections: context.sections,
       ...(catalog ? { catalog } : {}),
       ...(files ? { files } : {}),
+      ...(problem === undefined ? {} : { problem }),
     })
   }
 }

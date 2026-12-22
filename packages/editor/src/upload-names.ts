@@ -10,6 +10,22 @@ export const IMAGE_EXTENSION: Record<ImageKind, string> = {
   avif: '.avif',
 }
 
+/** The media type of each kind, as a browser declares it and as the file is served. */
+export const IMAGE_MIME: Record<ImageKind, string> = {
+  png: 'image/png',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+}
+
+/** The media type an image at `path` is served with, from its extension, or undefined when it is not an image we serve. */
+export function imageMime(path: string): string | undefined {
+  const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
+  const kind = extension === 'jpg' ? 'jpeg' : extension
+  return Object.hasOwn(IMAGE_MIME, kind) ? IMAGE_MIME[kind as ImageKind] : undefined
+}
+
 const EXTENSIONS: readonly string[] = Object.values(IMAGE_EXTENSION)
 
 /** True for a file name with an image extension the editor handles. */

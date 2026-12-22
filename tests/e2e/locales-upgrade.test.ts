@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { starter } from './dev-server'
-import { productionEnv } from './site-copy'
+import { productionEnv, withoutFooterBadge } from './site-copy'
 
 /*
  * A site made from the 1.26.0 starter, upgraded: it builds the same pages before and after `add locale --files-only`
@@ -133,9 +133,12 @@ describe.skipIf(!tagged)('upgrading a 1.26.0 site to locales', () => {
     const used = usedClasses(old)
     for (const [name, content] of Object.entries(old)) {
       if (!name.endsWith('.css')) {
-        // The one change the updated files make on purpose: the not-found page's canonical URL loses the slash, since the
-        // page is `404.html` and `/404/` is not an address on the site.
-        expect(updated[name], name).toBe(name === '404.html' ? content.replaceAll('example.com/404/"', 'example.com/404"') : content)
+        // The changes the updated files make on purpose: the footer badge shows in every layout (undone before comparing),
+        // and the not-found page's canonical URL loses the slash, since the page is `404.html` and `/404/` is not an
+        // address on the site.
+        expect(withoutFooterBadge(updated[name] ?? ''), name).toBe(
+          name === '404.html' ? content.replaceAll('example.com/404/"', 'example.com/404"') : content,
+        )
         continue
       }
       // The language switcher's utilities are new rules; every rule that styles the site's pages is still there, unchanged.

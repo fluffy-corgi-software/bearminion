@@ -11,8 +11,9 @@ import {
   type ImagePosition,
 } from '../image-layout.js'
 import { Icon } from './icons.js'
-import { draftImageUsages } from '../asset-paths.js'
-import { deleteImage, uploadImage } from './api-client.js'
+import { ASSETS_ROUTE, draftImageUsages } from '../asset-paths.js'
+import { IMAGE_MIME } from '../upload-names.js'
+import { deleteImage, isFileMissing, uploadImage } from './api-client.js'
 import { getUploadRules, prepareImage } from './prepare-image.js'
 import { formatBytes } from '../upload-rules.js'
 import { ScrollLock } from './scroll-lock.js'
@@ -73,18 +74,14 @@ function useMissingFile(src: string): boolean {
   const [missing, setMissing] = useState(false)
   useEffect(() => {
     const url = previewSrc(src)
-    if (!url.startsWith('/__bearminion/assets?')) {
+    if (!url.startsWith(`${ASSETS_ROUTE}?`)) {
       setMissing(false)
       return
     }
     let current = true
-    fetch(url, { method: 'HEAD', cache: 'no-store' })
-      .then((response) => {
-        if (current) setMissing(response.status === 404)
-      })
-      .catch(() => {
-        if (current) setMissing(false)
-      })
+    void isFileMissing(url).then((gone) => {
+      if (current) setMissing(gone)
+    })
     return () => {
       current = false
     }
@@ -95,7 +92,7 @@ function useMissingFile(src: string): boolean {
 export function previewSrc(src: string): string {
   if (src === '' || src === 'placeholder') return ''
   if (/^https?:\/\//i.test(src) || src.startsWith('/')) return src
-  return `/__bearminion/assets?src=${encodeURIComponent(src.replace(/^\//, ''))}`
+  return `${ASSETS_ROUTE}?src=${encodeURIComponent(src.replace(/^\//, ''))}`
 }
 
 /** Only react to files. Dragging text or a link over a drop target is not an upload. */
@@ -112,7 +109,7 @@ type ModalTab = 'upload' | 'library'
 /** The tab last used in this page session, so a second pick starts where the first ended. */
 let lastTab: ModalTab | null = null
 
-const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/avif'
+const ACCEPT = Object.values(IMAGE_MIME).join(',')
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), [tabindex="0"]'
 
 /**

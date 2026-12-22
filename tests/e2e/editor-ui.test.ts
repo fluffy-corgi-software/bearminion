@@ -1,23 +1,23 @@
-import { spawn, type ChildProcess } from 'node:child_process'
-import http from 'node:http'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { chromium, type Browser, type Page } from 'playwright'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import type { Browser, Page } from 'playwright'
 import { consentCopy } from '../../templates/default/src/lib/consent'
+import { launchBrowser, openClean, startDevServer, starter, waitFor, type DevServer } from './dev-server'
 
-const starter = path.resolve(import.meta.dirname, '../../templates/default')
 const port = 4477
+const origin = `http://127.0.0.1:${port}`
 const heading = 'Content lives in git now.'
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
 describe('editor overlay', () => {
   let browser: Browser
-  let server: ChildProcess | undefined
+  let server: DevServer | undefined
   let contentDir = ''
   let uploadsDir = ''
-  let logs = ''
+  /** The pages as the starter's content draws them. */
+  const served = new Map<string, string>()
 
   beforeAll(async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bearminion-e2e-'))
@@ -26,44 +26,33 @@ describe('editor overlay', () => {
     fs.cpSync(path.join(starter, 'content'), contentDir, { recursive: true })
     fs.rmSync(uploadsDir, { recursive: true, force: true })
     fs.mkdirSync(uploadsDir, { recursive: true })
-    const astroBin = path.join(starter, 'node_modules', 'astro', 'bin', 'astro.mjs')
-    const env: NodeJS.ProcessEnv = { ...process.env, BEARMINION_CONTENT_DIR: contentDir, BEARMINION_UPLOADS_DIR: uploadsDir }
-    delete env.VITEST
-    delete env.VITEST_POOL_ID
-    delete env.VITEST_WORKER_ID
-    env.NODE_ENV = 'development'
-    // `--ignore-lock` below keeps Astro 7 from moving the server to the background when it detects an agent,
-    // and lets the test run next to your own `astro dev`.
-    server = spawn(process.execPath, [astroBin, 'dev', '--port', String(port), '--host', '127.0.0.1', '--ignore-lock'], {
-      cwd: starter,
-      detached: true,
-      env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    server.stdout?.on('data', (chunk: Buffer) => {
-      logs += chunk.toString()
-    })
-    server.stderr?.on('data', (chunk: Buffer) => {
-      logs += chunk.toString()
-    })
-    await waitForHttp(`http://127.0.0.1:${port}/`, server, () => logs)
-    // Playwright's own Chromium (`pnpm exec playwright install chromium`), or the binary in BEARMINION_E2E_CHROMIUM.
-    const executablePath = process.env.BEARMINION_E2E_CHROMIUM
-    browser = await chromium.launch({
-      ...(executablePath ? { executablePath } : {}),
-      args: ['--no-sandbox', '--disable-gpu'],
-    })
+    server = await startDevServer({ port, contentDir, uploadsDir })
+    browser = await launchBrowser()
+    for (const pathname of ['/', '/about']) served.set(pathname, await html(pathname))
   }, 120_000)
+
+  /**
+   * Each test starts from the starter's content, also after one that failed halfway: its page is closed and its saves
+   * are undone, then the dev server is given the time to serve the pages as they were.
+   */
+  afterEach(async () => {
+    for (const context of browser.contexts()) await context.close()
+    if (!restoreContent(path.join(starter, 'content'), contentDir)) return
+    const started = Date.now()
+    for (const [pathname, before] of served) {
+      while ((await html(pathname)) !== before) {
+        if (Date.now() - started > 20_000) throw new Error(`the dev server does not serve ${pathname} as it was before the test`)
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      }
+    }
+    // The server's file watcher takes two writes of a file in quick succession for one and can miss the second: let it
+    // finish with these before a test writes the same file.
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }, 30_000)
 
   afterAll(async () => {
     await browser?.close()
-    if (server?.pid) {
-      try {
-        process.kill(-server.pid, 'SIGTERM')
-      } catch {
-        server.kill('SIGTERM')
-      }
-    }
+    server?.stop()
     if (contentDir) fs.rmSync(path.dirname(contentDir), { recursive: true, force: true })
     if (uploadsDir) fs.rmSync(uploadsDir, { recursive: true, force: true })
   })
@@ -82,7 +71,7 @@ describe('editor overlay', () => {
         if (!closed && !page.isClosed()) throw error
       })
     })
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
+    await page.goto(`${origin}/`, { waitUntil: 'networkidle' })
     await editorNav(page).waitFor()
 
     const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
@@ -123,7 +112,7 @@ describe('editor overlay', () => {
     await page.getByLabel('Upload image').setInputFiles(upload)
     await waitFor(() => fs.readdirSync(uploadsDir).some((name) => name.endsWith('.png')), 'uploaded image missing from disk')
     await page.locator('[data-editor-field="sections.0.props.image"] img').waitFor()
-    expect(errors, logs).toEqual([])
+    expect(errors, server?.logs()).toEqual([])
     await page.close()
   }, 90_000)
 
@@ -131,7 +120,7 @@ describe('editor overlay', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
+    await page.goto(`${origin}/`, { waitUntil: 'networkidle' })
     const sub = page.locator('[data-section-id="hero"] [data-field="sections.0.props.sub"]')
     await sub.locator('strong').waitFor()
     expect(await sub.locator('strong').innerText()).toBe('one key phrase in bold')
@@ -158,14 +147,14 @@ describe('editor overlay', () => {
     await page.keyboard.press('Control+s')
     const indexPath = path.join(contentDir, 'pages', 'index.json')
     await waitFor(() => fs.readFileSync(indexPath, 'utf8').includes('"anchor": "top"'), 'anchor missing from index.json')
-    expect(errors, logs).toEqual([])
+    expect(errors, server?.logs()).toEqual([])
     await page.close()
   }, 90_000)
 
   it('shows nested navigation and anchor choices in the link picker', async () => {
     // Wide enough that the canvas between the navigation and the inspector still gets the desktop header.
     const page = await browser.newPage({ viewport: { width: 1700, height: 900 } })
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
+    await page.goto(`${origin}/`, { waitUntil: 'networkidle' })
     const desktopNav = page.locator('header nav[aria-label="Primary"]').first()
     // The starter's first header link has one child, "How it works".
     // Hidden until hover, so a CSS locator: getByRole skips hidden links.
@@ -191,7 +180,7 @@ describe('editor overlay', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
+    await page.goto(`${origin}/`, { waitUntil: 'networkidle' })
     await page.locator('[data-section-id="hero"] [data-field="sections.0.props.image.alt"]').click()
     const field = page.locator('[data-editor-field="sections.0.props.image"]')
     expect(await page.getByRole('tab', { name: 'Images' }).count()).toBe(0)
@@ -241,7 +230,7 @@ describe('editor overlay', () => {
     await picker.getByRole('button', { name: `Delete ${filename}` }).waitFor({ state: 'detached' })
     await page.keyboard.press('Escape')
     await picker.waitFor({ state: 'detached' })
-    expect(errors, logs).toEqual([])
+    expect(errors, server?.logs()).toEqual([])
     await page.close()
   }, 90_000)
 
@@ -249,7 +238,7 @@ describe('editor overlay', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await openClean(page)
+    await openClean(page, origin)
     const image = page.locator('[data-section-id="hero"] img').first()
     // Earlier tests save the hero as `centered`, which puts the image below the fold.
     await image.scrollIntoViewIfNeeded()
@@ -284,7 +273,7 @@ describe('editor overlay', () => {
       const img = document.querySelector('[data-section-id="hero"] img')
       return img !== null && getComputedStyle(img).objectPosition === '0% 0%'
     })
-    expect(errors, logs).toEqual([])
+    expect(errors, server?.logs()).toEqual([])
     await page.close()
   }, 60_000)
 
@@ -292,7 +281,7 @@ describe('editor overlay', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await openClean(page)
+    await openClean(page, origin)
     // The text-and-image section ships with a placeholder: striped frame, small alt label in a corner.
     const frame = page.locator('[data-section-id="workflow"] [data-field$=".image.alt"]').first()
     await frame.scrollIntoViewIfNeeded()
@@ -307,13 +296,13 @@ describe('editor overlay', () => {
     await picker.waitFor()
     await page.keyboard.press('Escape')
     await picker.waitFor({ state: 'detached' })
-    expect(errors, logs).toEqual([])
+    expect(errors, server?.logs()).toEqual([])
     await page.close()
   }, 60_000)
 
   it('lists unsaved changes and saves page and site together from the review dialog', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const heading = `Saved together ${Date.now()}`
     const siteUrl = `https://saved-${Date.now()}.example.com`
     const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
@@ -339,7 +328,7 @@ describe('editor overlay', () => {
 
   it('discards unsaved changes from the list of changes', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
     const original = (await title.textContent()) ?? ''
     await title.click()
@@ -357,7 +346,7 @@ describe('editor overlay', () => {
 
   it('undoes and redoes a text edit from the top bar', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
     const original = ((await title.textContent()) ?? '').trim()
     const edited = `Undo me ${Date.now()}`
@@ -376,7 +365,7 @@ describe('editor overlay', () => {
 
   it('does not reload when save fails validation', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     await openInspector(page)
     await openScreen(page, 'Site')
     await settingsPanel(page, 'Site').getByLabel('URL').fill('not a url')
@@ -393,7 +382,7 @@ describe('editor overlay', () => {
     const indexPath = path.join(contentDir, 'pages', 'index.json')
     const original = fs.readFileSync(indexPath, 'utf8')
     try {
-      await openClean(page)
+      await openClean(page, origin)
       const hero = page.locator('[data-section-id="hero"]')
       await hero.locator('[data-field="sections.0.props.primary.label"]').waitFor()
       await hero.click({ position: { x: 24, y: 80 } })
@@ -431,7 +420,7 @@ describe('editor overlay', () => {
 
   it('discards a dirty draft when opening another page', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const heading = `Discard me ${Date.now()}`
     const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
     await title.click()
@@ -448,7 +437,7 @@ describe('editor overlay', () => {
 
   it('cancels navigation away from a dirty draft', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const heading = `Keep me ${Date.now()}`
     const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
     await title.click()
@@ -467,7 +456,7 @@ describe('editor overlay', () => {
   it('restores a local draft in a new browser context', async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
     const page = await context.newPage()
-    await openClean(page)
+    await openClean(page, origin)
     const heading = `Restored ${Date.now()}`
     const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
     await title.click()
@@ -477,7 +466,7 @@ describe('editor overlay', () => {
     await page.close()
     const next = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 900 } })
     const restored = await next.newPage()
-    await restored.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load' })
+    await restored.goto(`${origin}/`, { waitUntil: 'load' })
     const banner = restored.getByRole('status', { name: 'Unsaved draft' })
     await banner.getByText(/Unsaved changes from /).waitFor()
     await banner.getByRole('button', { name: 'Restore' }).click()
@@ -489,7 +478,7 @@ describe('editor overlay', () => {
 
   it('discards a stored draft without writing it', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const heading = `Discard draft ${Date.now()}`
     const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
     await title.click()
@@ -516,7 +505,7 @@ describe('editor overlay', () => {
   it('warns when the file changed since the draft and still restores it', async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
     const page = await context.newPage()
-    await openClean(page)
+    await openClean(page, origin)
     const heading = `Conflict ${Date.now()}`
     const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
     await title.click()
@@ -539,7 +528,7 @@ describe('editor overlay', () => {
     await waitForServed('/', diskHeading)
     const next = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 900 } })
     const restored = await next.newPage()
-    await restored.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load' })
+    await restored.goto(`${origin}/`, { waitUntil: 'load' })
     const banner = restored.getByRole('status', { name: 'Unsaved draft' })
     await banner.getByText('The file on disk has changed since this draft.').waitFor()
     await banner.getByRole('button', { name: 'Restore' }).click()
@@ -550,7 +539,7 @@ describe('editor overlay', () => {
 
   it('clears the stored draft after a successful save', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const heading = `Saved draft ${Date.now()}`
     const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
     await title.click()
@@ -572,8 +561,8 @@ describe('editor overlay', () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
     const page = await context.newPage()
     const other = await context.newPage()
-    await openClean(page)
-    await openClean(other)
+    await openClean(page, origin)
+    await openClean(other, origin)
     const heading = `Other tab ${Date.now()}`
     const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
     await title.click()
@@ -586,7 +575,7 @@ describe('editor overlay', () => {
 
   it('creates, edits, and renders a rich text list, and strips pasted headings and images', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const sub = page.locator('[data-section-id="hero"] [data-field="sections.0.props.sub"]')
     await sub.click()
     // Start from an empty field: the click lands mid-sentence, and the list would wrap the placeholder copy around it.
@@ -630,7 +619,7 @@ describe('editor overlay', () => {
 
   it('uses an icon toolbar with the section name and confirms duplicate and delete', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     await page.locator('[data-section-id="hero"]').click({ position: { x: 24, y: 80 } })
     const toolbar = page.getByRole('toolbar', { name: 'Section' })
     await toolbar.waitFor()
@@ -696,7 +685,7 @@ describe('editor overlay', () => {
   it('keeps the section toolbar inset from its section corner and scrolls it away with the section', async () => {
     const inset = 8
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const hero = page.locator('[data-section-id="hero"]')
     await hero.click({ position: { x: 24, y: 160 } })
     const toolbar = page.getByRole('toolbar', { name: 'Section' })
@@ -789,8 +778,8 @@ describe('editor overlay', () => {
 
   it('formats a heading word and edits a button link', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
-    await page.goto(`http://127.0.0.1:${port}/about`, { waitUntil: 'networkidle' })
+    await openClean(page, origin)
+    await page.goto(`${origin}/about`, { waitUntil: 'networkidle' })
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
     const title = page.locator('[data-section-id="intro"] [data-field$=".heading"]')
     await title.locator('.bm-em', { hasText: 'work' }).waitFor()
@@ -821,7 +810,7 @@ describe('editor overlay', () => {
     await format.getByRole('button', { name: 'Mono', exact: true }).click()
     await title.locator('.font-mono', { hasText: 'work' }).waitFor()
 
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
+    await page.goto(`${origin}/`, { waitUntil: 'networkidle' })
 
     await page.locator('[data-section-id="hero"] [data-field="sections.0.props.primary.label"]').click()
     const dialog = page.getByRole('dialog', { name: 'Edit link' })
@@ -852,7 +841,7 @@ describe('editor overlay', () => {
 
   it('removes an optional button from its edit popover', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const label = page.locator('[data-section-id="hero"] [data-field="sections.0.props.primary.label"]')
     await label.click()
     const dialog = page.getByRole('dialog', { name: 'Edit link' })
@@ -865,7 +854,7 @@ describe('editor overlay', () => {
 
   it('previews the Design tab palette live on the page', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     await openInspector(page)
     await openScreen(page, 'Design')
     const hex = page.getByLabel('Brand hex')
@@ -880,7 +869,7 @@ describe('editor overlay', () => {
 
   it('opens the footer settings from the footer bar', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     await page.locator('[data-organism="footer"]').scrollIntoViewIfNeeded()
     await page.getByRole('toolbar', { name: 'Footer' }).getByRole('button', { name: 'Footer settings' }).click()
     await settingsPanel(page, 'Footer').waitFor()
@@ -889,7 +878,7 @@ describe('editor overlay', () => {
 
   it('switches the Powered by BearMinion footer link off and on', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const link = page.locator('[data-organism="footer"] a[data-powered-by]')
     await link.scrollIntoViewIfNeeded()
     expect(await link.getAttribute('href')).toBe('https://bearminion.com')
@@ -905,7 +894,7 @@ describe('editor overlay', () => {
 
   it('offers a name or logo image for the brand, with a height slider', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     await openInspector(page)
     await openScreen(page, 'Navigation')
     await page.getByRole('radio', { name: 'Logo image' }).click()
@@ -920,7 +909,7 @@ describe('editor overlay', () => {
 
   it('hides all editor chrome in preview and returns with Exit preview or Esc', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     await openInspector(page)
     await page.getByRole('button', { name: 'Preview', exact: true }).click()
     const exit = page.getByRole('button', { name: 'Exit preview' })
@@ -959,7 +948,7 @@ describe('editor overlay', () => {
 
   it('remembers the inspector width, between 280 and 560px', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     await openInspector(page)
     const handle = page.getByRole('separator', { name: 'Resize inspector' })
     await handle.focus()
@@ -988,7 +977,7 @@ describe('editor overlay', () => {
 
   it('comes back to the same view and inspector after a reload', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     await openInspector(page)
     expect(await page.getByRole('tab', { name: 'Page', exact: true }).getAttribute('aria-selected')).toBe('true')
     await openScreen(page, 'Site')
@@ -1008,7 +997,7 @@ describe('editor overlay', () => {
 
   it('collapses the navigation to a rail and keeps it that way', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     // The starter declares no taxonomies: the navigation has no group for them.
     expect(await editorNav(page).getByRole('group', { name: 'Taxonomies' }).count()).toBe(0)
     expect(await editorNav(page).getByRole('group', { name: 'Content' }).count()).toBe(1)
@@ -1046,7 +1035,7 @@ describe('editor overlay', () => {
 
   it('shows the page in the top bar, and only what a screen that covers it needs', async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const bar = page.locator('.bm-topbar')
     const steps = bar.getByRole('button', { name: /^Undo history/ })
     expect(await bar.locator('.bm-topbar-title').textContent()).toBe('Home')
@@ -1080,21 +1069,46 @@ describe('editor overlay', () => {
     await bar.getByRole('button', { name: 'Redo', exact: true }).click()
     expect(await title.textContent()).toBe('Steps and all')
 
-    // Unsaved edits keep Save in reach on every screen, and the open page comes back from its listing with them.
+    // The heading, and what styled a word of the old one. Unsaved edits keep Save in reach on every screen, and the
+    // open page comes back from its listing with them.
     await openScreen(page, 'Media')
     await bar.locator('.bm-save:enabled').waitFor()
-    expect(await bar.getByRole('button', { name: 'Unsaved · 1 change' }).isVisible()).toBe(true)
+    expect(await bar.getByRole('button', { name: /^Unsaved · \d+ changes$/ }).isVisible()).toBe(true)
     await openScreen(page, 'Pages')
     await page.getByRole('main', { name: 'Pages' }).getByRole('button', { name: 'Home', exact: true }).click()
     expect(await title.textContent()).toBe('Steps and all')
     await page.close()
   }, 90_000)
 
+  it('asks before Media deletes an image, and keeps it on Cancel', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    const file = path.join(uploadsDir, 'unused-pixel-1a2b3c4d.png')
+    fs.writeFileSync(file, png)
+    try {
+      await openClean(page, origin)
+      await openScreen(page, 'Media')
+      const media = page.getByRole('main', { name: 'Media' })
+      const remove = media.getByRole('button', { name: 'Delete unused-pixel-1a2b3c4d.png' })
+      await remove.click()
+      const dialog = page.getByRole('alertdialog', { name: 'Delete image' })
+      expect(await dialog.innerText()).toContain('unused-pixel-1a2b3c4d.png')
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      expect(fs.existsSync(file)).toBe(true)
+      await remove.click()
+      await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+      await remove.waitFor({ state: 'detached' })
+      expect(fs.existsSync(file)).toBe(false)
+    } finally {
+      fs.rmSync(file, { force: true })
+      await page.close()
+    }
+  }, 60_000)
+
   it('opens Media, History and Site status with no page errors', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await openClean(page)
+    await openClean(page, origin)
     await openScreen(page, 'Media')
     await page.getByRole('main', { name: 'Media' }).waitFor()
     await openScreen(page, 'History')
@@ -1107,7 +1121,7 @@ describe('editor overlay', () => {
 
   it('lists the pages with their status, and opens one from the table', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     await openScreen(page, 'Pages')
     const listing = page.getByRole('main', { name: 'Pages' })
     const table = listing.getByRole('table', { name: 'Pages' })
@@ -1122,9 +1136,79 @@ describe('editor overlay', () => {
     await page.close()
   }, 60_000)
 
+  it('keeps unsaved edits when another page is duplicated and deleted from the list', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    const copy = path.join(contentDir, 'pages', 'about-copy.json')
+    try {
+      await openClean(page, origin)
+      const kept = `Not saved ${Date.now()}`
+      const title = page.locator('[data-section-id="hero"] [data-field="sections.0.props.heading"]')
+      await title.click()
+      await title.fill(kept)
+      await openScreen(page, 'Pages')
+      const listing = page.getByRole('main', { name: 'Pages' })
+      const row = (name: string) => listing.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) })
+      // Each file written makes the dev server reload the page. Vite's own reload went past the editor and lost the draft a
+      // second after the delete; the editor's reload asked about the unsaved edit after every action. Neither may come:
+      // a prompt is counted (and closed, so the test goes on).
+      let prompts = 0
+      const staying = page.getByRole('alertdialog', { name: 'Unsaved changes' }).getByRole('button', { name: 'Cancel' })
+      await page.addLocatorHandler(staying, async () => {
+        prompts += 1
+        await staying.click()
+      })
+
+      await row('About').hover()
+      await row('About').getByRole('button', { name: 'Duplicate', exact: true }).click()
+      await row('About (copy)').waitFor()
+      expect(fs.existsSync(copy)).toBe(true)
+      await row('About (copy)').hover()
+      await row('About (copy)').getByRole('button', { name: 'Delete', exact: true }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+      await row('About (copy)').waitFor({ state: 'detached' })
+      expect(fs.existsSync(copy)).toBe(false)
+
+      // The reloads of the delete come after its answer: give them time to arrive.
+      await page.waitForTimeout(1500)
+      await page.keyboard.press('Escape')
+      expect(await title.innerText()).toContain(kept)
+      await page.getByRole('button', { name: /^Unsaved/ }).waitFor()
+      expect(prompts).toBe(0)
+    } finally {
+      await page.close()
+      fs.rmSync(copy, { force: true })
+    }
+  }, 90_000)
+
+  it('deletes the page being edited and goes to the home page, without asking about its unsaved edits', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    const about = path.join(contentDir, 'pages', 'about.json')
+    await page.goto(`${origin}/about`, { waitUntil: 'networkidle' })
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
+    const heading = page.locator('[data-section-id] [data-field$=".heading"]').first()
+    await heading.click()
+    await heading.fill(`Not saved ${Date.now()}`)
+    await openScreen(page, 'Pages')
+    const listing = page.getByRole('main', { name: 'Pages' })
+    const row = listing.getByRole('row').filter({ has: page.getByRole('button', { name: 'About', exact: true }) })
+    await row.hover()
+    await row.getByRole('button', { name: 'Delete', exact: true }).click()
+    const dialog = page.getByRole('alertdialog')
+    expect(await dialog.innerText()).toContain('It is open in the editor, which goes to another page, and its unsaved changes are lost.')
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.waitForURL(`${origin}/`)
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
+    expect(fs.existsSync(about)).toBe(false)
+    expect(await page.getByRole('alertdialog', { name: 'Unsaved changes' }).count()).toBe(0)
+    // The list stays open, without the deleted page.
+    await page.getByRole('main', { name: 'Pages' }).waitFor()
+    expect(await page.getByRole('main', { name: 'Pages' }).getByRole('button', { name: 'About', exact: true }).count()).toBe(0)
+    expect(await page.getByRole('button', { name: /^Unsaved/ }).count()).toBe(0)
+  }, 90_000)
+
   it('paints stats labels with the section tone', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await page.goto(`http://127.0.0.1:${port}/variants`, { waitUntil: 'load' })
+    await page.goto(`${origin}/variants`, { waitUntil: 'load' })
     const row = page.locator('#stats-row')
     const split = page.locator('#stats-split')
     await row.waitFor()
@@ -1154,7 +1238,7 @@ describe('editor overlay', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await openClean(page)
+    await openClean(page, origin)
     const toolbar = page.getByRole('toolbar', { name: 'Section' })
     await page.locator('[data-section-id="hero"]').click({ position: { x: 24, y: 80 } })
     await toolbar.getByRole('button', { name: 'Add', exact: true }).click()
@@ -1200,7 +1284,7 @@ describe('editor overlay', () => {
     expect(await video.getAttribute('src')).toBe('/videos/demo.webm')
     expect(await video.getAttribute('aria-label')).toBe('Product walkthrough')
     expect(await video.evaluate((node) => (node as HTMLVideoElement).controls)).toBe(true)
-    expect(errors, logs).toEqual([])
+    expect(errors, server?.logs()).toEqual([])
     await page.close()
   }, 60_000)
 
@@ -1210,7 +1294,7 @@ describe('editor overlay', () => {
       permissions: ['clipboard-read', 'clipboard-write'],
     })
     const page = await context.newPage()
-    await openClean(page)
+    await openClean(page, origin)
     const hero = page.locator('[data-section-id="hero"]')
     expect(await hero.locator('[data-command-line]').count()).toBe(0)
     await hero.click({ position: { x: 24, y: 80 } })
@@ -1256,7 +1340,7 @@ describe('editor overlay', () => {
       thirdParty.push(route.request().url())
       return route.abort()
     })
-    await openClean(page)
+    await openClean(page, origin)
     const toolbar = page.getByRole('toolbar', { name: 'Section' })
     await page.locator('[data-section-id="hero"]').click({ position: { x: 24, y: 80 } })
     await toolbar.getByRole('button', { name: 'Add', exact: true }).click()
@@ -1284,13 +1368,13 @@ describe('editor overlay', () => {
     await iframe.waitFor({ state: 'attached' })
     expect(await iframe.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1&rel=0')
     expect(await iframe.getAttribute('title')).toBe('Product walkthrough')
-    expect(errors, logs).toEqual([])
+    expect(errors, server?.logs()).toEqual([])
     await page.close()
   }, 60_000)
 
   it('shows only the Media fields the chosen type uses', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await openClean(page)
+    await openClean(page, origin)
     const toolbar = page.getByRole('toolbar', { name: 'Section' })
     await page.locator('[data-section-id="hero"]').click({ position: { x: 24, y: 80 } })
     await toolbar.getByRole('button', { name: 'Add', exact: true }).click()
@@ -1322,7 +1406,7 @@ describe('editor overlay', () => {
   it('adds a Steps section and renders code typed in backticks as a chip', async () => {
     // Tall enough that the new section's text, and the format bar under it, are on screen.
     const page = await browser.newPage({ viewport: { width: 1280, height: 1400 } })
-    await openClean(page)
+    await openClean(page, origin)
     const toolbar = page.getByRole('toolbar', { name: 'Section' })
     await page.locator('[data-section-id="hero"]').click({ position: { x: 24, y: 80 } })
     await toolbar.getByRole('button', { name: 'Add', exact: true }).click()
@@ -1363,7 +1447,7 @@ describe('editor overlay', () => {
 
   it('renames a page and saves its edits in one request', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await page.goto(`http://127.0.0.1:${port}/preview`, { waitUntil: 'networkidle' })
+    await page.goto(`${origin}/preview`, { waitUntil: 'networkidle' })
     await openInspector(page)
     await page.getByRole('tab', { name: 'Page', exact: true }).click()
     const saves: string[] = []
@@ -1385,7 +1469,7 @@ describe('editor overlay', () => {
 
     // Put the page back for the tests that follow.
     const stored = JSON.parse(fs.readFileSync(path.join(pagesDir, 'preview-renamed.json'), 'utf8')) as Record<string, unknown>
-    const restored = await fetch(`http://127.0.0.1:${port}/__bearminion/api/save`, {
+    const restored = await fetch(`${origin}/__bearminion/api/save`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page: { from: 'preview-renamed', document: { ...stored, slug: 'preview', title: 'Preview' } } }),
@@ -1397,7 +1481,7 @@ describe('editor overlay', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await page.goto(`http://127.0.0.1:${port}/about`, { waitUntil: 'networkidle' })
+    await page.goto(`${origin}/about`, { waitUntil: 'networkidle' })
     // The test before wrote content files; a reload they set off can still be on its way and would close the dialog.
     await untilQuiet(page)
     await openInspector(page)
@@ -1439,7 +1523,7 @@ describe('editor overlay', () => {
     expect(saved.seo.description, `saved seo: ${JSON.stringify(saved.seo)}`).toBe('A custom description.')
     expect(saved.seo.jsonLd).toEqual([{ '@context': 'https://schema.org', '@type': 'Article', headline: 'About us' }])
     expect(JSON.parse(fs.readFileSync(sitePath, 'utf8')).analytics).toEqual({ head: snippet })
-    expect(errors, logs).toEqual([])
+    expect(errors, server?.logs()).toEqual([])
     await page.close()
   }, 60_000)
 
@@ -1455,7 +1539,7 @@ describe('editor overlay', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await page.goto(`http://127.0.0.1:${port}/about`, { waitUntil: 'networkidle' })
+    await page.goto(`${origin}/about`, { waitUntil: 'networkidle' })
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
     await openScreen(page, 'SEO')
     const screen = page.getByRole('main', { name: 'SEO' })
@@ -1496,7 +1580,7 @@ describe('editor overlay', () => {
 
     // The dev server picks the saved files up a moment later, so poll instead of fetching once.
     const emitted = async (route: string) => {
-      const html = await (await fetch(`http://127.0.0.1:${port}${route}`)).text()
+      const html = await (await fetch(`${origin}${route}`)).text()
       return [...html.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)].map(
         (match) => JSON.parse(match[1] ?? '{}') as Record<string, unknown>,
       )
@@ -1510,8 +1594,8 @@ describe('editor overlay', () => {
       publisher: { '@id': `${siteUrl}/#organization` },
     })
     // About has its own JSON-LD, seeded above. It replaces the generated WebPage and never the site's blocks.
-    expect(await types('/about')).toEqual(['Event', 'Organization', 'WebSite', 'Article'])
-    expect(errors, logs).toEqual([])
+    await expect.poll(() => types('/about'), { timeout: 20_000, interval: 250 }).toEqual(['Event', 'Organization', 'WebSite', 'Article'])
+    expect(errors, server?.logs()).toEqual([])
     await page.close()
   }, 60_000)
 
@@ -1519,7 +1603,7 @@ describe('editor overlay', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await page.goto(`http://127.0.0.1:${port}/about`, { waitUntil: 'networkidle' })
+    await page.goto(`${origin}/about`, { waitUntil: 'networkidle' })
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
     await openInspector(page)
     await openScreen(page, 'Site')
@@ -1588,13 +1672,13 @@ describe('editor overlay', () => {
     await page.keyboard.press('Control+s')
     await waitFor(() => saved().consent?.mode === 'advanced', 'mode missing from site.json')
     expect(saved().consent).toEqual({ mode: 'advanced', policyHref: '/polityka', reopen: 'icon', title: 'Ciasteczka' })
-    expect(errors, logs).toEqual([])
+    expect(errors, server?.logs()).toEqual([])
     await page.close()
   }, 90_000)
 
   it('locks page scroll behind a dialog without shifting the layout, and restores it', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-    await page.goto(`http://127.0.0.1:${port}/about`, { waitUntil: 'networkidle' })
+    await page.goto(`${origin}/about`, { waitUntil: 'networkidle' })
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
     await openInspector(page)
     await page.getByRole('tab', { name: 'Page', exact: true }).click()
@@ -1610,27 +1694,6 @@ describe('editor overlay', () => {
     await page.close()
   }, 60_000)
 })
-
-async function openClean(page: Page): Promise<void> {
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
-  // The dev server can reload the page once while it optimizes a dependency. Wait that out and clear the drafts again.
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      await page.evaluate(() => {
-        for (const key of Object.keys(localStorage)) {
-          if (key.startsWith('bearminion:draft:')) localStorage.removeItem(key)
-        }
-      })
-      break
-    } catch (error) {
-      if (attempt >= 2 || !String(error).includes('navigation')) throw error
-      await page.waitForLoadState('networkidle')
-    }
-  }
-  await page.reload({ waitUntil: 'networkidle' })
-  await editorNav(page).waitFor()
-  await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
-}
 
 /**
  * Waits until the page has gone a while without reloading, then until the editor is ready. A content file written by
@@ -1722,65 +1785,11 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: path.join(dir, name) })
 }
 
-function waitForHttp(url: string, child: ChildProcess, readLogs: () => string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const started = Date.now()
-    let settled = false
-    let last = 'no probe yet'
-    const finish = (error?: Error) => {
-      if (settled) return
-      settled = true
-      clearInterval(timer)
-      if (error) reject(error)
-      else resolve()
-    }
-    const timer = setInterval(() => {
-      if (child.exitCode !== null) finish(new Error(`astro dev exited ${child.exitCode}\n${readLogs()}`))
-      else if (Date.now() - started > 20_000) {
-        finish(new Error(`astro dev did not serve ${url} (${last})\n${readLogs()}`))
-      }
-    }, 250)
-    const probe = async () => {
-      while (!settled && child.exitCode === null) {
-        last = await probeStatus(url)
-        if (last.startsWith('status 2')) {
-          finish()
-          return
-        }
-        if (last.startsWith('status 5') && Date.now() - started > 8_000) {
-          finish(new Error(`${last}\n${readLogs()}`))
-          return
-        }
-        await new Promise((resolveDelay) => setTimeout(resolveDelay, 400))
-      }
-    }
-    void probe()
-  })
-}
-
-function probeStatus(url: string): Promise<string> {
-  return new Promise((resolve) => {
-    const req = http.get(url, (response) => {
-      const chunks: Buffer[] = []
-      response.on('data', (chunk: Buffer) => chunks.push(chunk))
-      response.on('end', () => {
-        const body = Buffer.concat(chunks).toString('utf8').replace(/\s+/g, ' ').slice(0, 180)
-        resolve(`status ${response.statusCode ?? 0} ${body}`)
-      })
-    })
-    req.setTimeout(3000, () => {
-      req.destroy()
-      resolve('timeout')
-    })
-    req.on('error', (error) => resolve(`error ${error.message}`))
-  })
-}
-
 /** Polls the dev server until `pathname` serves HTML that contains `text`. */
 async function waitForServed(pathname: string, text: string): Promise<void> {
   const started = Date.now()
   while (Date.now() - started < 20_000) {
-    const html = await fetch(`http://127.0.0.1:${port}${pathname}`)
+    const html = await fetch(`${origin}${pathname}`)
       .then((response) => response.text())
       .catch(() => '')
     if (html.includes(text)) return
@@ -1789,11 +1798,30 @@ async function waitForServed(pathname: string, text: string): Promise<void> {
   throw new Error(`the dev server never served "${text}" at ${pathname}`)
 }
 
-async function waitFor(check: () => boolean, label: string): Promise<void> {
-  const started = Date.now()
-  while (Date.now() - started < 20_000) {
-    if (check()) return
-    await new Promise((resolve) => setTimeout(resolve, 200))
+/** What a path is served with, without its code: the dev server gives scripts and styles new addresses as it goes. JSON-LD stays. */
+async function html(pathname: string): Promise<string> {
+  const text = await (await fetch(`${origin}${pathname}`)).text()
+  return text.replace(/<script(?![^>]*ld\+json)[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<link[^>]*>/g, '')
+}
+
+/** Makes `target` hold what `source` does, writing only what differs. True when anything did. */
+function restoreContent(source: string, target: string): boolean {
+  const files = (dir: string) =>
+    fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) => fs.statSync(path.join(dir, file)).isFile())
+  let changed = false
+  const wanted = new Set(files(source))
+  for (const file of files(target)) {
+    if (wanted.has(file)) continue
+    fs.rmSync(path.join(target, file))
+    changed = true
   }
-  throw new Error(label)
+  for (const file of wanted) {
+    const to = path.join(target, file)
+    const content = fs.readFileSync(path.join(source, file))
+    if (fs.existsSync(to) && fs.readFileSync(to).equals(content)) continue
+    fs.mkdirSync(path.dirname(to), { recursive: true })
+    fs.writeFileSync(to, content)
+    changed = true
+  }
+  return changed
 }

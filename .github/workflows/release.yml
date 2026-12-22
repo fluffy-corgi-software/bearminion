@@ -14,10 +14,12 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-24.04
+    # This job can publish to npm, so every action is pinned to a commit: a tag or a branch can be moved to other code.
+    # Dependabot raises the commit and the version in the comment together.
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -46,7 +48,7 @@ jobs:
           exit $failed
       # With pending changesets: opens the "Version packages" pull request. Without: publishes what is not on npm yet.
       # Publishing uses npm trusted publishing (OIDC from `id-token: write`), so there is no npm token in this repository.
-      - uses: changesets/action@v2
+      - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           # Also refreshes pnpm-lock.yaml: a release raises the template's `bearminion` range, and CI installs frozen.
           version-script: pnpm version-packages

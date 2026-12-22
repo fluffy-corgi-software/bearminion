@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { UploadedImage } from '../../api-types.js'
 import { getImages } from '../api-client.js'
 import { deleteFile, previewSrc, uploadFile } from '../image-field.js'
+import { ConfirmDialog } from '../dialogs/dialog.js'
 import { Icon } from '../icons.js'
 import { useEditor } from '../state/editor.js'
 
@@ -71,6 +72,9 @@ export function MediaView() {
   const [pending, setPending] = useState<PendingUpload[]>([])
   const busy = pending.length > 0
   const [dragging, setDragging] = useState(false)
+  /** The image Delete was pressed on: it goes only once the dialog is confirmed. */
+  const [deleting, setDeleting] = useState<UploadedImage | null>(null)
+  const [deletingBusy, setDeletingBusy] = useState(false)
   /** Enter and leave fire for every child the pointer crosses: count them, so the highlight does not flicker. */
   const depth = useRef(0)
   /** Only a drag that carries files is an upload: text or a link dragged from the page is left alone. */
@@ -140,7 +144,10 @@ export function MediaView() {
   }
 
   async function remove(image: UploadedImage) {
+    setDeletingBusy(true)
     const message = await deleteFile(image)
+    setDeletingBusy(false)
+    setDeleting(null)
     if (message) {
       ui.toasts.error('Could not delete the image.', { lines: [message] })
       return
@@ -236,7 +243,7 @@ export function MediaView() {
                     class="bm-icon-btn bm-danger bm-media-delete"
                     aria-label={`Delete ${image.filename}`}
                     title="Delete image"
-                    onClick={() => void remove(image)}
+                    onClick={() => setDeleting(image)}
                   >
                     <Icon name="trash" size={14} />
                   </button>
@@ -248,6 +255,24 @@ export function MediaView() {
             <PendingCard key={item.id} item={item} />
           ))}
         </ul>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          label="Delete image"
+          tone="danger"
+          icon="trash"
+          danger
+          body={
+            <>
+              Delete <strong>{deleting.filename}</strong>?
+            </>
+          }
+          note="The file is removed now, not on the next save. Nothing uses it."
+          confirmLabel="Delete"
+          busy={deletingBusy}
+          onConfirm={() => void remove(deleting)}
+          onCancel={() => setDeleting(null)}
+        />
       )}
     </div>
   )

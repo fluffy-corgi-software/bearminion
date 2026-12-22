@@ -1,3 +1,4 @@
+import { SLUG_PATTERN } from './slug-pattern.js'
 import {
   HOME_SLUG,
   NOT_FOUND_SLUG,
@@ -604,8 +605,6 @@ export type PathMatch =
   /** `terms`: the keys in the address, top term first; `term` is the last. Whether they are the term's real path is for the reader to check. */
   | { kind: 'archive'; type: MultiType; binding: ResolvedBinding; term: string; terms: string[]; page: number }
 
-const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-
 /**
  * What kind of document `pathname` would be, from the address alone: for a reader that fetches one document at a
  * time and must know which. It does not say the document exists. Null when no type has such an address.
@@ -614,7 +613,7 @@ export function matchPath(types: ResolvedTypes, pathname: string): PathMatch | n
   const path = normalizePath(pathname)
   if (path === '/') return { kind: 'single', type: types.home }
   const parts = path.slice(1).split('/')
-  if (parts.some((part) => !SEGMENT.test(part))) return null
+  if (parts.some((part) => !SLUG_PATTERN.test(part))) return null
   const [first = '', second = '', third = ''] = parts
   const declared = types.multi.filter((type) => type !== types.pages)
 

@@ -38,6 +38,12 @@ const wordmark = splitMarkedText(site.name, site.nameMarks)
                 {text}
               </Typography>
             )}
+            {badge && (
+              <span class="inline-flex self-start items-center gap-2 rounded-full py-1.5 pr-3 pl-2.5 font-mono text-[0.6875rem] text-muted ring-line" data-field="footer.badge">
+                <span class="size-[0.4375rem] rounded-full bg-accent" aria-hidden="true"></span>
+                {badge}
+              </span>
+            )}
           </div>
           <ul class="flex flex-wrap gap-x-7 gap-y-3">
             {flatLinks.map(({ link, columnIndex, linkIndex }) => (
@@ -104,11 +110,17 @@ const wordmark = splitMarkedText(site.name, site.nameMarks)
     variant === 'wordmark' && (
       <div class="mx-auto max-w-[80rem] px-[clamp(1.25rem,4cqi,3rem)] pt-[clamp(3rem,2rem+4cqi,5.5rem)] pb-0">
         <div class="flex flex-wrap gap-x-8 gap-y-10">
-          <div class="mr-auto max-w-md flex-[2_1_18rem]">
+          <div class="mr-auto flex max-w-md flex-[2_1_18rem] flex-col items-start gap-4">
             {text && (
               <Typography as="p" size="lead" color="muted" data-field="footer.text" class="max-w-sm">
                 {text}
               </Typography>
+            )}
+            {badge && (
+              <span class="inline-flex items-center gap-2 rounded-full py-1.5 pr-3 pl-2.5 font-mono text-[0.6875rem] text-muted ring-line" data-field="footer.badge">
+                <span class="size-[0.4375rem] rounded-full bg-accent" aria-hidden="true"></span>
+                {badge}
+              </span>
             )}
           </div>
           <div class="grid w-full grid-cols-1 gap-x-8 gap-y-8 @min-[26rem]:grid-cols-2 @min-[40rem]:grid-cols-3 @min-[56rem]:ml-auto @min-[56rem]:flex @min-[56rem]:w-auto @min-[56rem]:flex-wrap @min-[56rem]:justify-end">

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { handleEditorRequest } from '../src/api.js'
 import { alternatesAt } from '../src/store-content.js'
-import { multi, resolveTypes, resolveTypesIn } from '../src/content-types.js'
+import { multi, resolveTypes, resolveTypesIn, single } from '../src/content-types.js'
 import { defineLocales, resolveLocales } from '../src/locales.js'
 import { createMigrator } from '../src/migrate.js'
 import { API_PREFIX, type EditorContext } from '../src/options.js'
@@ -278,6 +278,21 @@ describe('translations', () => {
     await call(context, 'POST', '/translations/link', { slug: 'about', locale: 'de', other: 'nur-de' })
     const again = await call(context, 'POST', '/translations/link', { slug: 'about', locale: 'de', other: 'zweite' })
     expect(again.status).toBe(409)
+  })
+
+  it('refuses to copy a single whose required fields were never filled in, writing nothing', async () => {
+    const context = seed()
+    const withTeam = { ...types, team: single({ path: '/team', label: 'Team', fields: z.object({ since: z.iso.date() }) }) }
+    context.types = resolveTypes({ types: withTeam, sections: sectionRegistry }, context.pageRules)
+    context.locales = resolveLocales({ locales, types: withTeam })
+    const refused = await call(context, 'POST', '/translations', { type: 'team', slug: 'team', locale: 'de' })
+    expect(refused.status).toBe(400)
+    expect((await data<{ issues: { path: string }[] }>(refused)).issues.map((issue) => issue.path)).toEqual(['fields.since'])
+    expect(exists(context, 'de/singles/team.json')).toBe(false)
+
+    write(context, 'singles/team.json', page('team', 'Team', { fields: { since: '2020-01-01' } }))
+    expect((await call(context, 'POST', '/translations', { type: 'team', slug: 'team', locale: 'de' })).status).toBe(201)
+    expect(stored(context, 'de/singles/team.json')).toMatchObject({ slug: 'team', fields: { since: '2020-01-01' } })
   })
 
   it('copies the home page by file, as a draft, once', async () => {

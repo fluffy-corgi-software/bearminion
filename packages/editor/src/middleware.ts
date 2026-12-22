@@ -1,29 +1,18 @@
 import fs from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import path from 'node:path'
 import type { EditorContext } from './options.js'
 import { API_PREFIX } from './options.js'
 import { handleEditorRequest, type HandleMeta } from './api.js'
+import { ASSETS_ROUTE } from './asset-paths.js'
 import { assetFile } from './asset-refs.js'
 import { missingImageSvg } from './missing-image.js'
 import { imageBodyLimit } from './images.js'
 import { isLocalRequest, JSON_BODY_LIMIT } from './security.js'
+import { imageMime } from './upload-names.js'
 import { formatBytes } from './upload-rules.js'
 import { videoBodyLimit } from './videos.js'
 
 type Next = (error?: unknown) => void
-
-/** Dev-only path that serves a file missing from Vite's eager asset glob. */
-export const ASSETS_PREFIX = '/__bearminion/assets'
-
-const ASSET_TYPES: Record<string, string> = {
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-  '.avif': 'image/avif',
-}
 
 export interface EditorMiddlewareHooks {
   renderPreview?: HandleMeta['renderPreview']
@@ -35,7 +24,7 @@ export function createEditorMiddleware(context: EditorContext, hooks: EditorMidd
   return (req: IncomingMessage, res: ServerResponse, next: Next): void => {
     const rawUrl = req.url ?? '/'
     const pathname = stripTrailingSlash(rawUrl.split('?')[0] ?? '/')
-    if (pathname === ASSETS_PREFIX) {
+    if (pathname === ASSETS_ROUTE) {
       serveAsset(req, res, context, rawUrl)
       return
     }
@@ -201,7 +190,7 @@ function serveAsset(req: IncomingMessage, res: ServerResponse, context: EditorCo
     src = ''
   }
   const absolute = assetFile(context.root, context.uploadsDir, src)
-  const type = absolute ? ASSET_TYPES[path.extname(absolute).toLowerCase()] : undefined
+  const type = absolute ? imageMime(absolute) : undefined
   if (!absolute || !type) {
     res.statusCode = 404
     res.end('not found')
@@ -221,7 +210,19 @@ function serveAsset(req: IncomingMessage, res: ServerResponse, context: EditorCo
     res.end()
     return
   }
-  fs.createReadStream(absolute).pipe(res)
+  const stream = fs.createReadStream(absolute)
+  // A file that went between the check and the read, or that may not be read: without this the dev server stops.
+  stream.on('error', () => {
+    if (res.headersSent) {
+      res.destroy()
+      return
+    }
+    res.statusCode = 500
+    res.setHeader('content-type', 'text/plain; charset=utf-8')
+    res.end('The image could not be read.')
+  })
+  res.on('close', () => stream.destroy())
+  stream.pipe(res)
 }
 
 function stripTrailingSlash(pathname: string): string {

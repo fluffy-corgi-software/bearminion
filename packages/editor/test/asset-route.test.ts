@@ -3,9 +3,11 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { Readable } from 'node:stream'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ASSETS_ROUTE } from '../src/asset-paths.js'
 import { createMigrator } from '../src/migrate.js'
-import { ASSETS_PREFIX, createEditorMiddleware, missingImageSvg } from '../src/middleware.js'
+import { createEditorMiddleware, missingImageSvg } from '../src/middleware.js'
 import type { EditorContext } from '../src/options.js'
 import { createFileStore } from '../src/store.js'
 import { defaultTheme } from '../src/theme.js'
@@ -14,6 +16,7 @@ import { sectionRegistry, siteDefinition } from './starter.js'
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 const cleanup: (() => void)[] = []
 afterEach(() => {
+  vi.restoreAllMocks()
   for (const step of cleanup.splice(0)) step()
 })
 
@@ -24,6 +27,9 @@ async function serve(): Promise<string> {
   const uploadsDir = path.join(root, 'src', 'assets', 'uploads')
   fs.mkdirSync(uploadsDir, { recursive: true })
   fs.writeFileSync(path.join(uploadsDir, 'here.png'), PNG)
+  // An image that is there and must not be served: a request for a file that does not exist proves nothing.
+  fs.mkdirSync(path.join(root, 'private'))
+  fs.writeFileSync(path.join(root, 'private', 'secret.png'), PNG)
   const context: EditorContext = {
     root,
     contentDir,
@@ -52,7 +58,7 @@ async function serve(): Promise<string> {
     server.close()
     fs.rmSync(root, { recursive: true, force: true })
   })
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}${ASSETS_PREFIX}?src=`
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}${ASSETS_ROUTE}?src=`
 }
 
 describe('dev asset route', () => {
@@ -82,11 +88,68 @@ describe('dev asset route', () => {
     expect(await gone.text()).toBe('')
   })
 
+  it('refuses a request to another host name, and one another site sends', async () => {
+    const url = new URL(`${await serve()}src/assets/uploads/here.png`)
+    // `fetch` does not let a Host header through.
+    const status = (headers: Record<string, string>) =>
+      new Promise<number | undefined>((resolve, reject) => {
+        http
+          .get(url, { headers }, (response) => {
+            response.resume()
+            resolve(response.statusCode)
+          })
+          .on('error', reject)
+      })
+    expect(await status({ host: url.host })).toBe(200)
+    expect(await status({ host: url.host, origin: url.origin })).toBe(200)
+    expect(await status({ host: 'rebound.example:4321' })).toBe(403)
+    expect(await status({ host: url.host, origin: 'https://evil.example' })).toBe(403)
+    expect(await status({ host: url.host, 'sec-fetch-site': 'cross-site' })).toBe(403)
+  })
+
   it('refuses paths outside the image folders and other methods', async () => {
     const base = await serve()
     expect((await fetch(`${base}content/site.json`)).status).toBe(404)
-    expect((await fetch(`${base}src/assets/../content/x.png`)).status).toBe(404)
+    for (const src of ['src/assets/../../private/secret.png', 'src/assets/uploads/../../../private/secret.png', 'private/secret.png']) {
+      const response = await fetch(`${base}${encodeURIComponent(src)}`)
+      expect([response.status, await response.text()], src).toEqual([404, 'not found'])
+    }
     expect((await fetch(`${base}src/assets/uploads/here.png`, { method: 'POST' })).status).toBe(405)
+  })
+
+  describe('when the file cannot be read after all', () => {
+    /** The next image read gives `first`, then fails, as a file that is taken away or locked does. */
+    const failing = (first?: Uint8Array) =>
+      vi.spyOn(fs, 'createReadStream').mockImplementationOnce(() => {
+        let sent = first === undefined
+        const stream = new Readable({
+          read() {
+            if (sent) {
+              setTimeout(() => stream.destroy(new Error('EACCES')), 20)
+              return
+            }
+            sent = true
+            this.push(first)
+          },
+        })
+        return stream as unknown as fs.ReadStream
+      })
+
+    it('answers 500, and the server goes on', async () => {
+      const base = await serve()
+      failing()
+      expect((await fetch(`${base}src/assets/uploads/here.png`)).status).toBe(500)
+      expect((await fetch(`${base}src/assets/uploads/here.png`)).status).toBe(200)
+    })
+
+    it('cuts the answer off when part of it is already sent', async () => {
+      const base = await serve()
+      failing(PNG.subarray(0, 8))
+      const response = await fetch(`${base}src/assets/uploads/here.png`)
+      expect(response.status).toBe(200)
+      await expect(response.arrayBuffer()).rejects.toThrow()
+      expect((await fetch(`${base}src/assets/uploads/here.png`)).status).toBe(200)
+    })
   })
 
   it('escapes the file name in the placeholder', () => {

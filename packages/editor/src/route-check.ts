@@ -91,12 +91,19 @@ export function missingRoutesMessage(missing: readonly string[], model?: Content
   )
 }
 
+/** What a route file from an older starter does not know, and the sentence that says how to update it. */
+export interface StaleRoute {
+  /** The part of the content model it predates. */
+  lacks: 'types' | 'locales' | 'archives'
+  message: string
+}
+
 /**
  * Why the route file of the project at `root` cannot serve declared types, or undefined when it can, when the model
  * declares none, or when the site has its own routes. For `astro dev`, where pages are drawn one request at a time
  * and there is no list of built pages to compare.
  */
-export function staleRouteFile(model: ContentModel, root: string): string | undefined {
+export function staleRouteFile(model: ContentModel, root: string): StaleRoute | undefined {
   const types = declaresTypes(model)
   const locales = declaresLocales(model)
   if (!types && !locales) return undefined
@@ -109,24 +116,30 @@ export function staleRouteFile(model: ContentModel, root: string): string | unde
     return undefined
   }
   if (locales && !source.includes('routeAlternates')) {
-    return (
-      `The content model declares locales, but ${ROUTE_FILE} is the starter's file from before locales: ` +
-      `pages of other languages will answer 404. Update the site's files with \`npx bearminion add locale --files-only\`. ${LOCALES_UPGRADE_DOCS}`
-    )
+    return {
+      lacks: 'locales',
+      message:
+        `The content model declares locales, but ${ROUTE_FILE} is the starter's file from before locales: ` +
+        `pages of other languages will answer 404. Update the site's files with \`npx bearminion add locale --files-only\`. ${LOCALES_UPGRADE_DOCS}`,
+    }
   }
   const archives = resolveTypes(model).multi.some((type) => type.taxonomies.some((binding) => binding.archive !== null))
   if (archives && !source.includes("'archive'")) {
-    return (
-      `The content model gives taxonomies archive pages, but ${ROUTE_FILE} is the starter's file from before taxonomies: ` +
-      `archive pages will be drawn without their entries. Update the site's files with \`npx bearminion add taxonomy --files-only\`. ${TAXONOMIES_DOCS}`
-    )
+    return {
+      lacks: 'archives',
+      message:
+        `The content model gives taxonomies archive pages, but ${ROUTE_FILE} is the starter's file from before taxonomies: ` +
+        `archive pages will be drawn without their entries. Update the site's files with \`npx bearminion add taxonomy --files-only\`. ${TAXONOMIES_DOCS}`,
+    }
   }
   if (!types || source.includes('getRoute')) return undefined
-  return (
-    `The content model declares content types, but ${ROUTE_FILE} is the starter's file from before content types: ` +
-    `entries, singles and listing pages will answer 404. Update the site's files with ` +
-    `\`npx bearminion add type --files-only\`. ${TYPES_UPGRADE_DOCS}`
-  )
+  return {
+    lacks: 'types',
+    message:
+      `The content model declares content types, but ${ROUTE_FILE} is the starter's file from before content types: ` +
+      `entries, singles and listing pages will answer 404. Update the site's files with ` +
+      `\`npx bearminion add type --files-only\`. ${TYPES_UPGRADE_DOCS}`,
+  }
 }
 
 /**

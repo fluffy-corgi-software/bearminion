@@ -9,7 +9,7 @@ export const SAVE_TOAST = 'save'
 
 const FILE_LABELS = { page: 'Page', site: 'Site settings' } as const
 
-function issueLine(issue: Issue): string {
+export function issueLine(issue: Issue): string {
   return `${issue.file ? `${FILE_LABELS[issue.file]} › ` : ''}${issue.path}: ${issue.message}`
 }
 
@@ -62,6 +62,8 @@ export function createUiState() {
   const viewport = signal<Viewport>('desktop')
   const previewing = signal(false)
   const status = signal('Loading the page.')
+  /** Why the page at this address could not be loaded, when it is not simply an address without a document. */
+  const loadError = signal<string | null>(null)
   /** Where a save is: writing the files, then waiting for the page to reload with them. */
   const saveStage = signal<'idle' | 'saving' | 'reloading'>('idle')
   const issues = signal<Issue[]>([])
@@ -91,6 +93,8 @@ export function createUiState() {
   const historyCommit = signal<string | null>(null)
   const draftOffer = signal<DraftOffer | null>(null)
   const gitState = signal<GitState | null>(null)
+  /** The person signed in to the hosted editor. `null` on the dev server, which has no sign-in. */
+  const account = signal<{ login: string; id: number } | null>(null)
   /** Errors and warnings over the editor. They stay until dismissed, on every screen. */
   const toasts = createToasts()
 
@@ -108,6 +112,16 @@ export function createUiState() {
       inspectorTab.value = 'section'
       open.value = true
       view.value = 'canvas'
+    })
+  }
+
+  /** Back to the page with the Page tab open and `field` (its `data-editor-field`) focused. */
+  function showPageField(field: string) {
+    batch(() => {
+      inspectorTab.value = 'page'
+      open.value = true
+      view.value = 'canvas'
+      focusField.value = field
     })
   }
 
@@ -183,6 +197,7 @@ export function createUiState() {
     viewport,
     previewing,
     status,
+    loadError,
     saveStage,
     screenSave,
     issues,
@@ -202,7 +217,9 @@ export function createUiState() {
     draftOffer,
     toasts,
     gitState,
+    account,
     selectSection,
+    showPageField,
     showSection,
     openView,
     closePopovers,

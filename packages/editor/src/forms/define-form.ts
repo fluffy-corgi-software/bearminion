@@ -104,6 +104,8 @@ function cameFrom(request: Request): string | null {
   try {
     const from = new URL(referer)
     if (from.host !== new URL(request.url).host) return null
+    // `//evil.example/x` is a path here and another site's address in a Location header.
+    if (from.pathname.startsWith('//')) return null
     return `${from.pathname}${from.search}`
   } catch {
     return null

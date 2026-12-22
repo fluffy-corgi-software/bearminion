@@ -2,23 +2,13 @@ import { isAssetPath } from './asset-paths.js'
 import { missingImageSvg } from './missing-image.js'
 import type { ContentStore } from './store-core.js'
 import { StoreError } from './store-error.js'
+import { imageMime } from './upload-names.js'
 
 /*
  * `GET /__bearminion/assets?src=src/assets/...` for the hosted editor: an image straight from the repository, so the
  * editor and the pages it draws show a file the moment it is committed, before the site has been built again. The
  * caller has already checked that someone is signed in. Pure: no Node imports.
  */
-
-export const ASSETS_ROUTE = '/__bearminion/assets'
-
-const TYPES: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  avif: 'image/avif',
-}
 
 const headers = (extra: Record<string, string> = {}): Record<string, string> => ({
   'cache-control': 'private, max-age=300',
@@ -32,7 +22,7 @@ export async function serveStoreAsset(request: Request, store: ContentStore): Pr
     return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } })
   }
   const src = new URL(request.url).searchParams.get('src') ?? ''
-  const type = TYPES[src.slice(src.lastIndexOf('.') + 1).toLowerCase()]
+  const type = imageMime(src)
   if (!isAssetPath(src) || !type) return new Response('not found', { status: 404, headers: { 'cache-control': 'no-store' } })
   if (!store.readAsset) return new Response('This store does not serve images.', { status: 501, headers: { 'cache-control': 'no-store' } })
 

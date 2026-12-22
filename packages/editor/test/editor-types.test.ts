@@ -71,6 +71,8 @@ const json = (body: unknown, status = 200) =>
 /** A dev server that answers the routes the editor loads from, and records what it is sent. */
 function server(opened: unknown) {
   const sent: { url: string; body: unknown }[] = []
+  /** The answer to the next `/document`, in place of the document. */
+  let refusal: Response | null = null
   const answers: Record<string, unknown> = {
     '/schema': catalog,
     '/site': site,
@@ -91,6 +93,11 @@ function server(opened: unknown) {
     vi.fn(async (input: string, init?: RequestInit) => {
       const url = String(input).replace('/__bearminion/api', '')
       if (init?.body) sent.push({ url, body: JSON.parse(String(init.body)) })
+      if (url.startsWith('/document') && refusal) {
+        const answer = refusal
+        refusal = null
+        return answer
+      }
       if (url.startsWith('/document')) return opened === null ? json({ error: 'not_found', message: 'none' }, 404) : json(opened)
       if (url === '/save') {
         const body = JSON.parse(String(init?.body)) as { page?: { document: unknown } }
@@ -99,15 +106,15 @@ function server(opened: unknown) {
       return url in answers ? json(answers[url]) : json({ error: 'not_found', message: url }, 404)
     }),
   )
-  return sent
+  return { sent, answers, refuse: (answer: Response) => (refusal = answer) }
 }
 
 async function open(pathname: string, opened: unknown) {
-  const sent = server(opened)
+  const { sent, answers, refuse } = server(opened)
   window.history.replaceState(null, '', pathname)
   const editor = createEditor()
   await editor.session.load()
-  return { editor, sent }
+  return { editor, sent, answers, refuse }
 }
 
 afterEach(() => {
@@ -137,6 +144,82 @@ describe('the editor on a page, as before content types', () => {
     expect(editor.doc.page.value).toBeNull()
     expect(editor.doc.site.value).toEqual(site)
     expect(editor.doc.ref.value).toEqual({ type: 'pages', kind: 'entry' })
+    expect(editor.ui.loadError.value).toBeNull()
+    expect(editor.ui.toasts.list.value).toEqual([])
+  })
+
+  it('says that a content page could not be loaded, and why, until it can be', async () => {
+    const invalid = {
+      error: 'validation',
+      message: 'Invalid content in pages/contact.json.',
+      issues: [{ path: 'title', message: 'Required' }],
+    }
+    const { editor, refuse } = await open('/contact', { type: 'pages', kind: 'entry', slug: 'contact', document: draft('contact') })
+    refuse(json(invalid, 422))
+    await editor.session.load()
+    expect(editor.doc.page.value).toBeNull()
+    expect(editor.ui.loadError.value).toBe('Invalid content in pages/contact.json.')
+    expect(editor.ui.status.value).toContain('could not be loaded')
+    expect(editor.ui.toasts.list.value).toMatchObject([
+      { tone: 'error', title: 'This page could not be loaded.', lines: ['Invalid content in pages/contact.json.', 'title: Required'] },
+    ])
+
+    await editor.session.load()
+    expect(editor.doc.page.value?.slug).toBe('contact')
+    expect(editor.ui.loadError.value).toBeNull()
+    expect(editor.ui.toasts.list.value).toEqual([])
+  })
+})
+
+describe('refreshing the lists after an entry was created, deleted or published from one', () => {
+  const contact = { type: 'pages', kind: 'entry', slug: 'contact', document: draft('contact') }
+
+  it('lists what is stored now and keeps the unsaved edits of the open page', async () => {
+    const { editor, answers } = await open('/contact', contact)
+    const { doc } = editor
+    editor.edits.updatePage({ ...(doc.page.value as PageDraft), title: 'Not saved yet' })
+    answers['/pages'] = { pages: [{ slug: 'contact-copy', title: 'Contact (copy)', file: 'contact-copy.json', draft: true }] }
+    answers['/types/blog/entries'] = { entries: [] }
+    await editor.session.refreshLists()
+    expect(doc.pages.value.map((item) => item.slug)).toEqual(['contact-copy', 'about', 'blog'])
+    expect(doc.page.value?.title).toBe('Not saved yet')
+    expect(doc.pageDirty.value).toBe(true)
+  })
+
+  it('holds the reloads a list action sets off: no prompt with unsaved edits, one reload when clean', async () => {
+    const { editor, answers } = await open('/contact', contact)
+    const { doc, session, ui } = editor
+    const reload = vi.fn()
+    session.setNativeReload(reload)
+    editor.edits.updatePage({ ...(doc.page.value as PageDraft), title: 'Not saved yet' })
+    answers['/pages'] = { pages: [{ slug: 'contact-copy', title: 'Contact (copy)', file: 'contact-copy.json', draft: true }] }
+    answers['/types/blog/entries'] = { entries: [] }
+    // The dev server reloads once per file written, during the action and just after it.
+    await session.writeLists(async () => {
+      session.onContentReload()
+      queueMicrotask(() => session.onContentReload())
+    })
+    expect(ui.dialog.value).toBeNull()
+    expect(reload).not.toHaveBeenCalled()
+    expect(doc.page.value?.title).toBe('Not saved yet')
+    expect(doc.pages.value.map((item) => item.slug)).toContain('contact-copy')
+    // Nothing unsaved: the page reloads once, after the action, so it shows the change.
+    doc.markSaved(doc.page.value, doc.site.value)
+    await session.writeLists(async () => {
+      session.onContentReload()
+      session.onContentReload()
+    })
+    expect(ui.dialog.value).toBeNull()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the list it had, and says so, when one cannot be read', async () => {
+    const { editor, answers } = await open('/contact', contact)
+    const before = editor.doc.pages.value
+    delete answers['/types/blog/entries']
+    await editor.session.refreshLists()
+    expect(editor.doc.pages.value).toBe(before)
+    expect(editor.ui.toasts.list.value.map((toast) => toast.title)).toEqual(['The list could not be read again.'])
   })
 })
 
@@ -302,5 +385,61 @@ describe('the form for a type’s own fields', () => {
     expect(fieldLabel('publishDate')).toBe('Publish date')
     expect(fieldLabel('cover_image')).toBe('Cover image')
     expect(fieldLabel('date')).toBe('Date')
+  })
+})
+
+describe('signing out of the hosted editor', () => {
+  it('shows who is signed in, and Sign out ends the session and opens the signed-out page', async () => {
+    server({ type: 'pages', kind: 'entry', slug: 'contact', document: draft('contact') })
+    const answered = vi.mocked(fetch).getMockImplementation()
+    const calls: string[] = []
+    let signedIn = true
+    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/__bearminion/auth/session') return signedIn ? json({ login: 'ann', id: 1 }) : json({ error: 'unauthenticated' }, 401)
+      if (url === '/__bearminion/auth/logout') {
+        calls.push(`${init?.method} ${url}`)
+        signedIn = false
+        return new Response(null, { status: 204 })
+      }
+      return (answered as (input: string, init?: RequestInit) => Promise<Response>)(url, init)
+    })
+    window.history.replaceState(null, '', '/contact')
+    const editor = createEditor({ devServer: false })
+    const reload = vi.fn()
+    editor.session.setNativeReload(reload)
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    editor.session.start()
+    await vi.waitFor(() => expect(editor.ui.account.value).toEqual({ login: 'ann', id: 1 }))
+    await editor.session.signOut()
+    expect(calls).toEqual(['POST /__bearminion/auth/logout'])
+    // Not a reload of the editor's page, which would sign in again through GitHub at once.
+    expect(reload).not.toHaveBeenCalled()
+    expect(assign).toHaveBeenCalledWith('/__bearminion/auth/signed-out?returnTo=%2Fcontact')
+    assign.mockRestore()
+  })
+
+  it('says so and stays when the server does not answer', async () => {
+    server({ type: 'pages', kind: 'entry', slug: 'contact', document: draft('contact') })
+    const answered = vi.mocked(fetch).getMockImplementation()
+    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input) === '/__bearminion/auth/logout') throw new TypeError('offline')
+      return (answered as (input: string, init?: RequestInit) => Promise<Response>)(String(input), init)
+    })
+    const editor = createEditor({ devServer: false })
+    const reload = vi.fn()
+    editor.session.setNativeReload(reload)
+    await editor.session.signOut()
+    expect(reload).not.toHaveBeenCalled()
+    expect(editor.ui.toasts.list.value.map((toast) => toast.title)).toEqual(['Could not sign out.'])
+  })
+
+  it('shows no account on the dev server', async () => {
+    const { answers } = server({ type: 'pages', kind: 'entry', slug: 'contact', document: draft('contact') })
+    answers['/__bearminion/auth/session'] = { login: 'ann', id: 1 }
+    const editor = createEditor()
+    editor.session.start()
+    await editor.session.load()
+    expect(editor.ui.account.value).toBeNull()
   })
 })

@@ -1,3 +1,7 @@
+import { escapeHtml } from './escape-html.js'
+
+export { escapeHtml }
+
 /**
  * Inline marks for headings and the site wordmark.
  * A heading stays a plain string. Marks name ranges inside it.
@@ -173,10 +177,6 @@ export function markClass(run: Pick<TextRun, 'weight' | 'italic' | 'font'>): str
   else if (run.weight === 'semibold') classes.push('font-semibold')
   else if (run.weight === 'bold') classes.push('font-bold')
   return classes.join(' ')
-}
-
-export function escapeHtml(value: string): string {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 }
 
 export function renderMarkedHtml(text: string, marks: readonly TextMark[] | undefined): string {

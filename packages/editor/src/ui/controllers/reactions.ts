@@ -2,6 +2,7 @@ import { computed, effect } from '@preact/signals'
 import { getAt } from '../../draft.js'
 import { DRAFT_AUTOSAVE_MS } from '../../draft-store.js'
 import { themeCss } from '../../theme-colors.js'
+import { paintDocumentFields } from '../dom.js'
 import { themeColorsOf } from '../site-draft.js'
 import type { Editor } from '../state/editor.js'
 
@@ -29,6 +30,11 @@ export function attachReactions({ doc, ui, layout, undo, drafts, session, chrome
         document.head.appendChild(node)
       }
       node.textContent = css
+    }),
+    // An entry's header is not part of the section preview, so its title and fields are written in place.
+    effect(() => {
+      const page = doc.page.value
+      if (page) paintDocumentFields(page)
     }),
     // Every settled change to the page or the site becomes one undo step.
     effect(() => {

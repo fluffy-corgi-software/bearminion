@@ -24,6 +24,7 @@ import { text } from '../shared.js'
 import { useEditor } from '../state/editor.js'
 import { SkeletonRows, useSlow } from './loading.js'
 import { Pager } from './pager.js'
+import { useSelection } from './use-selection.js'
 
 const COLUMNS: readonly { key: RedirectSortKey; label: string }[] = [
   { key: 'from', label: 'From' },
@@ -116,7 +117,7 @@ export function RedirectsView() {
   const [broken, setBroken] = useState(false)
   const [sort, setSort] = useState<RedirectSort>(DEFAULT_REDIRECT_SORT)
   const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const { selected, allOf, toggle, toggleAll, clear } = useSelection()
   /** The row in the dialog, or `new`. */
   const [editing, setEditing] = useState<RedirectRow | 'new' | null>(null)
   const [deleting, setDeleting] = useState<string[] | null>(null)
@@ -136,24 +137,12 @@ export function RedirectsView() {
   const brokenCount = all.filter((row) => row.problem !== undefined).length
   const current = paginate(sortRedirects(filterRedirects(all, query, broken), sort), page)
   const pageKeys = current.rows.map((row) => row.from)
-  const allOnPage = pageKeys.length > 0 && pageKeys.every((key) => selected.has(key))
 
   const sortBy = (key: RedirectSortKey) => {
     setSort((previous) =>
       previous.key === key ? { key, dir: previous.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'date' ? 'desc' : 'asc' },
     )
     setPage(1)
-  }
-
-  function select(keys: readonly string[], on: boolean) {
-    setSelected((previous) => {
-      const next = new Set(previous)
-      for (const key of keys) {
-        if (on) next.add(key)
-        else next.delete(key)
-      }
-      return next
-    })
   }
 
   async function remove(list: readonly string[]) {
@@ -167,7 +156,7 @@ export function RedirectsView() {
     }
     setRemoving(false)
     setDeleting(null)
-    setSelected(new Set())
+    clear()
     if (failed !== undefined) {
       ui.toasts.error('Could not delete every redirect.', { lines: [failed] })
       return
@@ -217,7 +206,7 @@ export function RedirectsView() {
               onClick={() => {
                 setBroken(tab.on)
                 setPage(1)
-                setSelected(new Set())
+                clear()
               }}
             >
               {tab.label}
@@ -242,7 +231,7 @@ export function RedirectsView() {
       {selected.size > 0 && (
         <div class="bm-bulk" role="region" aria-label="Selection">
           <span>{selected.size} selected</span>
-          <button type="button" class="bm-bulk-clear" onClick={() => setSelected(new Set())}>
+          <button type="button" class="bm-bulk-clear" onClick={clear}>
             Clear
           </button>
           <button type="button" class="bm-bulk-delete" onClick={() => setDeleting([...selected])}>
@@ -266,9 +255,9 @@ export function RedirectsView() {
                 <input
                   type="checkbox"
                   aria-label="Select every row on this page"
-                  checked={allOnPage}
+                  checked={allOf(pageKeys)}
                   disabled={pageKeys.length === 0}
-                  onChange={() => select(pageKeys, !allOnPage)}
+                  onChange={() => toggleAll(pageKeys)}
                 />
               </th>
               {COLUMNS.map((column) => {
@@ -309,12 +298,7 @@ export function RedirectsView() {
               return (
                 <tr key={row.from} class={checked ? 'bm-tr bm-tr-on' : 'bm-tr'} data-redirect={row.from}>
                   <td class="bm-td bm-td-check">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${row.from}`}
-                      checked={checked}
-                      onChange={() => select([row.from], !checked)}
-                    />
+                    <input type="checkbox" aria-label={`Select ${row.from}`} checked={checked} onChange={() => toggle(row.from)} />
                   </td>
                   <td class="bm-td bm-td-title">
                     <span class="bm-row-title-line">
@@ -363,7 +347,7 @@ export function RedirectsView() {
             setRows(rowsOf(list))
             setEditing(null)
             // A row's key is its old address, which may have changed.
-            setSelected(new Set())
+            clear()
             ui.toasts.info('Saved the redirect. It works once the site is built again.')
           }}
         />

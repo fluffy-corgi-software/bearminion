@@ -6,10 +6,10 @@ import type {
   ContentTypeInfo,
   TaxonomyInfo,
   TermInfo,
-  CreatePageRequest,
   DocumentAt,
   EntryListItem,
   GitInfo,
+  CreateEntryRequest,
   PageListItem,
   RedirectList,
   RestoreResult,
@@ -101,7 +101,7 @@ export const getTypes = () => request<{ types: ContentTypeInfo[] }>('/types')
 export const getEntries = (type: string) => request<{ entries: EntryListItem[] }>(`/types/${segment(type)}/entries`)
 /** Where the entries of a type are created and deleted. Pages keep their own route. */
 const entriesPath = (type: string) => (type === 'pages' ? '/pages' : `/types/${segment(type)}/entries`)
-export const createEntry = (type: string, body: CreatePageRequest) => request<PageDraft>(entriesPath(type), sendJson('POST', body))
+export const createEntry = (type: string, body: CreateEntryRequest) => request<PageDraft>(entriesPath(type), sendJson('POST', body))
 /** One entry (or page) as stored, and the whole of it written back: what a change of status from a list goes through. */
 export const getEntry = (type: string, slug: string) => request<PageDraft>(`${entriesPath(type)}/${segment(slug)}`)
 export const putEntry = (type: string, slug: string, page: PageDraft) =>
@@ -140,6 +140,46 @@ export function uploadImage(file: File) {
   const body = new FormData()
   body.set('file', file)
   return request<UploadedImage>('/images', { method: 'POST', body })
+}
+
+/**
+ * True when the dev server, or the hosted editor, has no file behind a local image's preview address. Anything else,
+ * no answer included, is not "missing".
+ */
+export async function isFileMissing(previewUrl: string): Promise<boolean> {
+  try {
+    return (await fetch(previewUrl, { method: 'HEAD', cache: 'no-store' })).status === 404
+  } catch {
+    return false
+  }
+}
+
+/** The hosted editor's sign-in routes. The dev server has none. */
+const AUTH = '/__bearminion/auth'
+
+/** Who is signed in to the hosted editor, or `null` on the dev server, signed out, or with no answer. */
+export async function getAccount(): Promise<{ login: string; id: number } | null> {
+  try {
+    const response = await fetch(`${AUTH}/session`, { cache: 'no-store' })
+    if (!response.ok) return null
+    const body: unknown = await response.json()
+    if (typeof body !== 'object' || body === null || !('login' in body) || typeof body.login !== 'string') return null
+    return { login: body.login, id: 'id' in body && typeof body.id === 'number' ? body.id : 0 }
+  } catch {
+    return null
+  }
+}
+
+/** The page the editor opens after signing out, with a link back to this address through sign-in. */
+export const signedOutHref = (returnTo: string): string => `${AUTH}/signed-out?returnTo=${encodeURIComponent(returnTo)}`
+
+/** Ends the hosted session: the server clears the cookie and revokes the GitHub token. False when it did not answer. */
+export async function signOut(): Promise<boolean> {
+  try {
+    return (await fetch(`${AUTH}/logout`, { method: 'POST' })).ok
+  } catch {
+    return false
+  }
 }
 
 export const getVideos = () => request<{ videos: UploadedVideo[]; maxBytes: number }>('/videos')

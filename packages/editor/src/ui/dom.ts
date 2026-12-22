@@ -123,6 +123,42 @@ export function paintPage(draft: PageDraft) {
   }
 }
 
+/** A field drawn from the page's title or its type's fields (an entry's header), not from a section. */
+export function isDocumentField(path: string): boolean {
+  return path === 'title' || path.startsWith('fields.')
+}
+
+/** A date the theme formats: a click opens its control in the sidebar instead of making it typeable. */
+export function isDateField(element: Element): boolean {
+  return element.getAttribute('data-field-kind') === 'date'
+}
+
+/**
+ * Write the draft's title and type fields into the entry header, wherever they were changed (on the page, in the
+ * sidebar, by undo). The preview redraws sections only, so this is how the header follows the draft. A field the theme
+ * marks `data-field-optional` hides while it is empty. A date shows as the starter formats it: long, in the page's
+ * language; a theme with another format shows its own after a reload.
+ */
+export function paintDocumentFields(draft: PageDraft) {
+  for (const node of document.querySelectorAll('main#content [data-field]')) {
+    if (!(node instanceof HTMLElement) || node === document.activeElement) continue
+    const path = fieldPathOf(node)
+    if (!isDocumentField(path)) continue
+    const value = getAt(draft, path)
+    const text = typeof value === 'string' ? value : ''
+    if (isDateField(node)) {
+      const date = new Date(text)
+      if (text === '' || Number.isNaN(date.getTime())) continue
+      const label = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'long', timeZone: 'UTC' }).format(date)
+      if (node instanceof HTMLTimeElement) node.dateTime = text
+      if (node.textContent !== label) node.textContent = label
+    } else if (node.textContent !== text) {
+      node.textContent = text
+    }
+    if (node.hasAttribute('data-field-optional')) node.hidden = text === ''
+  }
+}
+
 export function marksAt(doc: unknown, path: string): TextMark[] | undefined {
   const marks = getAt(doc, marksPathFor(path) ?? '')
   return Array.isArray(marks) ? (marks as TextMark[]) : undefined

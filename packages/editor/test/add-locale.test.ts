@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { declareLocale, localeProblem } from '../src/add/locale.js'
+import { declareLocale, localeProblem, planLocale } from '../src/add/locale.js'
 import { run } from '../src/command.js'
 import { readRegistry, writeRegistry } from '../src/registry/build.js'
 import { LOCALES_GROUP } from '../src/registry/groups.js'
@@ -195,6 +195,15 @@ describe('bearminion add locale', () => {
 describe('declareLocale and localeProblem', () => {
   it('leaves a model that already has the language as it is', () => {
     expect(declareLocale("locales: defineLocales({ default: 'en', list: ['en', 'de'] }),", 'en', 'de')).toEqual({ action: 'present' })
+  })
+
+  it('stops when site.json cannot be read, instead of taking the site for English', () => {
+    const root = folder('broken')
+    write(root, 'content/site.json', '{ "lang": "pl", ')
+    expect(localeProblem(root, 'de')).toContain('content/site.json could not be read')
+    expect(planLocale(root, 'de')).toContain('content/site.json could not be read')
+    fs.rmSync(path.join(root, 'content/site.json'))
+    expect(localeProblem(root, 'de')).toBeUndefined()
   })
 
   it('keeps a content folder of a type off the language', () => {

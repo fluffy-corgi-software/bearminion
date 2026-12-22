@@ -1,3 +1,5 @@
+import type { CreateEntryRequest } from './create-entry.js'
+
 /**
  * Request and response bodies of the dev editor API (`/__bearminion/api`). The server handlers and the
  * overlay's client both use these, so a changed shape is a type error on both sides.
@@ -141,14 +143,6 @@ export interface DocumentAt<TDocument = unknown> {
   document: TDocument
 }
 
-/** The body of `POST /pages` and `POST /types/:id/entries`. */
-export interface CreateEntryRequest {
-  slug: string
-  title: string
-  template?: string
-  fields?: Record<string, unknown>
-}
-
 /** `GET /types/:id/entries`. */
 export interface EntryListItem extends ListMeta {
   slug: string
@@ -262,14 +256,9 @@ export interface SaveResponse<TPage = unknown, TSite = unknown> {
   site?: TSite
 }
 
-/** `POST /pages`. `template` is a section type or the slug of a page to copy. */
-export interface CreatePageRequest {
-  slug: string
-  title: string
-  template?: string
-  /** `draft` starts the document as a draft. Absent: published. */
-  status?: 'published' | 'draft'
-}
+export type { CreateEntryRequest }
+/** The earlier name of {@link CreateEntryRequest}. */
+export type CreatePageRequest = CreateEntryRequest
 
 /** `POST /git/commit`. */
 export interface CommitRequest {

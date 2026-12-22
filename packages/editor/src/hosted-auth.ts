@@ -1,3 +1,5 @@
+import { BEAR_MARK_SVG, UI_FONT_WOFF2_BASE64 } from './auth-page-assets.js'
+import { escapeHtml } from './escape-html.js'
 import { isSameOriginRequest } from './request-guards.js'
 
 /*
@@ -72,6 +74,8 @@ const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 const STATE_MINUTES = 10
 const REFRESH_MARGIN_MS = 60_000
+/** Sign-out waits this long for GitHub to revoke the token, then goes on without it. */
+const REVOKE_TIMEOUT_MS = 5_000
 
 function toBase64Url(bytes: Uint8Array): string {
   let text = ''
@@ -131,10 +135,6 @@ function readCookies(header: string | null): Map<string, string> {
   return cookies
 }
 
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
-}
-
 /** Only a path on this site: no other origin, no protocol-relative `//host`, no backslash tricks. */
 function safeReturnTo(value: string | null): string {
   if (value === null || !/^\/(?![/\\])[^\s\\]*$/.test(value)) return '/'
@@ -148,8 +148,65 @@ interface TokenReply {
   refresh_token_expires_in?: number
 }
 
-function page(status: number, title: string, message: string, extra?: Record<string, string>): Response {
-  const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><body style="font:16px system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.25rem">${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>`
+/** Why GitHub gave no token: it refused the app, refused this code or refresh token, or did not answer. */
+type TokenFailure = 'app' | 'expired' | 'unreachable'
+
+/** GitHub's `error` codes that are about the app's own settings, which signing in again does not change. */
+const APP_ERRORS = new Set(['incorrect_client_credentials', 'redirect_uri_mismatch', 'application_suspended'])
+
+const SIGN_IN_FAILURES: Record<TokenFailure, string> = {
+  app: 'GitHub refused the app this editor signs in with. The site’s developer has to check its client id, client secret and callback URL; the reason is in the server log.',
+  expired: 'GitHub did not accept the sign-in: its code has expired or was already used. Start again.',
+  unreachable: 'GitHub could not be reached. Try again in a moment.',
+}
+
+let fontBytes: Uint8Array<ArrayBuffer> | undefined
+/** The font, decoded on first use. */
+function uiFont(): Uint8Array<ArrayBuffer> {
+  fontBytes ??= Uint8Array.from(atob(UI_FONT_WOFF2_BASE64), (char) => char.charCodeAt(0))
+  return fontBytes
+}
+
+/** A link on a sign-in page: `danger` is the filled red button, `quiet` a text link under it. */
+interface PageLink {
+  href: string
+  label: string
+  kind: 'danger' | 'quiet'
+  note?: string
+}
+
+const LOG_OUT_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>'
+
+/**
+ * The sign-in pages (signed out, sign-in failed, no access): the editor's look, its bear and its typeface, served
+ * from the package (`/font.woff2`), never from the site.
+ */
+const PAGE_STYLE = `@font-face{font-family:"Bricolage Grotesque Variable";font-style:normal;font-display:swap;font-weight:200 800;src:url(${AUTH_PREFIX}/font.woff2) format("woff2")}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1.5rem;background:oklch(0.97 0.004 90);color:oklch(0.21 0.012 255);font:16px/1.5 "Bricolage Grotesque Variable","Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif}
+main{width:100%;max-width:26rem;padding:2rem;border-radius:16px;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.06),0 12px 32px -16px rgb(0 0 0/.18),inset 0 0 0 1px oklch(0.9 0.005 255)}
+.brand{display:flex;align-items:center;gap:.625rem;margin-bottom:1.5rem;font-weight:650;font-size:1.0625rem;letter-spacing:-.01em}
+.brand svg{width:28px;height:auto}
+h1{margin:0 0 .5rem;font-size:1.5rem;line-height:1.2;font-weight:650;letter-spacing:-.02em}
+p{margin:0 0 1rem;color:oklch(0.4 0.01 255)}
+.actions{display:grid;gap:.75rem;margin-top:1.5rem}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;padding:.625rem 1rem;border-radius:10px;font-weight:600;text-decoration:none}
+.danger{background:oklch(0.55 0.19 25);color:#fff}
+.danger:hover{background:oklch(0.48 0.18 25)}
+.quiet{color:oklch(0.21 0.012 255);text-decoration:underline;text-underline-offset:3px;text-decoration-color:oklch(0.75 0.01 255)}
+.quiet:hover{text-decoration-color:currentColor}
+.note{margin:-.25rem 0 .5rem;font-size:.875rem;color:oklch(0.5 0.01 255);text-align:center}
+a:focus-visible{outline:2px solid oklch(0.46 0.13 145);outline-offset:3px}`
+
+function page(status: number, title: string, message: string, extra?: Record<string, string>, links: readonly PageLink[] = []): Response {
+  const action = links
+    .map(
+      (link) =>
+        `<a class="button ${link.kind}" href="${escapeHtml(link.href)}">${link.kind === 'danger' ? LOG_OUT_ICON : ''}${escapeHtml(link.label)}</a>${link.note ? `<p class="note">${escapeHtml(link.note)}</p>` : ''}`,
+    )
+    .join('')
+  const body = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${PAGE_STYLE}</style><body><main><div class="brand">${BEAR_MARK_SVG}BearMinion</div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>${action ? `<div class="actions">${action}</div>` : ''}</main></body></html>`
   return new Response(body, {
     status,
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra },
@@ -197,19 +254,29 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
     return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure(request) ? '; Secure' : ''}`
   }
 
-  async function tokenRequest(body: Record<string, string>): Promise<TokenReply | null> {
+  async function tokenRequest(body: Record<string, string>): Promise<TokenReply | { failure: TokenFailure }> {
+    let response: Response
+    let reply: Partial<TokenReply> & { error?: unknown }
     try {
-      const response = await doFetch(`${githubUrl}/login/oauth/access_token`, {
+      response = await doFetch(`${githubUrl}/login/oauth/access_token`, {
         method: 'POST',
         headers: { accept: 'application/json', 'content-type': 'application/json', 'user-agent': 'bearminion' },
         body: JSON.stringify({ client_id: options.clientId, client_secret: options.clientSecret, ...body }),
       })
-      const reply = (await response.json()) as Partial<TokenReply> & { error?: string }
-      if (!response.ok || reply.error || typeof reply.access_token !== 'string') return null
-      return reply as TokenReply
-    } catch {
-      return null
+      reply = ((await response.json()) ?? {}) as typeof reply
+    } catch (error) {
+      // The message of a failed request names the host, never the body with the secret.
+      console.error(`[bearminion] GitHub could not be reached for a sign-in token: ${error instanceof Error ? error.message : 'no answer'}`)
+      return { failure: 'unreachable' }
     }
+    if (response.ok && !reply.error && typeof reply.access_token === 'string') return reply as TokenReply
+    // Only a code in GitHub's own form is logged: nothing else of the answer belongs in a log.
+    const code = typeof reply.error === 'string' && /^[a-z_]{1,64}$/.test(reply.error) ? reply.error : `status ${response.status}`
+    // Two servers renewing the same token at once is ordinary: the later one gets this and carries on.
+    if (code !== 'bad_refresh_token') console.error(`[bearminion] GitHub refused a sign-in token: ${code}`)
+    if (response.status >= 500) return { failure: 'unreachable' }
+    // An unknown client id is answered with 404, without a code.
+    return { failure: APP_ERRORS.has(code) || response.status === 404 ? 'app' : 'expired' }
   }
 
   async function githubGet(token: string, route: string): Promise<Response | null> {
@@ -224,6 +291,34 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
       })
     } catch {
       return null
+    }
+  }
+
+  /**
+   * Revoke a session's token on GitHub, so a copy of the cookie stops working there too. Best effort: sign-out goes on
+   * whatever GitHub answers, and only the outcome is logged, never the token or the secret.
+   */
+  async function revoke(token: string): Promise<void> {
+    try {
+      const response = await doFetch(`${apiUrl}/applications/${encodeURIComponent(options.clientId)}/token`, {
+        method: 'DELETE',
+        headers: {
+          accept: 'application/vnd.github+json',
+          authorization: `Basic ${btoa(`${options.clientId}:${options.clientSecret}`)}`,
+          'content-type': 'application/json',
+          'x-github-api-version': '2022-11-28',
+          'user-agent': 'bearminion',
+        },
+        body: JSON.stringify({ access_token: token }),
+        signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
+      })
+      // 404: the token was already gone (expired, or revoked on GitHub).
+      if (!response.ok && response.status !== 404)
+        console.error(`[bearminion] GitHub did not revoke the token at sign-out: status ${response.status}`)
+    } catch (error) {
+      console.error(
+        `[bearminion] GitHub could not be reached to revoke the token at sign-out: ${error instanceof Error ? error.name : 'no answer'}`,
+      )
     }
   }
 
@@ -259,7 +354,7 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
   async function renew(request: Request, stored: HostedSession, refreshToken: string) {
     const reply = await tokenRequest({ grant_type: 'refresh_token', refresh_token: refreshToken })
     // No answer: GitHub refused the token (another server may have used it a moment ago) or could not be reached.
-    if (!reply) return null
+    if ('failure' in reply) return null
     if (!(await hasPushAccess(reply.access_token))) return 'denied' as const
     const session = sessionFrom(reply, stored, stored.issuedAt)
     return { session, cookie: await sessionCookie(request, session) }
@@ -307,6 +402,8 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
     authorize.searchParams.set('state', state)
     authorize.searchParams.set('code_challenge', challenge)
     authorize.searchParams.set('code_challenge_method', 'S256')
+    // After Sign out: GitHub shows its account picker instead of signing the person in again without a word.
+    if (url.searchParams.get('prompt') === 'select_account') authorize.searchParams.set('prompt', 'select_account')
     return new Response(null, {
       status: 302,
       headers: {
@@ -337,7 +434,7 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
       redirect_uri: `${originOf(request)}${AUTH_PREFIX}/callback`,
       code_verifier: saved.verifier,
     })
-    if (!reply) return page(502, 'Sign-in failed', 'GitHub did not accept the sign-in. Start again.', { 'set-cookie': clearState })
+    if ('failure' in reply) return page(502, 'Sign-in failed', SIGN_IN_FAILURES[reply.failure], { 'set-cookie': clearState })
     const userReply = await githubGet(reply.access_token, '/user')
     if (!userReply?.ok) return page(502, 'Sign-in failed', 'GitHub did not say who you are. Start again.', { 'set-cookie': clearState })
     const who = (await userReply.json()) as { login?: unknown; id?: unknown }
@@ -388,15 +485,61 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
       return jsonResponse(200, { login: found.session.login, id: found.session.id }, found.cookie ? { 'set-cookie': found.cookie } : {})
     }
 
+    // The sign-in pages' typeface, from the package: the pages never read the site's assets.
+    if (route === '/font.woff2') {
+      if (method !== 'GET' && method !== 'HEAD')
+        return jsonResponse(405, { error: 'method_not_allowed', message: 'Allowed: GET.' }, { allow: 'GET' })
+      return new Response(method === 'HEAD' ? null : uiFont(), {
+        headers: {
+          'content-type': 'font/woff2',
+          'cache-control': 'public, max-age=31536000, immutable',
+          'x-content-type-options': 'nosniff',
+        },
+      })
+    }
+
     if (route === '/logout') {
       // POST only, and only from this site: a GET or a cross-site POST must not be able to sign a person out.
       if (method !== 'POST') return jsonResponse(405, { error: 'method_not_allowed', message: 'Allowed: POST.' }, { allow: 'POST' })
       if (!isSameOriginRequest(request.headers, request.url))
         return jsonResponse(403, { error: 'forbidden', message: 'Cross-site request refused.' })
+      // The token is revoked whatever the session's age or the login list say: it may still work on GitHub.
+      const stored = (await open(
+        await keyPromise,
+        'session',
+        readCookies(request.headers.get('cookie')).get(names(request).session),
+      )) as HostedSession | null
+      if (stored && typeof stored.token === 'string') await revoke(stored.token)
       return new Response(null, {
         status: 204,
         headers: { 'set-cookie': cookie(request, names(request).session, '', 0), 'cache-control': 'no-store' },
       })
+    }
+
+    // Where the editor goes after signing out. Reloading the editor's own page instead would send the person to GitHub,
+    // which, still signed in and with the app authorized, sends them straight back with a new session.
+    if (route === '/signed-out') {
+      if (method !== 'GET') return jsonResponse(405, { error: 'method_not_allowed', message: 'Allowed: GET.' }, { allow: 'GET' })
+      const returnTo = safeReturnTo(url.searchParams.get('returnTo'))
+      return page(
+        200,
+        'Signed out',
+        'You are signed out of the editor, but not of GitHub. While github.com keeps you signed in, anyone at this browser can sign in to the editor as you without a password.',
+        {},
+        [
+          {
+            href: `${githubUrl}/logout`,
+            label: 'Sign out of GitHub too',
+            kind: 'danger',
+            note: 'Do this on a shared or public computer. GitHub asks you to confirm.',
+          },
+          {
+            href: `${AUTH_PREFIX}/login?prompt=select_account&returnTo=${encodeURIComponent(returnTo)}`,
+            label: 'Sign in again',
+            kind: 'quiet',
+          },
+        ],
+      )
     }
 
     return jsonResponse(404, { error: 'not_found', message: 'Unknown sign-in route.' })

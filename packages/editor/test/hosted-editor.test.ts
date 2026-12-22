@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { multi } from '../src/content-types.js'
 import { type HostedEditorConfig, AUTH_PREFIX, EDITOR_SCRIPT_PATH, createHostedAuth, createHostedEditor } from '../src/hosted.js'
@@ -47,6 +47,12 @@ function world(
   const tokenCalls: Record<string, string>[] = []
   let expiresIn = 3600
   let refreshWorks = true
+  /** What GitHub answers to a request for a token, in place of the fake's own answer. */
+  let tokenAnswer: (() => Response) | undefined
+  /** Tokens revoked through the app's token endpoint. */
+  const revoked: string[] = []
+  /** What GitHub does with a revocation, in place of the fake's own answer. */
+  let revokeAnswer: (() => Response) | undefined
 
   const fetchFake: typeof fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
@@ -55,7 +61,9 @@ function world(
     if (url.origin === 'https://github.com' && url.pathname === '/login/oauth/access_token') {
       const body = JSON.parse(String(init?.body)) as Record<string, string>
       tokenCalls.push(body)
-      if (body.client_id !== 'client-1' || body.client_secret !== 'secret-1') return Response.json({ error: 'bad_client' })
+      if (tokenAnswer) return tokenAnswer()
+      if (body.client_id !== 'client-1' || body.client_secret !== 'secret-1')
+        return Response.json({ error: 'incorrect_client_credentials' })
       if (body.grant_type === 'refresh_token') {
         const next = refreshWorks ? refreshes[body.refresh_token ?? ''] : undefined
         return next
@@ -76,6 +84,16 @@ function world(
         expires_in: expiresIn,
         ...(issued.refresh ? { refresh_token: issued.refresh, refresh_token_expires_in: 86_400 * 100 } : {}),
       })
+    }
+    if (url.origin === 'https://api.github.com' && url.pathname === '/applications/client-1/token' && init?.method === 'DELETE') {
+      if (revokeAnswer) return revokeAnswer()
+      if (headers.get('authorization') !== `Basic ${btoa('client-1:secret-1')}`)
+        return Response.json({ message: 'Requires authentication' }, { status: 401 })
+      const body = JSON.parse(String(init.body)) as { access_token?: string }
+      if (!body.access_token || !users[body.access_token]) return Response.json({ message: 'Not Found' }, { status: 404 })
+      revoked.push(body.access_token)
+      delete users[body.access_token]
+      return new Response(null, { status: 204 })
     }
     if (url.origin === 'https://api.github.com' && url.pathname === '/user') {
       const user = users[token]
@@ -136,13 +154,19 @@ function world(
   const same = { 'sec-fetch-site': 'same-origin', origin: ORIGIN }
   const cookiesOf = (response: Response): string[] => response.headers.getSetCookie().map((line) => line.split(';')[0] ?? '')
 
+  /** A code GitHub would send `token`'s owner back with, for the sign-in that sent `challenge`. */
+  function issueCode(token: string, challenge: string, refresh?: string): string {
+    const code = `code-${Object.keys(codes).length}`
+    codes[code] = { token, ...(refresh ? { refresh } : {}), challenge }
+    return code
+  }
+
   /** Walks sign-in as `token`: login, GitHub's redirect back with a code, the callback. */
   async function signIn(token: string, returnTo?: string, refresh?: string) {
     const login = await call('GET', `${AUTH_PREFIX}/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`)
     const authorize = new URL(login.headers.get('location') ?? '')
     const stateCookie = cookiesOf(login).join('; ')
-    const code = `code-${Object.keys(codes).length}`
-    codes[code] = { token, ...(refresh ? { refresh } : {}), challenge: authorize.searchParams.get('code_challenge') ?? '' }
+    const code = issueCode(token, authorize.searchParams.get('code_challenge') ?? '', refresh)
     const callback = await call('GET', `${AUTH_PREFIX}/callback?code=${code}&state=${authorize.searchParams.get('state')}`, {
       cookie: stateCookie,
     })
@@ -157,14 +181,22 @@ function world(
   return {
     github,
     call,
+    issueCode,
     signIn,
     inject,
     same,
     cookiesOf,
     contentTokens,
     tokenCalls,
+    revoked,
+    answerRevoke: (answer: () => Response) => (revokeAnswer = answer),
     advance: (ms: number) => (clock += ms),
     setExpiresIn: (value: number) => (expiresIn = value),
+    answerToken: (answer: () => Response) => (tokenAnswer = answer),
+    removePush: (token: string) => {
+      const user = users[token]
+      if (user) user.push = false
+    },
     breakRefresh: () => (refreshWorks = false),
   }
 }
@@ -244,15 +276,68 @@ describe('sign-in', () => {
     expect((await call('GET', `${AUTH_PREFIX}/callback?code=code-0&state=${state}`, { cookie: otherCookie })).status).toBe(400)
   })
 
-  it('rejects a code redeemed with the wrong PKCE verifier', async () => {
-    const { call, tokenCalls } = world()
-    const login = await call('GET', `${AUTH_PREFIX}/login`)
-    const authorize = new URL(login.headers.get('location') ?? '')
-    const callback = await call('GET', `${AUTH_PREFIX}/callback?code=unknown&state=${authorize.searchParams.get('state')}`, {
-      cookie: (login.headers.get('set-cookie') ?? '').split(';')[0] ?? '',
-    })
-    expect(callback.status).toBe(502)
+  it('rejects a real code that was issued to another sign-in, by its PKCE challenge', async () => {
+    const { call, issueCode, tokenCalls, cookiesOf } = world()
+    const start = async () => {
+      const login = await call('GET', `${AUTH_PREFIX}/login`)
+      return { query: new URL(login.headers.get('location') ?? '').searchParams, cookie: cookiesOf(login).join('; ') }
+    }
+    const finish = (code: string, by: Awaited<ReturnType<typeof start>>) =>
+      call('GET', `${AUTH_PREFIX}/callback?code=${code}&state=${by.query.get('state')}`, { cookie: by.cookie })
+    const [mine, theirs] = [await start(), await start()]
+    const code = issueCode('tok-ann', theirs.query.get('code_challenge') ?? '')
+
+    const stolen = await finish(code, mine)
+    expect(stolen.status).toBe(502)
+    expect(cookiesOf(stolen).filter((cookie) => cookie.startsWith('__Host-bm-session='))).toEqual([])
     expect(tokenCalls[0]?.code_verifier).toHaveLength(43)
+    // The same code works for the sign-in it was issued to.
+    expect((await finish(code, theirs)).status).toBe(302)
+  })
+
+  it.each([
+    [
+      'the app is refused',
+      () => Response.json({ error: 'incorrect_client_credentials', error_description: 'secret-1 is wrong' }),
+      /refused the app/,
+      'GitHub refused a sign-in token: incorrect_client_credentials',
+    ],
+    [
+      'the client id is unknown',
+      () => Response.json({ error: 'Not Found' }, { status: 404 }),
+      /refused the app/,
+      'refused a sign-in token: status 404',
+    ],
+    [
+      'the code has expired',
+      () => Response.json({ error: 'bad_verification_code' }),
+      /expired or was already used/,
+      'GitHub refused a sign-in token: bad_verification_code',
+    ],
+    [
+      'GitHub does not answer',
+      () => {
+        throw new TypeError('fetch failed')
+      },
+      /could not be reached/,
+      'GitHub could not be reached for a sign-in token: fetch failed',
+    ],
+    ['GitHub is down', () => Response.json({}, { status: 503 }), /could not be reached/, 'refused a sign-in token: status 503'],
+  ])('says why the sign-in failed when %s, and logs GitHub’s code without the secret', async (_name, answer, shown, logged) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { signIn, answerToken } = world()
+      answerToken(answer)
+      const { callback, session } = await signIn('tok-ann')
+      expect(callback.status).toBe(502)
+      expect(await callback.text()).toMatch(shown)
+      expect(session).toBeUndefined()
+      const lines = log.mock.calls.flat().map(String)
+      expect(lines).toEqual([expect.stringContaining(logged)])
+      expect(lines.join()).not.toContain('secret-1')
+    } finally {
+      log.mockRestore()
+    }
   })
 
   it('refuses a person without push access and sets no session', async () => {
@@ -355,6 +440,18 @@ describe('the editor API behind sign-in', () => {
     expect((await call('GET', `${API_PREFIX}/site`, { cookie: renewed ?? '', headers: same })).status).toBe(200)
   })
 
+  it('signs out a person whose push access was taken away, when the token is renewed', async () => {
+    const { call, signIn, same, advance, removePush, contentTokens, cookiesOf } = world()
+    const { session } = await signIn('tok-ann', undefined, 'ref-ann')
+    removePush('tok-ann-2')
+    const before = contentTokens.length
+    advance(3550 * 1000)
+    const response = await call('GET', `${API_PREFIX}/site`, { cookie: session ?? '', headers: same })
+    expect(response.status).toBe(401)
+    expect(cookiesOf(response).find((cookie) => cookie.startsWith('__Host-bm-session='))).toBeUndefined()
+    expect(contentTokens).toHaveLength(before)
+  })
+
   it('shares one renewal between requests that arrive together, since a refresh token works once', async () => {
     const { call, signIn, same, advance, tokenCalls, contentTokens, cookiesOf } = world()
     const { session } = await signIn('tok-ann', undefined, 'ref-ann')
@@ -405,6 +502,70 @@ describe('the editor API behind sign-in', () => {
     expect(out.status).toBe(204)
     expect(out.headers.get('set-cookie')).toMatch(/Max-Age=0/)
     expect(cookiesOf(out)).toEqual(['__Host-bm-session='])
+  })
+
+  it('has a signed-out page with a way back through sign-in, to a path on the site only', async () => {
+    const { call } = world()
+    const page = await call('GET', `${AUTH_PREFIX}/signed-out?returnTo=${encodeURIComponent('/blog?page=2')}`)
+    expect(page.status).toBe(200)
+    const html = await page.text()
+    expect(html).toContain('Signed out')
+    // Signing out of the editor leaves github.com signed in: on a shared computer the next person could sign in as you.
+    expect(html).toContain('not of GitHub')
+    expect(html).toMatch(/<a class="button danger" href="https:\/\/github\.com\/logout">.*Sign out of GitHub too<\/a>/)
+    expect(html).toMatch(/<a class="button quiet" href="[^"]+">Sign in again<\/a>/)
+    // The editor's typeface comes from the package, not from the site.
+    expect(html).toContain(`url(${AUTH_PREFIX}/font.woff2)`)
+    const font = await call('GET', `${AUTH_PREFIX}/font.woff2`)
+    expect(font.headers.get('content-type')).toBe('font/woff2')
+    expect(new TextDecoder().decode((await font.arrayBuffer()).slice(0, 4))).toBe('wOF2')
+    expect(html).toContain(`href="${AUTH_PREFIX}/login?prompt=select_account&amp;returnTo=%2Fblog%3Fpage%3D2"`)
+    const away = await (await call('GET', `${AUTH_PREFIX}/signed-out?returnTo=${encodeURIComponent('//evil.example')}`)).text()
+    expect(away).toContain(`href="${AUTH_PREFIX}/login?prompt=select_account&amp;returnTo=%2F"`)
+    // Signing in from there makes GitHub show its account picker; an ordinary sign-in does not ask for it.
+    const again = new URL((await call('GET', `${AUTH_PREFIX}/login?prompt=select_account&returnTo=%2F`)).headers.get('location') ?? '')
+    expect(again.searchParams.get('prompt')).toBe('select_account')
+    const plain = new URL((await call('GET', `${AUTH_PREFIX}/login?prompt=none`)).headers.get('location') ?? '')
+    expect(plain.searchParams.has('prompt')).toBe(false)
+    expect((await call('POST', `${AUTH_PREFIX}/signed-out`)).status).toBe(405)
+  })
+
+  it('revokes the GitHub token on sign-out, so a copied cookie stops working on GitHub too', async () => {
+    const { call, signIn, same, revoked } = world()
+    const { session } = await signIn('tok-ann')
+    const out = await call('POST', `${AUTH_PREFIX}/logout`, { cookie: session ?? '', headers: same })
+    expect(out.status).toBe(204)
+    expect(revoked).toEqual(['tok-ann'])
+    // The old cookie still opens, but every call on its token is refused by GitHub now.
+    expect((await call('GET', `${API_PREFIX}/site`, { cookie: session ?? '', headers: same })).status).not.toBe(200)
+    // Without a session there is nothing to revoke.
+    expect((await call('POST', `${AUTH_PREFIX}/logout`, { headers: same })).status).toBe(204)
+    expect(revoked).toEqual(['tok-ann'])
+  })
+
+  it('signs out even when GitHub refuses or cannot be reached, and logs no secret', async () => {
+    const { call, signIn, same, answerRevoke, revoked } = world()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      for (const answer of [
+        () => Response.json({ message: 'Server Error' }, { status: 500 }),
+        () => {
+          throw new TypeError('fetch failed: api.github.com')
+        },
+      ]) {
+        answerRevoke(answer)
+        const { session } = await signIn('tok-ann')
+        const out = await call('POST', `${AUTH_PREFIX}/logout`, { cookie: session ?? '', headers: same })
+        expect(out.status).toBe(204)
+        expect(out.headers.get('set-cookie')).toMatch(/Max-Age=0/)
+      }
+      expect(revoked).toEqual([])
+      const logged = errors.mock.calls.flat().join(' ')
+      expect(logged).toContain('revoke')
+      expect(logged).not.toMatch(/tok-ann|secret-1/)
+    } finally {
+      errors.mockRestore()
+    }
   })
 
   it('leaves other paths to the site', async () => {
@@ -497,6 +658,17 @@ describe('taxonomies', () => {
     expect((await api('DELETE', '/taxonomies/categories/terms/stage')).status).toBe(200)
     expect(github.text('content/taxonomies/categories/stage.json')).toBeUndefined()
     expect(new Set(contentTokens)).toEqual(new Set(['tok-ann']))
+  })
+
+  it.each([['direct'], ['pr']] as const)('refuses to re-key a category to "page" in %s mode, writing nothing', async (mode) => {
+    const { api, github } = await signedIn({ mode })
+    github.push({ 'content/taxonomies/categories/dance.json': stableStringify({ slug: 'dance', title: 'Dance', schemaVersion: 1 }) })
+    const head = github.head
+    const renamed = await api('POST', '/taxonomies/categories/terms/dance/rename', { slug: 'page' })
+    expect(renamed.status).toBe(400)
+    expect(github.head).toBe(head)
+    expect(github.pulls).toEqual([])
+    expect((await api('GET', '/taxonomies/categories/terms')).status).toBe(200)
   })
 
   it('refuses to delete a term in use, and to give an entry a term that does not exist', async () => {
