@@ -5089,6 +5089,21 @@ tbody .bm-tr-on:hover {
 .bm-seg-dot-draft {
   background: oklch(0.65 0.01 255);
 }
+/* A line of the contrast summary that opens its mode and tone below. */
+.bm-contrast-list .bm-link-inline {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.bm-seg-dot-warn {
+  background: var(--warn-ink);
+}
 
 /*
  * Toasts: errors and warnings over every screen, bottom right. Newest in front; older ones peek out behind it,

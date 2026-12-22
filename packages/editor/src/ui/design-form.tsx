@@ -272,20 +272,29 @@ function TonesEditor({
 }) {
   const palette = derivePalette(colors, mode)[tone]
   const picked = colors?.tones?.[mode]?.[tone] ?? {}
-  const issues = contrastIssues(contrastChecks(colors), mode, tone)
+  const checks = contrastChecks(colors)
+  const issues = contrastIssues(checks, mode, tone)
+  // A pair below 4.5:1 in another mode or tone marks that tab, so the flags on its rows can be found.
+  const failing = checks.filter((check) => !check.ok)
+  const warnDot = <span class="bm-seg-dot bm-seg-dot-warn" title="A text pair here is below 4.5:1" aria-hidden="true" />
+  const warnText = <span class="bm-visually-hidden"> (a text pair below 4.5:1)</span>
   return (
     <div class="bm-stack bm-stack-tight">
       <div class="bm-segmented" role="radiogroup" aria-label="Mode to edit">
         {(['light', 'dark'] as const).map((choice) => (
           <button type="button" key={choice} role="radio" aria-checked={mode === choice} onClick={() => onMode(choice)}>
+            {failing.some((check) => check.mode === choice) && warnDot}
             {choice === 'light' ? 'Light' : 'Dark'}
+            {failing.some((check) => check.mode === choice) && warnText}
           </button>
         ))}
       </div>
       <div class="bm-segmented" role="radiogroup" aria-label="Tone to edit">
         {TONES.map((choice) => (
           <button type="button" key={choice.id} role="radio" aria-checked={tone === choice.id} onClick={() => onTone(choice.id)}>
+            {failing.some((check) => check.mode === mode && check.tone === choice.id) && warnDot}
             {choice.label}
+            {failing.some((check) => check.mode === mode && check.tone === choice.id) && warnText}
           </button>
         ))}
       </div>
@@ -396,7 +405,23 @@ export function DesignForm({
             <ul class="bm-contrast-list">
               {failing.slice(0, 6).map((check) => (
                 <li key={`${check.mode}-${check.tone}-${check.pair}`}>
-                  {check.mode === 'light' ? 'Light' : 'Dark'} · {check.tone} · {check.pair.toLowerCase()}: {check.ratio.toFixed(1)}:1
+                  {advanced ? (
+                    // Opens that mode and tone below, where the colors of the pair carry the ratio on their rows.
+                    <button
+                      type="button"
+                      class="bm-link-inline"
+                      onClick={() => {
+                        setMode(check.mode)
+                        setTone(check.tone)
+                      }}
+                    >
+                      {check.mode === 'light' ? 'Light' : 'Dark'} · {check.tone} · {check.pair.toLowerCase()}: {check.ratio.toFixed(1)}:1
+                    </button>
+                  ) : (
+                    <>
+                      {check.mode === 'light' ? 'Light' : 'Dark'} · {check.tone} · {check.pair.toLowerCase()}: {check.ratio.toFixed(1)}:1
+                    </>
+                  )}
                 </li>
               ))}
               {failing.length > 6 && <li>and {failing.length - 6} more</li>}

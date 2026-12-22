@@ -276,7 +276,7 @@ The footer also carries a small “Footer” bar with a settings button that ope
 
 **In the page.** The layout injects `themeCss(site.theme.colors)` as `<style id="bm-theme">`. A site without colors ships nothing extra.
 
-**Override individual colors.** The Advanced switch replaces any token per mode and tone, via `theme.colors.tones.<light|dark>.<tone>.<token>`. Tokens are background, text, muted text, surface, accent, text on accent and link. The border follows the text color. The same contrast panel checks overrides, and an override that is part of a pair under 4.5:1 shows the lowest ratio on its own row; hover it for the pairs.
+**Override individual colors.** The Advanced switch replaces any token per mode and tone, via `theme.colors.tones.<light|dark>.<tone>.<token>`. Tokens are background, text, muted text, surface, accent, text on accent and link. The border follows the text color. The same contrast panel checks overrides. A color that is part of a pair under 4.5:1 shows the lowest ratio on its own row (hover it for the pairs), the Light/Dark and tone tabs holding such a pair carry a dot, and a line of the summary opens its mode and tone.
 
 Turning the switch off sets `theme.colors.customTones` to `false`: the overrides stay in the file but are not applied.
 
