@@ -170,6 +170,9 @@ export async function getAccount(): Promise<{ login: string; id: number } | null
   }
 }
 
+/** The page the editor opens after signing out, with a link back to this address through sign-in. */
+export const signedOutHref = (returnTo: string): string => `${AUTH}/signed-out?returnTo=${encodeURIComponent(returnTo)}`
+
 /** Ends the hosted session: the server clears the cookie and revokes the GitHub token. False when it did not answer. */
 export async function signOut(): Promise<boolean> {
   try {

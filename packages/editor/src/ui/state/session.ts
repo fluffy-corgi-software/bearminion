@@ -18,6 +18,7 @@ import {
   getTypes,
   saveDraft,
   setRequestLocale,
+  signedOutHref,
   signOut as endHostedSession,
 } from '../api-client.js'
 import { setUploadRules } from '../prepare-image.js'
@@ -297,8 +298,9 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   }
 
   /**
-   * Ends the hosted session (the server clears the cookie and revokes the GitHub token), then reloads: the page then
-   * comes without the editor. Unsaved edits are not kept; the caller asks first.
+   * Ends the hosted session (the server clears the cookie and revokes the GitHub token), then opens the signed-out page.
+   * A reload would not do: the page asks for sign-in, and GitHub, still signed in with the app authorized, answers
+   * at once with a new session. Unsaved edits are not kept; the caller asks first.
    */
   async function signOut(): Promise<void> {
     if (!(await endHostedSession())) {
@@ -307,7 +309,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     }
     drafts.dropStored()
     leaving = true
-    nativeReload()
+    navigate(signedOutHref(`${location.pathname}${location.search}`))
   }
 
   /**

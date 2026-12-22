@@ -389,7 +389,7 @@ describe('the form for a type’s own fields', () => {
 })
 
 describe('signing out of the hosted editor', () => {
-  it('shows who is signed in, and Sign out ends the session and reloads', async () => {
+  it('shows who is signed in, and Sign out ends the session and opens the signed-out page', async () => {
     server({ type: 'pages', kind: 'entry', slug: 'contact', document: draft('contact') })
     const answered = vi.mocked(fetch).getMockImplementation()
     const calls: string[] = []
@@ -408,11 +408,15 @@ describe('signing out of the hosted editor', () => {
     const editor = createEditor({ devServer: false })
     const reload = vi.fn()
     editor.session.setNativeReload(reload)
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
     editor.session.start()
     await vi.waitFor(() => expect(editor.ui.account.value).toEqual({ login: 'ann', id: 1 }))
     await editor.session.signOut()
     expect(calls).toEqual(['POST /__bearminion/auth/logout'])
-    expect(reload).toHaveBeenCalledTimes(1)
+    // Not a reload of the editor's page, which would sign in again through GitHub at once.
+    expect(reload).not.toHaveBeenCalled()
+    expect(assign).toHaveBeenCalledWith('/__bearminion/auth/signed-out?returnTo=%2Fcontact')
+    assign.mockRestore()
   })
 
   it('says so and stays when the server does not answer', async () => {

@@ -504,6 +504,18 @@ describe('the editor API behind sign-in', () => {
     expect(cookiesOf(out)).toEqual(['__Host-bm-session='])
   })
 
+  it('has a signed-out page with a way back through sign-in, to a path on the site only', async () => {
+    const { call } = world()
+    const page = await call('GET', `${AUTH_PREFIX}/signed-out?returnTo=${encodeURIComponent('/blog?page=2')}`)
+    expect(page.status).toBe(200)
+    const html = await page.text()
+    expect(html).toContain('Signed out')
+    expect(html).toContain(`href="${AUTH_PREFIX}/login?returnTo=%2Fblog%3Fpage%3D2"`)
+    const away = await (await call('GET', `${AUTH_PREFIX}/signed-out?returnTo=${encodeURIComponent('//evil.example')}`)).text()
+    expect(away).toContain(`href="${AUTH_PREFIX}/login?returnTo=%2F"`)
+    expect((await call('POST', `${AUTH_PREFIX}/signed-out`)).status).toBe(405)
+  })
+
   it('revokes the GitHub token on sign-out, so a copied cookie stops working on GitHub too', async () => {
     const { call, signIn, same, revoked } = world()
     const { session } = await signIn('tok-ann')

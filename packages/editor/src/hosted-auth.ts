@@ -159,8 +159,15 @@ const SIGN_IN_FAILURES: Record<TokenFailure, string> = {
   unreachable: 'GitHub could not be reached. Try again in a moment.',
 }
 
-function page(status: number, title: string, message: string, extra?: Record<string, string>): Response {
-  const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><body style="font:16px system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.25rem">${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>`
+function page(
+  status: number,
+  title: string,
+  message: string,
+  extra?: Record<string, string>,
+  link?: { href: string; label: string },
+): Response {
+  const action = link ? `<p><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></p>` : ''
+  const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><body style="font:16px system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.25rem">${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>${action}`
   return new Response(body, {
     status,
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra },
@@ -453,6 +460,20 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
         status: 204,
         headers: { 'set-cookie': cookie(request, names(request).session, '', 0), 'cache-control': 'no-store' },
       })
+    }
+
+    // Where the editor goes after signing out. Reloading the editor's own page instead would send the person to GitHub,
+    // which, still signed in and with the app authorized, sends them straight back with a new session.
+    if (route === '/signed-out') {
+      if (method !== 'GET') return jsonResponse(405, { error: 'method_not_allowed', message: 'Allowed: GET.' }, { allow: 'GET' })
+      const returnTo = safeReturnTo(url.searchParams.get('returnTo'))
+      return page(
+        200,
+        'Signed out',
+        'You are signed out of the editor. GitHub keeps you signed in on github.com, so signing in again may not ask anything.',
+        {},
+        { href: `${AUTH_PREFIX}/login?returnTo=${encodeURIComponent(returnTo)}`, label: 'Sign in again' },
+      )
     }
 
     return jsonResponse(404, { error: 'not_found', message: 'Unknown sign-in route.' })
