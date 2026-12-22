@@ -1147,6 +1147,32 @@ describe('editor overlay', () => {
     }
   }, 90_000)
 
+  it('deletes the page being edited and goes to the home page, without asking about its unsaved edits', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    const about = path.join(contentDir, 'pages', 'about.json')
+    await page.goto(`${origin}/about`, { waitUntil: 'networkidle' })
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
+    const heading = page.locator('[data-section-id] [data-field$=".heading"]').first()
+    await heading.click()
+    await heading.fill(`Not saved ${Date.now()}`)
+    await openScreen(page, 'Pages')
+    const listing = page.getByRole('main', { name: 'Pages' })
+    const row = listing.getByRole('row').filter({ has: page.getByRole('button', { name: 'About', exact: true }) })
+    await row.hover()
+    await row.getByRole('button', { name: 'Delete', exact: true }).click()
+    const dialog = page.getByRole('alertdialog')
+    expect(await dialog.innerText()).toContain('It is open in the editor, which goes to another page, and its unsaved changes are lost.')
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.waitForURL(`${origin}/`)
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
+    expect(fs.existsSync(about)).toBe(false)
+    expect(await page.getByRole('alertdialog', { name: 'Unsaved changes' }).count()).toBe(0)
+    // The list stays open, without the deleted page.
+    await page.getByRole('main', { name: 'Pages' }).waitFor()
+    expect(await page.getByRole('main', { name: 'Pages' }).getByRole('button', { name: 'About', exact: true }).count()).toBe(0)
+    expect(await page.getByRole('button', { name: /^Unsaved/ }).count()).toBe(0)
+  }, 90_000)
+
   it('paints stats labels with the section tone', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     await page.goto(`${origin}/variants`, { waitUntil: 'load' })

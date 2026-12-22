@@ -108,7 +108,14 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
     [rows.map((row) => row.key + row.status).join(), query, filter, sort],
   )
   const current = paginate(shown, page)
-  const deletable = (row: ListingRow) => canDelete && canDeleteRow(row) && !row.editing
+  const deletable = (row: ListingRow) => canDelete && canDeleteRow(row)
+  /** Where the editor goes when the open document is deleted: the type's listing, or else the home page. */
+  const afterDeletingOpen = (() => {
+    const all = doc.pages.value
+    const listing = pagesType ? undefined : all.find((item) => item.type === type && item.fixed === 'listing')
+    const home = all.find((item) => item.slug === 'index' && item.type === undefined)
+    return (listing ?? home) ? documentHref((listing ?? home) as PageSummary) : '/'
+  })()
   const pageKeys = current.rows.map((row) => row.key)
 
   const taken = new Set(items.filter((item) => !item.fixed).map((item) => item.slug))
@@ -143,14 +150,26 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
    */
   async function remove(list: PageSummary[], redirect?: string): Promise<string | undefined> {
     const failed: string[] = []
-    // Drafts last: the first answer about the address then comes before anything is deleted.
-    const ordered = redirect === undefined ? list : [...list].sort((a, b) => Number(a.draft === true) - Number(b.draft === true))
-    for (const [index, item] of ordered.entries()) {
+    let refusedAddress: string | undefined
+    // Drafts last: the first answer about the address then comes before anything is deleted. The open document last of
+    // all: once it is gone the editor leaves for another page.
+    const ordered = [...list].sort(
+      (a, b) =>
+        Number(isCurrent(a)) - Number(isCurrent(b)) || (redirect === undefined ? 0 : Number(a.draft === true) - Number(b.draft === true)),
+    )
+    const deleteOne = async (item: PageSummary, first: boolean): Promise<boolean> => {
       const result = await deleteEntry(item.type ?? 'pages', item.slug, item.draft ? undefined : redirect)
-      if (result.ok) continue
+      if (result.ok) return true
       const refused = result.issues.find((issue) => issue.path === 'redirect')
-      if (index === 0 && refused) return refused.message
-      failed.push(`${item.title}: ${refused?.message ?? result.message}`)
+      if (first && refused) refusedAddress = refused.message
+      else failed.push(`${item.title}: ${refused?.message ?? result.message}`)
+      return false
+    }
+    for (const [index, item] of ordered.entries()) {
+      if (isCurrent(item)) {
+        if (await session.deleteOpen(() => deleteOne(item, index === 0), afterDeletingOpen)) return
+      } else await deleteOne(item, index === 0)
+      if (refusedAddress !== undefined) return refusedAddress
     }
     setPending(null)
     clear()
@@ -471,7 +490,14 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
           }}
         >
           <ScrollLock />
-          <DeleteDialog items={pending.items} noun={noun} onDelete={remove} onCancel={() => setPending(null)} />
+          <DeleteDialog
+            items={pending.items}
+            noun={noun}
+            open={pending.items.find(isCurrent)}
+            unsaved={pageDirty}
+            onDelete={remove}
+            onCancel={() => setPending(null)}
+          />
         </div>
       )}
     </div>
@@ -485,11 +511,17 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
 function DeleteDialog({
   items,
   noun,
+  open,
+  unsaved,
   onDelete,
   onCancel,
 }: {
   items: PageSummary[]
   noun: 'page' | 'entry'
+  /** The one of `items` open in the editor, which it leaves once it is deleted. */
+  open: PageSummary | undefined
+  /** Whether the open document has edits that are not saved. */
+  unsaved: boolean
   onDelete: (items: PageSummary[], redirect?: string) => Promise<string | undefined>
   onCancel: () => void
 }) {
@@ -574,11 +606,15 @@ function DeleteDialog({
         )
       }
       wide={published.length > 0}
-      note={
+      note={[
         redirect || published.length === 0
           ? 'Deleted now, not on the next save.'
-          : 'Deleted now, not on the next save. Links to it will stop working.'
-      }
+          : 'Deleted now, not on the next save. Links to it will stop working.',
+        open &&
+          `${one ? 'It is' : `${open.title} is`} open in the editor, which goes to another page${unsaved ? ', and its unsaved changes are lost' : ''}.`,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       tone="danger"
       icon="trash"
       busy={busy}

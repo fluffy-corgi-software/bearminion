@@ -139,6 +139,8 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   })
   /** Set once the editor gave up the page (discard and go), so nothing persists or prompts on the way out. */
   let leaving = false
+  /** The open document is being deleted: a content reload waits for the outcome. */
+  let deletingOpen = false
   let loadSeq = 0
   let listSeq = 0
   let saveInFlight = false
@@ -510,7 +512,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       reloadQueued = true
       return
     }
-    if (saveInFlight) {
+    if (saveInFlight || deletingOpen) {
       reloadQueued = true
       return
     }
@@ -527,6 +529,28 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     navigate(href)
   }
 
+  /**
+   * Deletes the open document with `run`, which says whether it went. Then the editor goes to `href` without asking about
+   * unsaved edits, which the delete dialog said are lost. The reload the delete sets off waits until it is known.
+   */
+  async function deleteOpen(run: () => Promise<boolean>, href: string): Promise<boolean> {
+    deletingOpen = true
+    let deleted = false
+    try {
+      deleted = await run()
+    } finally {
+      deletingOpen = false
+    }
+    if (deleted) {
+      reloadQueued = false
+      discardAndGo(href)
+    } else if (reloadQueued) {
+      reloadQueued = false
+      requestLeave(null)
+    }
+    return deleted
+  }
+
   async function loadGit() {
     const result = await getGit()
     ui.gitState.value = result.ok ? result.value : null
@@ -541,6 +565,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     requestLeave,
     onContentReload,
     discardAndGo,
+    deleteOpen,
     loadGit,
     /** Autosave and the leave prompt apply only while the editor owns the page. */
     isActive: () => ready && !leaving,
