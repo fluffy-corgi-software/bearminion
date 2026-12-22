@@ -1080,6 +1080,30 @@ describe('editor overlay', () => {
     await page.close()
   }, 90_000)
 
+  it('asks before Media deletes an image, and keeps it on Cancel', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    const file = path.join(uploadsDir, 'unused-pixel-1a2b3c4d.png')
+    fs.writeFileSync(file, png)
+    try {
+      await openClean(page, origin)
+      await openScreen(page, 'Media')
+      const media = page.getByRole('main', { name: 'Media' })
+      const remove = media.getByRole('button', { name: 'Delete unused-pixel-1a2b3c4d.png' })
+      await remove.click()
+      const dialog = page.getByRole('alertdialog', { name: 'Delete image' })
+      expect(await dialog.innerText()).toContain('unused-pixel-1a2b3c4d.png')
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      expect(fs.existsSync(file)).toBe(true)
+      await remove.click()
+      await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+      await remove.waitFor({ state: 'detached' })
+      expect(fs.existsSync(file)).toBe(false)
+    } finally {
+      fs.rmSync(file, { force: true })
+      await page.close()
+    }
+  }, 60_000)
+
   it('opens Media, History and Site status with no page errors', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const errors: string[] = []
