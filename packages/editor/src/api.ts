@@ -635,11 +635,18 @@ function withoutKey<T extends object>(value: T, key: string): T {
  * The parsed document at `key`, upgraded to the current version, or undefined when it is missing or cannot be read.
  * `unreadable` collects the keys of the files that are there but told us nothing.
  */
-async function readStoredJson(context: EditorContext, key: string, kind: DocumentKind, unreadable?: string[]): Promise<unknown> {
+async function readStoredJson(
+  context: EditorContext,
+  key: string,
+  kind: DocumentKind,
+  unreadable?: string[],
+  /** The type or taxonomy the migrations of `kind` are registered for. */
+  type?: string,
+): Promise<unknown> {
   try {
     const text = await context.store.read(key)
     if (text === undefined) return undefined
-    const upgraded = context.migrator.upgrade(JSON.parse(text), kind)
+    const upgraded = context.migrator.upgrade(JSON.parse(text), kind, type)
     if (upgraded.ok) return upgraded.value
   } catch (error) {
     if (error instanceof StoreError) throw error
@@ -2703,9 +2710,23 @@ async function storedDocuments(
   }
   for (const type of types.singles) if (!type.builtIn) keys.push([type.key, type.label])
   const found: { name: string; document: Record<string, unknown> }[] = []
-  for (const [key, name] of keys) {
-    const document = await readStoredJson(context, key, 'page', unreadable)
+  const keep = (name: string, document: unknown) => {
     if (typeof document === 'object' && document !== null) found.push({ name, document: document as Record<string, unknown> })
+  }
+  for (const [key, name] of keys) keep(name, await readStoredJson(context, key, 'page', unreadable))
+  // A taxonomy's archive template and its terms have sections and SEO images of their own.
+  for (const taxonomy of taxonomiesOf(context).list) {
+    // Named after the taxonomy: the template's own title is a pattern, such as "{term} articles".
+    const archive = await readStoredJson(context, archiveKey(taxonomy), 'page', unreadable, ARCHIVE_MIGRATION_TYPE)
+    if (typeof archive === 'object' && archive !== null)
+      keep(`${taxonomy.label} archive`, { ...archive, title: `${taxonomy.label} archive` })
+    for (const file of (await context.store.list(taxonomy.dir)) ?? []) {
+      if (!file.endsWith('.json') || /^[._]/.test(file)) continue
+      const term = await readStoredJson(context, `${taxonomy.dir}/${file}`, 'term', unreadable, taxonomy.id)
+      const title = typeof term === 'object' && term !== null && 'title' in term && typeof term.title === 'string' ? term.title : file
+      if (typeof term === 'object' && term !== null)
+        keep(`${taxonomy.label} › ${title}`, { ...term, title: `${taxonomy.label} › ${title}` })
+    }
   }
   return found
 }
@@ -2803,20 +2824,40 @@ function* strings(value: unknown): Generator<string> {
   else if (typeof value === 'object' && value !== null) for (const item of Object.values(value)) yield* strings(item)
 }
 
-/** Where saved content links the video at `url`, named like the image usages: "Home page › Media". */
+/**
+ * Where saved content links the video at `url`, named like the image usages: "Home page › Media". Every language uses
+ * the one video folder, so a video only a German page shows is in use too.
+ */
 async function videoUsages(context: EditorContext, url: string): Promise<string[]> {
-  const labels = Object.fromEntries(Object.values(context.sections).map((definition) => [definition.type, definition.label]))
+  const root = rootOf(context)
+  const labels = Object.fromEntries(Object.values(root.sections).map((definition) => [definition.type, definition.label]))
   const usages: string[] = []
-  const site = await readStoredJson(context, SITE_KEY, 'site')
+  const site = await readStoredJson(root, SITE_KEY, 'site')
   if ([...strings(site)].includes(url)) usages.push('Site settings')
-  for (const { name, document: page } of await storedDocuments(context)) {
-    const title = 'title' in page && typeof page.title === 'string' ? page.title : name
-    const sections = 'sections' in page && Array.isArray(page.sections) ? (page.sections as { type?: string }[]) : []
-    for (const section of sections) {
-      if ([...strings(section)].includes(url)) usages.push(`${title} › ${labels[section.type ?? ''] ?? section.type ?? 'section'}`)
+  const locales = root.locales ?? null
+  for (const code of locales?.list ?? [undefined]) {
+    const scope = code === undefined ? root : contextIn(root, code)
+    const tag = code === undefined || code === locales?.default ? '' : ` (${code})`
+    if (tag !== '') {
+      // Overrides carry no schema version, so they are read as they are.
+      const text = await root.store.read(`site.${code}.json`)
+      let overlay: unknown
+      try {
+        overlay = text === undefined ? undefined : JSON.parse(text)
+      } catch {
+        overlay = undefined
+      }
+      if ([...strings(overlay)].includes(url)) usages.push(`Site settings${tag}`)
     }
-    // A type's own fields sit beside the sections, not in them.
-    if ('fields' in page && [...strings(page.fields)].includes(url)) usages.push(`${title} › fields`)
+    for (const { name, document: page } of await storedDocuments(scope)) {
+      const title = 'title' in page && typeof page.title === 'string' ? page.title : name
+      const sections = 'sections' in page && Array.isArray(page.sections) ? (page.sections as { type?: string }[]) : []
+      for (const section of sections) {
+        if ([...strings(section)].includes(url)) usages.push(`${title} › ${labels[section.type ?? ''] ?? section.type ?? 'section'}${tag}`)
+      }
+      // A type's own fields sit beside the sections, not in them.
+      if ('fields' in page && [...strings(page.fields)].includes(url)) usages.push(`${title} › fields${tag}`)
+    }
   }
   return usages
 }

@@ -614,3 +614,40 @@ describe('the translations of a term', () => {
     expect((body.locales as { path: string | null }[]).map((row) => row.path)).toEqual([null, null])
   })
 })
+
+describe('media used by taxonomies and other languages', () => {
+  it('counts an image in an archive template or a term, and a video on a page in another language', async () => {
+    const context = seed()
+    fs.mkdirSync(context.uploadsDir, { recursive: true })
+    for (const name of ['archive.png', 'term.png']) fs.writeFileSync(path.join(context.uploadsDir, name), 'png')
+    write(context, 'taxonomies/categories/_archive.json', {
+      title: 'A',
+      seo: { ...seo('A'), ogImage: 'src/assets/uploads/archive.png' },
+      sections: [],
+    })
+    write(context, 'taxonomies/tags/family.json', {
+      slug: 'family',
+      title: 'Family',
+      seo: { ...seo('F'), ogImage: 'src/assets/uploads/term.png' },
+    })
+    fs.mkdirSync(context.videosDir, { recursive: true })
+    fs.writeFileSync(path.join(context.videosDir, 'clip.mp4'), 'mp4')
+    write(
+      context,
+      'de/pages/index.json',
+      page('index', 'Start', { sections: [{ id: 'm', type: 'media', props: { video: '/videos/clip.mp4' } }] }),
+    )
+
+    const archive = await call(context, 'DELETE', '/images/archive.png')
+    expect([archive.status, (archive.body as { usages: string[] }).usages]).toEqual([
+      409,
+      ['Categories archive page › social preview image'],
+    ])
+    const term = await call(context, 'DELETE', '/images/term.png')
+    expect([term.status, (term.body as { usages: string[] }).usages]).toEqual([409, ['Tags › Family page › social preview image']])
+    const video = await call(context, 'DELETE', '/videos/clip.mp4')
+    expect([video.status, (video.body as { usages: string[] }).usages]).toEqual([409, ['Start › Media (de)']])
+    expect(fs.readdirSync(context.uploadsDir).sort()).toEqual(['archive.png', 'term.png'])
+    expect(fs.readdirSync(context.videosDir)).toEqual(['clip.mp4'])
+  })
+})
