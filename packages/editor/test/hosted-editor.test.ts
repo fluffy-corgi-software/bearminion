@@ -510,9 +510,14 @@ describe('the editor API behind sign-in', () => {
     expect(page.status).toBe(200)
     const html = await page.text()
     expect(html).toContain('Signed out')
-    expect(html).toContain(`href="${AUTH_PREFIX}/login?returnTo=%2Fblog%3Fpage%3D2"`)
+    expect(html).toContain(`href="${AUTH_PREFIX}/login?prompt=select_account&amp;returnTo=%2Fblog%3Fpage%3D2"`)
     const away = await (await call('GET', `${AUTH_PREFIX}/signed-out?returnTo=${encodeURIComponent('//evil.example')}`)).text()
-    expect(away).toContain(`href="${AUTH_PREFIX}/login?returnTo=%2F"`)
+    expect(away).toContain(`href="${AUTH_PREFIX}/login?prompt=select_account&amp;returnTo=%2F"`)
+    // Signing in from there makes GitHub show its account picker; an ordinary sign-in does not ask for it.
+    const again = new URL((await call('GET', `${AUTH_PREFIX}/login?prompt=select_account&returnTo=%2F`)).headers.get('location') ?? '')
+    expect(again.searchParams.get('prompt')).toBe('select_account')
+    const plain = new URL((await call('GET', `${AUTH_PREFIX}/login?prompt=none`)).headers.get('location') ?? '')
+    expect(plain.searchParams.has('prompt')).toBe(false)
     expect((await call('POST', `${AUTH_PREFIX}/signed-out`)).status).toBe(405)
   })
 

@@ -33,7 +33,7 @@ Both are deployments of the same repository. Editing `admin.example.com/about` e
 | **Read** or **Triage** only, or no access | Sees "no access" after signing in. Nothing is written |
 | Removed from the repository later | Their saves fail at once. Their session ends when GitHub's token is next renewed, within 8 hours |
 
-- **To sign out:** click your login at the bottom of the navigation, then **Sign out**. It ends the session, revokes the token this session used and opens a "Signed out" page with **Sign in again**. The GitHub App stays authorized on your account, so signing in again works, and while you are signed in on github.com it may not ask anything. Signing out of github.com does not sign you out of the editor.
+- **To sign out:** click your login at the bottom of the navigation, then **Sign out**. It ends the session, revokes the token this session used and opens a "Signed out" page with **Sign in again**. The GitHub App stays authorized on your account, so signing in again works: it shows GitHub's account picker, since you stay signed in on github.com. Signing out of github.com does not sign you out of the editor.
 - **To let someone in:** add them as a collaborator with the Write role (Settings → Collaborators on GitHub), and send them the editor's address.
 - **To take access away:** remove them from the repository.
 - **To allow only some of the people who can push**, list their GitHub logins as `allowedLogins` in `src/editor.ts` (see [Settings](#settings)). The list narrows repository access and never widens it.

@@ -363,6 +363,8 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
     authorize.searchParams.set('state', state)
     authorize.searchParams.set('code_challenge', challenge)
     authorize.searchParams.set('code_challenge_method', 'S256')
+    // After Sign out: GitHub shows its account picker instead of signing the person in again without a word.
+    if (url.searchParams.get('prompt') === 'select_account') authorize.searchParams.set('prompt', 'select_account')
     return new Response(null, {
       status: 302,
       headers: {
@@ -470,9 +472,9 @@ export function createHostedAuth(options: HostedAuthOptions): HostedAuth {
       return page(
         200,
         'Signed out',
-        'You are signed out of the editor. GitHub keeps you signed in on github.com, so signing in again may not ask anything.',
+        'You are signed out of the editor. You stay signed in on github.com: signing in again shows which GitHub account to use.',
         {},
-        { href: `${AUTH_PREFIX}/login?returnTo=${encodeURIComponent(returnTo)}`, label: 'Sign in again' },
+        { href: `${AUTH_PREFIX}/login?prompt=select_account&returnTo=${encodeURIComponent(returnTo)}`, label: 'Sign in again' },
       )
     }
 
