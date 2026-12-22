@@ -98,7 +98,7 @@ The left column has four groups, and a fifth, **Taxonomies**, on a site that dec
 | Settings | **Site**, **Design**, **SEO**, **[Redirects](#redirects)** |
 | Developer | **[Site status](#site-status)** |
 
-An item opens its [full-screen view](#full-screen-views) over the page. On the page, the content type of the open document is highlighted. **Collapse** at the bottom (Ctrl+\\ or Cmd+\\) turns the column into an icon rail with a tooltip on each icon. The choice is kept in `localStorage` as `bearminion:shell-nav-open`. In the [online editor](hosted-editor.md), the GitHub login of the person signed in sits above Collapse (its first letter in the rail); a click opens **Sign out**, which asks first when there are unsaved changes and discards them.
+An item opens its [full-screen view](#full-screen-views) over the page. On the page, the content type of the open document is highlighted. **Collapse** at the bottom (Ctrl+\\ or Cmd+\\) turns the column into an icon rail with a tooltip on each icon. The choice is kept in `localStorage` as `bearminion:shell-nav-open`. In the [online editor](hosted-editor.md), the GitHub login of the person signed in sits above Collapse (its first letter in the rail); a click opens **Sign out**, which asks first when there are unsaved changes and discards them. It signs you out of the editor, not of github.com: see [signing out](hosted-editor.md#who-can-edit) for shared computers.
 
 ### The top bar
 

@@ -31,7 +31,7 @@ Edit a blog post's title and excerpt on the page, delete the page you are on, an
 **Forms and the hosted editor**
 
 - **A post from a page without JavaScript can no longer be sent on to another site.** An address on your own host starting with `//` became the address of another one in the redirect.
-- **Sign out from the editor:** your GitHub login sits above Collapse in the navigation, and a click on it opens **Sign out**. It asks first when there are unsaved changes. Signing out revokes your GitHub token, so a copied cookie stops working on GitHub too, and never fails on GitHub's answer.
+- **Sign out from the editor:** your GitHub login sits above Collapse in the navigation, and a click on it opens **Sign out**. It asks first when there are unsaved changes. Signing out revokes your GitHub token, so a copied cookie stops working on GitHub too, and never fails on GitHub's answer. It then opens a "Signed out" page: you are still signed in on github.com, so on a shared computer use its **Sign out of GitHub too**, or the next person can sign in to the editor as you. **Sign in again** shows GitHub's account picker.
 - **A failed sign-in says why:** GitHub refused the app, the code expired, or GitHub could not be reached. GitHub's error code goes to the server log, never the secret.
 
 **Development**
