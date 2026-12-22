@@ -3223,6 +3223,13 @@ details[open] > summary .bm-chevron {
   font-weight: 500;
   color: var(--bm-label);
 }
+.bm-contrast-flag {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--warn-ink);
+  cursor: help;
+}
 .bm-override-label .bm-meta-tag {
   font-size: 10px;
 }

@@ -270,8 +270,28 @@ export interface ContrastCheck {
   mode: 'light' | 'dark'
   tone: ToneName
   pair: string
+  /** The color read, and the one behind it. */
+  text: OverrideToken
+  background: OverrideToken
   ratio: number
   ok: boolean
+}
+
+/**
+ * The pairs below 4.5:1 in one mode and tone, under each color they are made of: a text color has its pair, a
+ * background every pair on it. Empty where nothing fails, and for the tones that are not checked (dark brand).
+ */
+export function contrastIssues(
+  checks: readonly ContrastCheck[],
+  mode: 'light' | 'dark',
+  tone: ToneName,
+): Partial<Record<OverrideToken, ContrastCheck[]>> {
+  const issues: Partial<Record<OverrideToken, ContrastCheck[]>> = {}
+  for (const check of checks) {
+    if (check.ok || check.mode !== mode || check.tone !== tone) continue
+    for (const token of [check.text, check.background]) issues[token] = [...(issues[token] ?? []), check]
+  }
+  return issues
 }
 
 /** Text pairs a visitor reads: text on its background, label on the accent fill, link on its background. */
@@ -282,15 +302,15 @@ export function contrastChecks(colors: ThemeColors | undefined): ContrastCheck[]
     const tones: ToneName[] = mode === 'light' ? ['base', 'subtle', 'inverse', 'brand'] : ['base', 'subtle', 'inverse']
     for (const tone of tones) {
       const t = palette[tone]
-      const pairs: [string, Token, Token][] = [
-        ['Text', t.fg, t.bg],
-        ['Muted text', t.muted, t.bg],
-        ['Link', t.link, t.bg],
-        ['Button label', t.on, t.accent],
+      const pairs: [string, OverrideToken, OverrideToken][] = [
+        ['Text', 'fg', 'bg'],
+        ['Muted text', 'muted', 'bg'],
+        ['Link', 'link', 'bg'],
+        ['Button label', 'on', 'accent'],
       ]
-      for (const [pair, a, b] of pairs) {
-        const ratio = contrastRatio(a, b)
-        checks.push({ mode, tone, pair, ratio, ok: ratio >= TEXT_CONTRAST })
+      for (const [pair, text, background] of pairs) {
+        const ratio = contrastRatio(t[text], t[background])
+        checks.push({ mode, tone, pair, text, background, ratio, ok: ratio >= TEXT_CONTRAST })
       }
     }
   }

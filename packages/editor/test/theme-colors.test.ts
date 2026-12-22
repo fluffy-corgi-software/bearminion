@@ -3,6 +3,7 @@ import { siteSchema } from './starter.js'
 import {
   HEX_COLOR,
   contrastChecks,
+  contrastIssues,
   contrastRatio,
   derivePalette,
   hasThemeColors,
@@ -105,5 +106,18 @@ describe('theme colors', () => {
     expect(tokenToHex(derivePalette({ tones, customTones: false }, 'dark').base.bg)).not.toBe('#101820')
     expect(hasThemeColors({ tones, customTones: false })).toBe(false)
     expect(themeCss({ tones, customTones: false })).toBe('')
+  })
+})
+
+describe('contrast issues per color', () => {
+  it('puts a failing pair under its text color and its background, for the mode and tone asked', () => {
+    const colors = { tones: { light: { base: { muted: '#b0b0b0', on: '#777777', accent: '#888888' } } } }
+    const issues = contrastIssues(contrastChecks(colors), 'light', 'base')
+    expect(Object.keys(issues).sort()).toEqual(['accent', 'bg', 'muted', 'on'])
+    expect(issues.muted?.map((check) => check.pair)).toEqual(['Muted text'])
+    expect(issues.bg?.map((check) => check.pair)).toEqual(['Muted text'])
+    expect(issues.on?.[0]?.ratio).toBeLessThan(4.5)
+    expect(contrastIssues(contrastChecks(colors), 'dark', 'base')).toEqual({})
+    expect(contrastIssues(contrastChecks(undefined), 'light', 'base')).toEqual({})
   })
 })
