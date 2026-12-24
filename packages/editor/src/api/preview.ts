@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { HandleMeta } from '../api.js'
+import type { HandleMeta } from './router.js'
 import { createEntrySchema } from '../content-types.js'
 import type { EditorContext } from '../editor-context.js'
 import { withoutOrphanSections } from '../page.js'
