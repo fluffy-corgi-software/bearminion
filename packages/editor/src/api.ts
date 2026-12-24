@@ -63,6 +63,7 @@ import { imageFields } from './section-fields.js'
 import type { Wireframe } from './wireframe.js'
 import { JSON_BODY_LIMIT, isLocalRequest, isSameOriginRequest, readSlug } from './request-guards.js'
 import { formatBytes, type UploadRules } from './upload-rules.js'
+import { nextSectionId, type SectionDraft } from './draft.js'
 import { projectId } from './draft-store.js'
 import { fieldIssues, validateEditorPage, validateSite, type FieldIssue } from './validate.js'
 import { assetRefs, describePageRef, describeSiteRef, missingAssetIssues } from './asset-paths.js'
@@ -1464,6 +1465,7 @@ function describeTypes(context: EditorContext) {
       ...shared(type),
       path: at(context, entryPath(type, '{slug}')),
       builtIn: isPages(type),
+      ...(type.template ? { template: type.template } : {}),
       sort: type.sort,
       listing: type.listing ? { ...type.listing, path: at(context, listingPath(type)) } : null,
       rename: entryRules(context, type).rename,
@@ -2970,27 +2972,21 @@ const renameSchema = z
     }
   })
 
-function pageFromSection(
-  slug: string,
-  title: string,
-  seo: { title: string; description: string; noindex: boolean; nofollow: boolean },
-  definition: SectionRegistry[string],
-): unknown {
-  const section: Record<string, unknown> = {
-    id: sectionId(definition.type),
-    type: definition.type,
-    props: structuredClone(definition.defaults),
+/** New sections of these types, each with its catalogue defaults and an id of its own. */
+function startingSections(definitions: readonly SectionRegistry[string][]): SectionDraft[] {
+  const sections: SectionDraft[] = []
+  for (const definition of definitions) {
+    const variant = definition.options.find((option) => option.name === 'variant')
+    const tone = definition.options.find((option) => option.name === 'tone')
+    sections.push({
+      id: nextSectionId(sections, definition.type),
+      type: definition.type,
+      props: structuredClone(definition.defaults) as Record<string, unknown>,
+      ...(variant?.type === 'enum' ? { variant: variant.default } : {}),
+      ...(tone?.type === 'enum' ? { tone: tone.default } : {}),
+    })
   }
-  const variant = definition.options.find((option) => option.name === 'variant')
-  const tone = definition.options.find((option) => option.name === 'tone')
-  if (variant?.type === 'enum') section.variant = variant.default
-  if (tone?.type === 'enum') section.tone = tone.default
-  return {
-    slug,
-    title,
-    seo,
-    sections: [section],
-  }
+  return sections
 }
 
 function draftPage(
@@ -3007,13 +3003,18 @@ function draftPage(
   // afterwards. What the body sends wins; the type's schema still has the last word.
   const fields = type.fields || input.fields ? { fields: { ...(type.fields ? starterFields(type.fields) : {}), ...input.fields } } : {}
   const allowed = (name: string): boolean => type.sections === null || type.sections.includes(name)
-  const drafted = (definition: SectionRegistry[string]) => ({
-    ...(pageFromSection(slug, input.title, seo, definition) as object),
+  const drafted = (...definitions: SectionRegistry[string][]) => ({
+    slug,
+    title: input.title,
+    seo,
+    sections: startingSections(definitions),
     ...status,
     ...fields,
   })
 
   if (input.template === undefined) {
+    // The names were checked against the registry when the content model loaded.
+    if (type.template) return { page: drafted(...type.template.flatMap((name) => registry[name] ?? [])) }
     const definition =
       (registry.hero && allowed('hero') ? registry.hero : undefined) ?? Object.values(registry).find((item) => allowed(item.type))
     if (!definition) {
@@ -3077,11 +3078,6 @@ function starterFields(schema: z.ZodObject): Record<string, unknown> {
     else if (described.type === 'array') starter[field.name] = []
   }
   return starter
-}
-
-function sectionId(type: string): string {
-  const cleaned = type.replace(/[^A-Za-z0-9_-]+/g, '')
-  return cleaned || 'section'
 }
 
 async function loadStoredPages(

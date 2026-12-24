@@ -59,6 +59,8 @@ export interface ContentTypeInfo {
   fields: { name: string; required: boolean; schema: Record<string, unknown> | null; readOnly: boolean }[] | null
   /** The section types a document of this type may use, or null for all of them. */
   sections: string[] | null
+  /** Multi types that declare one: the section types a new entry starts with. */
+  template?: string[]
   /** Multi types only. Null keeps the order of the files. */
   sort?: { by: string; order: 'asc' | 'desc' } | null
   /** Multi types only. */

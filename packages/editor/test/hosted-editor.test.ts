@@ -937,3 +937,22 @@ describe('the overlay', () => {
     expect(await (await editor.inject(new Request(`${ORIGIN}/`), html)).text()).toBe('<body></body>')
   })
 })
+
+describe('a content type with a template', () => {
+  it.each([['direct'], ['pr']] as const)('starts a new entry with its sections in %s mode', async (mode) => {
+    const { call, signIn, github, same } = world({
+      model: { types: { blog: multi({ template: ['hero', 'text'] }) } },
+      store: { mode },
+    })
+    const { session } = await signIn('tok-ann')
+    const created = await call('POST', `${API_PREFIX}/types/blog/entries`, {
+      cookie: session ?? '',
+      headers: same,
+      body: { slug: 'opening', title: 'Opening' },
+    })
+    expect(created.status).toBe(201)
+    const file = github.text('content/blog/opening.json', mode === 'pr' ? 'bearminion/blog-opening' : undefined)
+    const types = (JSON.parse(file ?? '{}') as { sections: { type: string }[] }).sections.map((section) => section.type)
+    expect(types).toEqual(['hero', 'text'])
+  })
+})

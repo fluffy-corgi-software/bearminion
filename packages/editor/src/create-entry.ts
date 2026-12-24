@@ -10,7 +10,7 @@ export const createEntryBodySchema = z
   .object({
     slug: z.string(),
     title: z.string(),
-    /** A section type to start with, or the slug of an entry to copy. */
+    /** A section type to start with, or the slug of an entry to copy. Absent: the type's own template, or one Hero. */
     template: z.string().min(1).optional(),
     /** The entry's own fields, for a type that declares them. */
     fields: z.record(z.string(), z.unknown()).optional(),
