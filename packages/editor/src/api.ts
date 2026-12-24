@@ -12,6 +12,7 @@ import {
   tagIssues,
   validation,
 } from './api/body.js'
+import { at, contextIn, entryRoute, entryScope, isPages, noun, rootOf, scoped, taxonomiesOf, typeIn, typesOf } from './api/context.js'
 import { assetRefs, describePageRef, describeSiteRef, isAssetPath, missingAssetIssues, replaceAssetInJson } from './asset-paths.js'
 import {
   type Collection,
@@ -38,11 +39,8 @@ import {
   listingPath,
   type MultiType,
   NOT_FOUND_SLUG,
-  PAGES_TYPE,
   PAGINATION_SEGMENT,
   reservedSlugs,
-  type ResolvedTypes,
-  resolveTypes,
   type SingleType,
   sortEntries,
 } from './content-types.js'
@@ -91,8 +89,6 @@ import {
   archiveKey,
   createTermSchema,
   type ResolvedBinding,
-  type ResolvedTaxonomies,
-  resolveTaxonomies,
   TaxonomiesError,
   type Taxonomy,
   type Term,
@@ -135,38 +131,6 @@ interface StoredPage {
   fileName: string
   page: Entry
 }
-
-/** The site's content types. A context built by hand without them has the built-in ones. */
-const typesOf = (context: EditorContext): ResolvedTypes => context.types ?? resolveTypes({})
-
-const isPages = (type: MultiType): boolean => type.id === PAGES_TYPE
-
-/** The site's taxonomies. A context built by hand without them has none. */
-const taxonomiesOf = (context: EditorContext): ResolvedTaxonomies => context.taxonomies ?? resolveTaxonomies({})
-
-/** The address of `path` in the locale the request edits: `/about`, or `/de/about`. */
-const at = (context: EditorContext, path: string): string => localePath(context.locales ?? null, context.locale, path)
-
-/** The default locale's context: the one that reads `site.json` and every locale's files by their full keys. */
-const rootOf = (context: EditorContext): EditorContext => context.defaultContext ?? context
-
-/** The context that edits `code`, from any context of the same site. */
-function contextIn(context: EditorContext, code: string): EditorContext {
-  const root = rootOf(context)
-  return code === root.locales?.default ? root : localeContext(root, code)
-}
-
-/** `type` with the addresses of `code`: its path, listing and archives there. */
-function typeIn<TType extends ContentType>(context: EditorContext, code: string, type: TType): TType {
-  return (typesOf(contextIn(context, code)).get(type.id) as TType | undefined) ?? type
-}
-
-const noun = (type: MultiType): string => (isPages(type) ? 'page' : 'entry')
-
-/** The pull-request scope of one entry. Pages keep `page:<slug>`, so pull requests opened before types existed still match. */
-const entryScope = (type: MultiType, slug: string): string => (isPages(type) ? `page:${slug}` : `${type.id}:${slug}`)
-
-const entryRoute = (type: MultiType, slug: string): string => (isPages(type) ? `/pages/${slug}` : `/types/${type.id}/entries/${slug}`)
 
 /** Rename and delete locks. The `pages` option of `bearminion()` rules pages; other types carry their own. */
 function entryRules(context: EditorContext, type: MultiType): { rename: boolean; delete: boolean } {
@@ -497,15 +461,6 @@ async function getForms(context: EditorContext): Promise<Response> {
 function relativeTo(root: string, file: string): string {
   const prefix = root.endsWith('/') || root.endsWith('\\') ? root : `${root}/`
   return file.startsWith(prefix) ? file.slice(prefix.length).replaceAll('\\', '/') : file
-}
-
-/**
- * The context for editing one entry. A store that keeps each entry's pending edits apart (`githubStore` in `pr` mode)
- * hands out a view of its own; every other store is used as it is.
- */
-function scoped(context: EditorContext, scope: string): EditorContext {
-  const store = context.store.scoped?.(scope)
-  return store ? { ...context, store } : context
 }
 
 async function getSchema(context: EditorContext): Promise<Response> {
