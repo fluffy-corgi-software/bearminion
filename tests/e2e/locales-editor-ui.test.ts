@@ -137,4 +137,28 @@ describe('locales in the editor UI', () => {
     expect(site.readJson('content/de/pages/kontakt.json')).toMatchObject({ status: 'draft', title: 'Kontakt' })
     await next.close()
   }, 60_000)
+
+  it('keeps an alt text per language for one image, and gives each page the one of its language', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    // From the German side: the window has every language all the same.
+    await openClean(page, origin, '/de')
+    await nav(page).getByRole('button', { name: 'Media', exact: true }).click()
+    await page.getByRole('button', { name: 'Details of hero.png' }).click()
+    const window = page.getByRole('dialog', { name: 'hero.png' })
+    await window.getByRole('textbox', { name: 'Alt text, English' }).fill('An editor')
+    expect(await window.innerText()).toContain('Also use it in the 1 place')
+    await window.getByRole('textbox', { name: 'Alt text, Deutsch' }).fill('Ein Editor')
+    expect(await window.innerText()).toContain('Also use it in the 2 places')
+    if (process.env.BM_SHOT) await page.screenshot({ path: process.env.BM_SHOT })
+    await window.getByRole('button', { name: 'Save alt text' }).click()
+    const heroAlt = (key: string) =>
+      (site.readJson(key) as { sections: { props: { image?: { alt: string } } }[] }).sections.find((section) => section.props.image)?.props
+        .image?.alt
+    await expect.poll(() => heroAlt('content/de/pages/index.json'), { timeout: 20_000 }).toBe('Ein Editor')
+    expect(heroAlt('content/pages/index.json')).toBe('An editor')
+    const src = 'src/assets/uploads/hero.png'
+    expect(site.readJson('content/media.json')).toEqual({ images: { [src]: { alt: 'An editor' } } })
+    expect(site.readJson('content/media.de.json')).toEqual({ images: { [src]: { alt: 'Ein Editor' } } })
+    await page.close()
+  }, 60_000)
 })
