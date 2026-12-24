@@ -1000,10 +1000,41 @@ describe('replacing an image everywhere', () => {
     expect(github.text('content/pages/about.json')).toBe(pageWith('about'))
     expect(github.text('content/pages/about.json', 'bearminion/media')).toBe(swapped('about'))
     expect(github.text('content/de/pages/kontakt.json', 'bearminion/media')).toBe(swapped('kontakt'))
-    expect(github.pulls.map((pull) => [pull.head, pull.title])).toEqual([['bearminion/media', 'Replace images']])
+    expect(github.pulls.map((pull) => [pull.head, pull.title])).toEqual([['bearminion/media', 'Edit images']])
     // The branch already shows the new image, so the way back reads from there and lands in the same pull request.
     expect((await api('POST', '/images/replace', { from: to, to: from })).status).toBe(200)
     expect(github.pulls).toHaveLength(1)
     expect(github.text('content/pages/about.json', 'bearminion/media')).toBe(pageWith('about'))
+  })
+})
+
+describe('the image library’s alt texts', () => {
+  const src = 'src/assets/uploads/bear-1a2b3c4d.png'
+  const page = JSON.stringify({
+    slug: 'about',
+    title: 'About',
+    seo: { title: 'About', description: '', noindex: false, nofollow: false },
+    sections: [{ id: 'hero', type: 'hero', variant: 'split', props: { heading: 'Hello', image: { src, alt: '' } } }],
+  })
+
+  it.each([['direct'], ['pr']] as const)('are saved with the pages that use them, in one commit in %s mode', async (mode) => {
+    const { call, signIn, github, same } = world({ store: { mode } })
+    github.push({ [src]: 'bear', 'content/pages/about.json': page })
+    const { session } = await signIn('tok-ann')
+    const options = { cookie: session ?? '', headers: same }
+    const commits = github.commits.length
+    const saved = await call('PUT', `${API_PREFIX}/images/bear-1a2b3c4d.png`, { ...options, body: { alt: 'A bear', apply: true } })
+    expect(saved.status, await saved.clone().text()).toBe(200)
+    expect(github.commits.length - commits).toBe(1)
+    const branch = mode === 'pr' ? 'bearminion/media' : undefined
+    expect(JSON.parse(github.text('content/media.json', branch) ?? '')).toEqual({ images: { [src]: { alt: 'A bear' } } })
+    expect(github.text('content/pages/about.json', branch)).toContain('"alt": "A bear"')
+    if (mode === 'pr') {
+      expect(github.text('content/pages/about.json')).toBe(page)
+      expect(github.pulls.map((pull) => [pull.head, pull.title])).toEqual([['bearminion/media', 'Edit images']])
+    }
+    // The library shows its own text at once, before a pull request is merged too.
+    const listed = (await (await call('GET', `${API_PREFIX}/images`, options)).json()) as { images: { path: string; alt?: string }[] }
+    expect(listed.images.find((image) => image.path === src)?.alt).toBe('A bear')
   })
 })

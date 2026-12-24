@@ -139,6 +139,9 @@ const PARALLEL_READS = 12
 /** Scopes without an entry part that another language suffixes with its code: `site:de`, `edits:de`, `translations:de`. */
 const LOCALIZED_SCOPES = new Set(['site', 'edits', 'translations'])
 
+/** What the image library knows about its images, in one language or another. */
+const MEDIA_FILE = /^media(?:\.[a-z0-9-]+)?\.json$/
+
 export function githubStore(options: GithubStoreOptions): ContentStore {
   const match = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(options.repo)
   if (!match) throw new Error(`githubStore(): repo must be "owner/name", got "${options.repo}".`)
@@ -542,6 +545,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
         .map((file) => {
           if (file.key === 'site.json') return 'site'
           if (file.key === 'redirects.json') return 'redirects'
+          if (file.key && MEDIA_FILE.test(file.key)) return 'media'
           const page = file.key ? /^pages\/([^/]+)\.json$/.exec(file.key) : null
           return page?.[1] ? scopeKey({ kind: 'page', slug: page[1] }) : 'edits'
         }),
@@ -823,8 +827,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
             : collectionId !== undefined && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(collectionId) && LOCALIZED_SCOPES.has(head ?? '')
               ? `${head} (${collectionId})`
               : scope.replace(':', ': ')
-    const title =
-      head === 'edits' ? editsTitle(change, collectionId) : head === 'media' && !collectionId ? 'Replace images' : `Edit ${kind}`
+    const title = head === 'edits' ? editsTitle(change, collectionId) : head === 'media' && !collectionId ? 'Edit images' : `Edit ${kind}`
     const files = [...change.written.map((path) => `- ${path}`), ...change.removed.map((path) => `- ${path} (removed)`)].join('\n')
     const text = options.pullRequest?.({ scope, ...change }) ?? {
       title,
@@ -832,7 +835,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
         head === 'edits'
           ? 'Later saves from the editor are added to this pull request.'
           : head === 'media' && !collectionId
-            ? 'Images replaced later are added to this pull request.'
+            ? 'Later changes to images are added to this pull request.'
             : 'Later saves of the same entry are added to this pull request.'
       }`,
     }

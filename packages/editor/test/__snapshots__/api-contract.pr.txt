@@ -122,7 +122,7 @@ GET /images?locale=fr
   {"error":"unknown_locale","message":"\"fr\" is not one of the site's locales: en, de."}
 GET /images?usage=1
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","usages":["Home page › Hero"]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","usages":[]}],"limits":{"maxBytes":2000,"convert":null}}
+  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","usages":["Home page › Hero"],"uses":[{"where":"Home page › Hero","path":"/","locale":"en","alt":"Photo"}]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","usages":[],"uses":[]}],"limits":{"maxBytes":2000,"convert":null}}
 GET /site/
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
@@ -960,7 +960,7 @@ POST /images/replace {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/a
   {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/assets/uploads/spare-1a2b3c4d.png","usages":["Home page › Hero"],"files":["pages/index.json"]}
 GET /images?usage=1
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"images":[{"filename":"new-photo-<random>.png","path":"src/assets/uploads/new-photo-<random>.png","usages":[]},{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","usages":["Home page › Hero"]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","usages":[]}],"limits":{"maxBytes":2000,"convert":null}}
+  {"images":[{"filename":"new-photo-<random>.png","path":"src/assets/uploads/new-photo-<random>.png","usages":[],"uses":[]},{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","usages":["Home page › Hero"],"uses":[{"where":"Home page › Hero","path":"/","locale":"en","alt":"Photo"}]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","usages":[],"uses":[]}],"limits":{"maxBytes":2000,"convert":null}}
 DELETE /images/spare-1a2b3c4d.png
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"deleted":true,"filename":"spare-1a2b3c4d.png"}
@@ -1240,8 +1240,8 @@ PATCH /images/replace
   405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: POST."}
 PATCH /images/photo.png
-  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+  405 | allow: PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: PUT, DELETE."}
 PATCH /videos
   405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: GET, POST."}
@@ -1684,17 +1684,17 @@ PATCH /collections/journal/entries/Bad_Slug
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
 GET /images/..%2Fsite.json
-  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+  405 | allow: PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: PUT, DELETE."}
 PATCH /images/..%2Fsite.json
-  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+  405 | allow: PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: PUT, DELETE."}
 GET /images/%E0%A4%A
-  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+  405 | allow: PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: PUT, DELETE."}
 PATCH /images/%E0%A4%A
-  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+  405 | allow: PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: PUT, DELETE."}
 GET /videos/%E0%A4%A
   405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: DELETE."}
@@ -1720,7 +1720,7 @@ GET /redirects
   {"redirects":[{"from":"/old","to":"/contact"}],"issues":[]}
 GET /images?usage=1
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","usages":["Home page › Hero"]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","usages":[]}],"limits":{"maxBytes":2000,"convert":null}}
+  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","usages":["Home page › Hero"],"uses":[{"where":"Home page › Hero","path":"/","locale":"en","alt":"Photo"}]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","usages":[],"uses":[]}],"limits":{"maxBytes":2000,"convert":null}}
 GET /document?path=/contact
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"type":"pages","kind":"entry","slug":"contact","document":{"slug":"contact","title":"Contact us","translation":"contact","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
@@ -1774,7 +1774,7 @@ GET /site?locale=de
   {"name":"Put de","url":"https://demo.example","lang":"de","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
 GET /images?usage=1
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","usages":["Home page › Hero"]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","usages":[]}],"limits":{"maxBytes":2000,"convert":null}}
+  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","usages":["Home page › Hero"],"uses":[{"where":"Home page › Hero","path":"/","locale":"en","alt":"Photo"}]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","usages":[],"uses":[]}],"limits":{"maxBytes":2000,"convert":null}}
 DELETE /pages/team?redirect=/contact
   422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"redirects.json is not valid JSON."}
@@ -3039,8 +3039,8 @@ GET /site
   },
   {
    "head": "bearminion/media",
-   "title": "Replace images",
-   "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/pages/index.json\n\nImages replaced later are added to this pull request.",
+   "title": "Edit images",
+   "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/pages/index.json\n\nLater changes to images are added to this pull request.",
    "labels": [
     "bearminion"
    ]

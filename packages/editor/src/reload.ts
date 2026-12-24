@@ -94,9 +94,13 @@ export function dropEarlyReloadAfterSave(server: ViteDevServer): { saving: () =>
   }
 }
 
+/** What the image library knows about its images. Only the editor reads it: no page shows it, so none has to reload. */
+const LIBRARY_FILE = /^media(?:\.[a-z0-9-]+)?\.json$/
+
 export function shouldReload(roots: readonly string[], file: string): boolean {
   const resolved = path.resolve(file)
   if (!roots.some((root) => isInside(root, resolved))) return false
+  if (LIBRARY_FILE.test(path.basename(resolved)) && roots.includes(path.dirname(resolved))) return false
   return RELOAD_EXTENSIONS.has(path.extname(resolved).toLowerCase())
 }
 

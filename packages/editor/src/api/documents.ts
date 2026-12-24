@@ -34,8 +34,8 @@ export interface StoredPage {
   page: Entry
 }
 
-/** A locale's site overrides and the redirects. They are written as they are: no schema version. */
-const UNVERSIONED_KEY = /^(?:site\.[a-z0-9-]+|redirects)\.json$/
+/** A locale's site overrides, the redirects and the image library. They are written as they are: no schema version. */
+const UNVERSIONED_KEY = /^(?:site\.[a-z0-9-]+|redirects|media(?:\.[a-z0-9-]+)?)\.json$/
 
 export function withoutKey<T extends object>(value: T, key: string): T {
   const { [key]: _dropped, ...rest } = value as Record<string, unknown>

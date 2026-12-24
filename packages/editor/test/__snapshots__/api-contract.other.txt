@@ -21,7 +21,7 @@ GET /pages
 GET /pages?locale=de
   400 {"error":"unknown_locale","message":"\"de\" is not one of the site's locales."}
 GET /images?usage=1
-  200 {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home page › Hero"]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":[]}],"limits":{"maxBytes":2000,"convert":null}}
+  200 {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home page › Hero"],"uses":[{"where":"Home page › Hero","path":"/","alt":"Photo"}]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":[],"uses":[]}],"limits":{"maxBytes":2000,"convert":null}}
 POST /pages/contact/rename
   409 {"error":"operation_locked","message":"Renaming pages is turned off for this site (pages.rename in the bearminion() options)."}
 DELETE /pages/contact
