@@ -36,15 +36,16 @@ Run these in your site's folder.
    npx bearminion status
    ```
 
-   It compares every file of your sections, and the shared files they import (atoms, molecules, `src/lib`), with the release you just installed. It writes nothing. Each file is `current`, `outdated` (you did not change it, the release did), `missing` (new in this release), `edited` (you changed it, the release did not), `conflict` (both changed it) or `differs` (it is not this release's, and the site has no lock file to say who changed it). The full list is in [The command line](cli.md#see-what-is-out-of-date).
+   It compares every file of your sections, and the starter's files that belong to no section (layouts, header, footer, page routes, `src/lib`, `global.css`), with the release you just installed. It writes nothing. Each file is `current`, `outdated` (you did not change it, the release did), `missing` (new in this release, and your site needs it), `edited` (you changed it, the release did not), `conflict` (both changed it) or `differs` (it is not this release's, and the site has no lock file to say who changed it). The full list is in [The command line](cli.md#see-what-is-out-of-date).
 
-4. **Bring them up to date** with the command `status` prints on its last line, for example:
+4. **Bring them up to date** with the commands `status` prints at the end, for example:
 
    ```sh
-   npx bearminion add features hero media text-image
+   npx bearminion add features hero media text-image   # sections
+   npx bearminion add site-files                       # everything outside the sections
    ```
 
-   It writes the missing files, replaces the outdated ones and leaves everything else alone. If it lists npm packages a section now needs, run the install command it prints, or pass `--install`.
+   They write the missing files, replace the outdated ones and leave everything else alone. If one lists npm packages the files now need, run the install command it prints, or pass `--install`.
 
 5. **Look at the files you changed.** A section with a `conflict` or `differs` file is left out of that command, because `add` would stop on it:
 
@@ -54,6 +55,15 @@ Run these in your site's folder.
    ```
 
    Merge the release's change into your file by hand when you want to keep your edits.
+
+   `add site-files` stops on such a file too, before it writes anything. `--skip-changed` updates all the others and leaves yours to merge:
+
+   ```sh
+   npx bearminion add site-files --diff --dry-run   # what the release changed in the files you changed
+   npx bearminion add site-files --skip-changed     # update the rest
+   ```
+
+   The updated files may rely on a change in the one you skipped, so merge it before you build. `status` goes on listing a merged file, because it is not the release's copy.
 
 6. **Check and commit**:
 
@@ -66,14 +76,18 @@ Run these in your site's folder.
 
 ## What the commands do not update
 
-`status` and `add` handle sections and every file a section imports. A few files belong to no section:
+`add site-files` covers every file the starter ships under `src/`, except the ones that are yours from the start. No command replaces these, and `status` does not list them:
 
-| Files | How to update them |
+| Files | |
 | --- | --- |
-| `src/pages/[...slug].astro`, `src/pages/404.astro`, `src/env.d.ts`, `src/components/seo/Seo.astro` | With the [online editor](hosted-editor.md): `npx bearminion add hosted` updates them along with the other files the editor needs. Without it: copy them from the starter ([`templates/default/src`](https://github.com/fluffy-corgi-software/bearminion/tree/main/templates/default/src)) when the release notes name them |
-| The route files for [content types](content-types.md) (sites made before 1.21) | `npx bearminion add type --files-only` |
-| `astro.config.ts`, `src/components/sections/definitions.ts`, `src/lib/content-model.ts`, your own sections | Never touched. They are yours; the release notes say when one needs a new line |
+| `src/lib/content-model.ts`, `src/lib/types/`, `src/lib/taxonomies/`, `src/components/organisms/site-definition.ts` | What your site declares. `add type`, `add taxonomy` and `add locale` add lines to them and never replace them |
+| `src/components/sections/definitions.ts`, your own sections | Yours |
+| `src/i18n/` other than `en.json`, `src/assets/uploads/` | Your translations of the theme's texts, and your images |
+| `src/dev/`, Storybook's `*.stories.ts` | Tools for working on the starter; your pages do not use them |
+| `astro.config.ts`, `package.json` and everything else outside `src/` | Yours. The release notes say when one needs a new line. `vercel.ts` is updated by `npx bearminion add redirects` |
 | `content/` | Nothing to do. When a release changes the content format, the site reads old files as they are and the editor rewrites each one in the new format the next time it saves it (see [Content files](content.md)) |
+
+A starter file you deleted stays deleted: `status` calls a file missing only when another file in your site uses it.
 
 The release notes in [`CHANGELOG.md`](https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md) say which files a release changed.
 

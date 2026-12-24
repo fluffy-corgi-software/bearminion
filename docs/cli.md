@@ -1,6 +1,6 @@
 ---
 title: The command line
-description: "npx bearminion add copies sections into your site with the files they need and never touches a file you changed; status shows what is out of date; check form finds what keeps the Contact form from working; sync lists your section directories; and how releases are numbered."
+description: "npx bearminion add copies sections into your site with the files they need and never touches a file you changed; add site-files updates the files outside the sections; status shows what is out of date; check form finds what keeps the Contact form from working; sync lists your section directories; and how releases are numbered."
 ---
 
 `bearminion` ships a command line next to the library. It adds sections to a site that was created earlier, tells you which of a site's files differ from the installed release, and adds a form handler, and keeps the list of a site's sections in step with its directories. It runs in the folder of your site (or with `--cwd`) and needs nothing but the `bearminion` package you already have.
@@ -194,6 +194,27 @@ First it brings the starter's files that draw archive and entry pages up to this
 
 `--dry-run`, `-y`, `--overwrite`, `--diff`, `--json` and `--cwd` work as for sections.
 
+## Update the site files
+
+The layouts, the header and footer, the page routes, `src/lib` and `global.css` belong to no section. When a release changes one of them, this brings your site's copy up to it:
+
+```sh
+npx bearminion add site-files                    # update the ones you never changed
+npx bearminion add site-files --dry-run          # show what would be written, write nothing
+npx bearminion add site-files --skip-changed     # leave the files you both changed, update the rest
+```
+
+| It says | Because | What it does |
+| --- | --- | --- |
+| `update` | The file is an earlier release's and you did not change it | Replaces it |
+| `create` | The file is new, and a file of your site needs it | Writes it |
+| `keep` | You changed it, and this release has nothing newer | Leaves it, also with `--overwrite` |
+| `conflict` | You and the release both changed it, or there is no lock file to say who did | Stops. Nothing is written |
+
+`--diff` shows how the files in conflict differ from the release. `--skip-changed` leaves them for you to merge and updates the others; `--overwrite` takes the release's copies instead. A file you deleted is not brought back unless another file in your site uses it.
+
+The files your site owns from the start are never touched: the content model, your types and taxonomies, `site-definition.ts`, `definitions.ts`, your translations and uploads ([the full list](updating.md#what-the-commands-do-not-update)). `--install`, `--yes`, `--json` and `--cwd` work as for sections.
+
 ## Check the form
 
 When the Contact form does not deliver, start here:
@@ -210,7 +231,7 @@ It cannot see the host's own settings: the environment variables on Vercel and N
 
 ## See what is out of date
 
-`status` compares every file of the sections your site has with the installed release. It reads, and writes nothing:
+`status` compares every file of the sections your site has, and the [site files](#update-the-site-files) outside them, with the installed release. It reads, and writes nothing:
 
 ```sh
 npx bearminion status
@@ -226,8 +247,11 @@ Each file is in one of these states:
 | `edited` | You changed it, and the release has not changed it since you got it | Leaves it alone |
 | `conflict` | You and the release both changed it | Stops |
 | `differs` | It is not this release's, and there is no lock file to say who changed it | Stops |
+| `missing` | Your site does not have it, and one of its files needs it | Writes it |
 
-`status` ends with the command that brings the outdated sections up to date. A section with a `conflict` or `differs` file is left out of that command, because `add` would stop on it: look at it with `add <name> --diff`.
+It then counts the files outside the sections: all of them (**Site files**), and the ones the hosted editor, content types, locales and taxonomies each need, which are part of the same list.
+
+`status` ends with the commands that bring the outdated sections and site files up to date. A section with a `conflict` or `differs` file is left out of that command, because `add` would stop on it: look at it with `add <name> --diff`.
 
 ## Versions and updates
 
@@ -239,7 +263,7 @@ The starter and `bearminion` ship together, in one numbered release, and `create
 
 [Update your site](updating.md) is the whole routine, step by step. Running `npx bearminion@latest` uses the latest release's files, whatever your site started from. Run `npm update bearminion` as well when you want the library itself to move; the files `add` copies and the library are meant to match.
 
-`add` never edits a file you changed, never edits `definitions.ts`, `astro.config.ts` or a content file, and there is no command that updates everything at once. Sections are copied, not linked: once a file is yours, it stays yours.
+`add` never edits a file you changed, never edits `definitions.ts`, `astro.config.ts` or a content file, and there is no command that updates everything at once: `status` prints one for the sections and one for the site files. Sections are copied, not linked: once a file is yours, it stays yours.
 
 ## The lock file
 

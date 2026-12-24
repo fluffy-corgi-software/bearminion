@@ -267,7 +267,7 @@ To bring them up to date, the shortest way is `npx bearminion@latest add hosted`
 
 1. Commit first, so git is the undo.
 2. `npx bearminion@latest status` lists the section files that differ. Sections that are only older (not edited by you) update with `npx bearminion@latest add media logo-strip`. A site with no `bearminion.lock.json` cannot tell old from edited and reports `differs`; look at `add <name> --diff`, and when the release only adds to your file, `--overwrite` replaces it and writes the lock file.
-3. Copy the files that belong to no section (`Seo.astro`, `env.d.ts`, the two page routes) from the starter, `templates/default/src` in the repository, or merge their changes by hand if you edited them.
+3. Run `npx bearminion@latest add site-files` for the files that belong to no section (`Seo.astro`, `env.d.ts`, the two page routes), and merge the changes by hand in the ones you edited (`--diff` shows them).
 4. `npx astro check`, then build.
 
 The editor build warns when `src/lib/editing.ts` is missing from a starter site, or when a page route never reads `Astro.locals.bearminion`. It does not fail the build, because a site with its own theme may do both differently.

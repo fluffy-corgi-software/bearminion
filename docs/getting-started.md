@@ -94,7 +94,7 @@ npm install bearminion@latest
 npx bearminion status   # which of your files are behind
 ```
 
-`status` ends with the `npx bearminion add …` command that updates them. It never replaces a file you changed. [Update your site](updating.md) has the whole routine.
+`status` ends with the `npx bearminion add …` commands that update them. They never replace a file you changed. [Update your site](updating.md) has the whole routine.
 
 ## What is in your site
 
