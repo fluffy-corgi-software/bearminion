@@ -1,3 +1,4 @@
+import type { PrScope } from '../pr-scope.js'
 import { z } from 'zod'
 import type { MultiType } from '../content-types.js'
 import type { EditorContext } from '../editor-context.js'
@@ -20,7 +21,7 @@ import { documentType } from './pages.js'
  */
 
 /** The pull-request scope of one term: `term:<taxonomy>:<slug>`, branch `bearminion/term/<taxonomy>/<slug>`. */
-const termScope = (taxonomy: Taxonomy, slug: string): string => `term:${taxonomy.id}:${slug}`
+const termScope = (taxonomy: Taxonomy, slug: string): PrScope => ({ kind: 'term', taxonomy: taxonomy.id, slug })
 
 /** How many entries a 409 lists by name. The count is always complete. */
 const USED_BY_LIMIT = 20
@@ -197,7 +198,7 @@ export async function taxonomyRoute(request: Request, context: EditorContext, pa
 
 /** `/taxonomies/<id>/archive`: the taxonomy's archive template, read as a default until it is first saved. */
 async function archiveTemplateRoute(request: Request, context: EditorContext, taxonomy: Taxonomy, method: string): Promise<Response> {
-  const entry = scoped(context, `archive:${taxonomy.id}`)
+  const entry = scoped(context, { kind: 'archive', taxonomy: taxonomy.id })
   if (method === 'GET') return getDocument(entry, archiveDocument(context, taxonomy))
   if (method === 'PUT') return putDocument(request, entry, archiveDocument(context, taxonomy))
   return methodNotAllowed(['GET', 'PUT'])

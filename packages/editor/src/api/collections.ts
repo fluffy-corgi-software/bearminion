@@ -81,7 +81,7 @@ export async function collectionRoute(request: Request, context: EditorContext, 
       if (body.response) return body.response
       const parsed = newEntrySchema.safeParse(body.value)
       if (!parsed.success) return validation(fieldIssues(parsed.error))
-      const entry = scoped(context, `collection:${found.id}:${parsed.data.slug}`)
+      const entry = scoped(context, { kind: 'collection', collection: found.id, slug: parsed.data.slug })
       return outcomeResponse(await createEntry(entry.store, found, parsed.data), 201)
     }
     return methodNotAllowed(['GET', 'POST'])
@@ -89,7 +89,7 @@ export async function collectionRoute(request: Request, context: EditorContext, 
 
   const slug = readSlug(parts[2] ?? '')
   if (slug === null) return badSlug()
-  const entry = scoped(context, `collection:${found.id}:${slug}`)
+  const entry = scoped(context, { kind: 'collection', collection: found.id, slug })
 
   if (parts.length === 3) {
     if (method === 'GET') return outcomeResponse(await readEntry(entry.store, found, slug))

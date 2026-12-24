@@ -2,6 +2,7 @@ import { type ContentType, type MultiType, PAGES_TYPE, type ResolvedTypes, resol
 import type { EditorContext } from '../editor-context.js'
 import { localeContext } from '../locale-context.js'
 import { localePath } from '../locales.js'
+import { type PrScope, scopeKey } from '../pr-scope.js'
 import { type ResolvedTaxonomies, resolveTaxonomies } from '../taxonomies.js'
 
 /*
@@ -35,8 +36,9 @@ export function typeIn<TType extends ContentType>(context: EditorContext, code: 
 
 export const noun = (type: MultiType): string => (isPages(type) ? 'page' : 'entry')
 
-/** The pull-request scope of one entry. Pages keep `page:<slug>`, so pull requests opened before types existed still match. */
-export const entryScope = (type: MultiType, slug: string): string => (isPages(type) ? `page:${slug}` : `${type.id}:${slug}`)
+/** The pull-request scope of one entry. Pages have a kind of their own: their pull requests are older than the types. */
+export const entryScope = (type: MultiType, slug: string): PrScope =>
+  isPages(type) ? { kind: 'page', slug } : { kind: 'entry', type: type.id, slug }
 
 export const entryRoute = (type: MultiType, slug: string): string =>
   isPages(type) ? `/pages/${slug}` : `/types/${type.id}/entries/${slug}`
@@ -45,7 +47,7 @@ export const entryRoute = (type: MultiType, slug: string): string =>
  * The context for editing one entry. A store that keeps each entry's pending edits apart (`githubStore` in `pr` mode)
  * hands out a view of its own; every other store is used as it is.
  */
-export function scoped(context: EditorContext, scope: string): EditorContext {
-  const store = context.store.scoped?.(scope)
+export function scoped(context: EditorContext, scope: PrScope): EditorContext {
+  const store = context.store.scoped?.(scopeKey(scope))
   return store ? { ...context, store } : context
 }

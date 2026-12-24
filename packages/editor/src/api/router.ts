@@ -7,7 +7,7 @@ import { StoreError } from '../store-error.js'
 import { badSlug, decodeSegment, methodNotAllowed, problem } from './body.js'
 import { collectionRoute } from './collections.js'
 import { rootOf, scoped, typesOf } from './context.js'
-import { getImages, getVideos, MEDIA_SCOPE, postImage, postVideo, removeImage, removeVideo, replaceImage } from './media.js'
+import { getImages, getVideos, postImage, postVideo, removeImage, removeVideo, replaceImage } from './media.js'
 import { createPage, deletePage, getPage, getPages, putPage, renamePage } from './pages.js'
 import { postPreview, postSitePreview } from './preview.js'
 import { getRedirects, removeRedirects, saveRedirect } from './redirects.js'
@@ -54,12 +54,12 @@ const segment = (call: Call): string => decodeSegment(call.rest[0] ?? '')
 /** The page a `/pages/:slug` route is about. `badPageSlug` has turned away a slug that is none. */
 function pageCall({ context, rest }: Call) {
   const slug = readSlug(rest[0] ?? '') as string
-  return { slug, entry: scoped(context, `page:${slug}`), pages: typesOf(context).pages }
+  return { slug, entry: scoped(context, { kind: 'page', slug }), pages: typesOf(context).pages }
 }
 const badPageSlug = ({ rest }: Call): Response | null => (readSlug(rest[0] ?? '') === null ? badSlug() : null)
 
 /** One list for every language, so it is read and written through the default's context and its one scope. */
-const redirectsOf = (context: EditorContext): EditorContext => scoped(rootOf(context), 'redirects')
+const redirectsOf = (context: EditorContext): EditorContext => scoped(rootOf(context), { kind: 'redirects' })
 
 /** The first route whose path fits answers, so a fixed segment stands before a `:name` in its place. */
 const ROUTES: readonly Route[] = [
@@ -67,8 +67,8 @@ const ROUTES: readonly Route[] = [
   {
     path: 'site',
     methods: {
-      GET: ({ context }) => getSite(scoped(context, 'site')),
-      PUT: ({ request, context }) => putSite(request, scoped(context, 'site')),
+      GET: ({ context }) => getSite(scoped(context, { kind: 'site' })),
+      PUT: ({ request, context }) => putSite(request, scoped(context, { kind: 'site' })),
     },
   },
   {
@@ -80,7 +80,7 @@ const ROUTES: readonly Route[] = [
       DELETE: ({ context, url }) => removeRedirects(redirectsOf(context), url.searchParams.getAll('from')),
     },
   },
-  { path: 'save', methods: { POST: ({ request, context }) => postSave(request, scoped(context, 'edits')) } },
+  { path: 'save', methods: { POST: ({ request, context }) => postSave(request, scoped(context, { kind: 'edits' })) } },
   {
     path: 'pages',
     methods: {
@@ -99,13 +99,16 @@ const ROUTES: readonly Route[] = [
   {
     path: 'images',
     methods: {
-      GET: ({ context, url }) => getImages(scoped(context, 'uploads'), url.searchParams.get('usage') === '1'),
-      POST: ({ request, context }) => postImage(request, scoped(context, 'uploads')),
+      GET: ({ context, url }) => getImages(scoped(context, { kind: 'uploads' }), url.searchParams.get('usage') === '1'),
+      POST: ({ request, context }) => postImage(request, scoped(context, { kind: 'uploads' })),
     },
   },
   // Not a file name: those have an extension. References in every language change together, so the default's context.
-  { path: 'images/replace', methods: { POST: ({ request, context }) => replaceImage(request, scoped(rootOf(context), MEDIA_SCOPE)) } },
-  { path: 'images/:filename', methods: { DELETE: (call) => removeImage(scoped(call.context, 'uploads'), segment(call)) } },
+  {
+    path: 'images/replace',
+    methods: { POST: ({ request, context }) => replaceImage(request, scoped(rootOf(context), { kind: 'media' })) },
+  },
+  { path: 'images/:filename', methods: { DELETE: (call) => removeImage(scoped(call.context, { kind: 'uploads' }), segment(call)) } },
   {
     path: 'videos',
     methods: { GET: ({ context }) => getVideos(context), POST: ({ request, context }) => postVideo(request, context) },

@@ -13,9 +13,6 @@ import { createPage, deletePage, entryRules, getEntries, getPage, putPage, renam
  * `/types` and `/document`: the site's content types, the documents of each, and which one an address shows.
  */
 
-/** The pull-request scope of a type's listing page. */
-const LISTING_SCOPE = '_listing'
-
 /** What the editor and the API tell about each type: enough to draw its list, its form and its links. */
 function describeTypes(context: EditorContext) {
   const types = typesOf(context)
@@ -81,7 +78,7 @@ export async function getDocumentAt(context: EditorContext, requested: string): 
     // An archive page is its term, the entries filed under it and the taxonomy's template: the template is what opens.
     const taxonomy = taxonomiesOf(context).get(match.binding.taxonomy)
     if (!taxonomy) return problem(404, 'not_found', `No content at "${requested}".`)
-    const read = await readDocument(scoped(context, 'edits'), archiveDocument(context, taxonomy))
+    const read = await readDocument(scoped(context, { kind: 'edits' }), archiveDocument(context, taxonomy))
     if (read.response) return read.response
     return json(200, {
       type: match.type.id,
@@ -94,13 +91,13 @@ export async function getDocumentAt(context: EditorContext, requested: string): 
   }
   if (match.kind === 'listing') {
     const { type } = match
-    const read = await readDocument(scoped(context, `${type.id}:${LISTING_SCOPE}`), listingDocument(context, type))
+    const read = await readDocument(scoped(context, { kind: 'listing', type: type.id }), listingDocument(context, type))
     if (read.response) return read.response
     return json(200, { type: type.id, kind: 'listing', slug: type.listing?.slug ?? type.prefix, page: match.page, document: read.document })
   }
   if (match.kind === 'single' && !match.type.builtIn) {
     const { type } = match
-    const read = await readDocument(scoped(context, type.id), singleDocument(context, type))
+    const read = await readDocument(scoped(context, { kind: 'single', type: type.id }), singleDocument(context, type))
     if (read.response) return read.response
     return json(200, { type: type.id, kind: 'single', slug: type.slug, document: read.document })
   }
@@ -129,7 +126,7 @@ export async function typeRoute(request: Request, context: EditorContext, parts:
 
   if (type.kind === 'single') {
     if (parts.length !== 2 || parts[1] !== 'document') return problem(404, 'not_found', 'Unknown editor API route.')
-    const entry = scoped(context, type.builtIn ? `page:${type.slug}` : type.id)
+    const entry = scoped(context, type.builtIn ? { kind: 'page', slug: type.slug } : { kind: 'single', type: type.id })
     const target = singleDocument(entry, type)
     if (method === 'GET') return getDocument(entry, target)
     if (method === 'PUT') return putDocument(request, entry, target, type.slug)
@@ -138,7 +135,7 @@ export async function typeRoute(request: Request, context: EditorContext, parts:
 
   if (parts.length === 2 && parts[1] === 'listing') {
     if (!type.listing) return problem(404, 'not_found', `${type.label} has no listing page (listing in its type options).`)
-    const entry = scoped(context, `${type.id}:${LISTING_SCOPE}`)
+    const entry = scoped(context, { kind: 'listing', type: type.id })
     const target = listingDocument(entry, type)
     if (method === 'GET') return getDocument(entry, target)
     if (method === 'PUT') return putDocument(request, entry, target)

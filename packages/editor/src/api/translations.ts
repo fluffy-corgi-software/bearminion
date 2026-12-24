@@ -99,7 +99,7 @@ function keyCounts(lists: readonly (readonly { translation?: string }[])[]): Map
  * Where a write across languages goes: the default locale's store, with full keys. In pull-request mode that is one
  * pull request for translation links (`translations`), so a linked pair is reviewed and merged together.
  */
-const translationScope = (context: EditorContext): EditorContext => scoped(rootOf(context), 'translations')
+const translationScope = (context: EditorContext): EditorContext => scoped(rootOf(context), { kind: 'translations' })
 
 /** The full store key of `key` (as the handlers write it) in `code`, for one write across languages. */
 function fullKey(context: EditorContext, code: string, key: string): string {

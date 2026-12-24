@@ -149,9 +149,6 @@ export async function removeImage(context: EditorContext, filename: string): Pro
   return json(200, { deleted: true, filename })
 }
 
-/** The pull-request scope of a replaced image: it touches many documents at once, so no single entry's fits. */
-export const MEDIA_SCOPE = 'media'
-
 const replaceImageSchema = z.object({ from: z.string(), to: z.string() }).strict()
 
 /**
