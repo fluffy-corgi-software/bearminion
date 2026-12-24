@@ -1,6 +1,7 @@
-import type { UploadedImage } from './api-types.js'
+import type { ImageUse, UploadedImage } from './api-types.js'
 import { draftImageUsages } from './asset-paths.js'
 import type { KeyValueStorage } from './draft-store.js'
+import { cleanAlt, followsLibrary } from './image-alts.js'
 
 /* What the Media screen works out without a browser: which view it opens in, where an image is used, what may go. */
 
@@ -23,6 +24,54 @@ export function writeMediaLayout(storage: Pick<KeyValueStorage, 'setItem'> | nul
   } catch {
     // Storage full or blocked: the view holds until the screen closes.
   }
+}
+
+const MEDIA_OPEN_KEY = 'bearminion:media-open'
+
+/** The path of the image whose window is open in this tab. A saved page reloads the editor, and the window comes back. */
+export function readOpenImage(storage: Pick<KeyValueStorage, 'getItem'> | null): string | null {
+  try {
+    return storage?.getItem(MEDIA_OPEN_KEY) ?? null
+  } catch {
+    return null
+  }
+}
+
+export function writeOpenImage(storage: Pick<KeyValueStorage, 'setItem' | 'removeItem'> | null, path: string | null): void {
+  try {
+    if (path === null) storage?.removeItem(MEDIA_OPEN_KEY)
+    else storage?.setItem(MEDIA_OPEN_KEY, path)
+  } catch {
+    // Storage blocked: the window stays closed after a reload.
+  }
+}
+
+/** The library's alt texts of one image by language code. A site in one language has the one key `''`. */
+export type LibraryTexts = Record<string, string>
+
+/** Every text the site can have for `image`, empty where there is none yet. `codes` is null on a site in one language. */
+export function libraryTexts(image: UploadedImage, codes: readonly string[] | null): LibraryTexts {
+  if (codes === null) return { '': image.alt ?? '' }
+  return Object.fromEntries(codes.map((code) => [code, image.alts?.[code] ?? '']))
+}
+
+export function textsChanged(saved: LibraryTexts, texts: LibraryTexts): boolean {
+  return Object.entries(texts).some(([code, text]) => cleanAlt(text) !== (saved[code] ?? ''))
+}
+
+/** The places that would get another alt text if `texts` were saved over `saved` and written where the image is used. */
+export function fillableUses(uses: readonly ImageUse[], saved: LibraryTexts, texts: LibraryTexts): ImageUse[] {
+  const of = (library: LibraryTexts, locale = '') => cleanAlt(library[locale] ?? library[''] ?? '')
+  return uses.filter((use) => {
+    const next = of(texts, use.locale)
+    return use.alt !== undefined && next !== '' && use.alt !== next && followsLibrary(use.alt, of(saved, use.locale) || undefined)
+  })
+}
+
+/** "PNG", "JPEG". */
+export function fileTypeOf(filename: string): string {
+  const extension = filename.slice(filename.lastIndexOf('.') + 1).toUpperCase()
+  return extension === 'JPG' ? 'JPEG' : extension
 }
 
 /** The drafts open in the editor. The server knows only what is saved. */

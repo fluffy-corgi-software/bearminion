@@ -1,5 +1,5 @@
 import { Info } from './info.js'
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import {
   DEFAULT_IMAGE_FIT,
   DEFAULT_IMAGE_POSITION,
@@ -12,6 +12,7 @@ import {
 } from '../image-layout.js'
 import { Icon } from './icons.js'
 import { ASSETS_ROUTE, draftImageUsages } from '../asset-paths.js'
+import { altForPick, isBlankAlt } from '../image-alts.js'
 import { IMAGE_MIME } from '../upload-names.js'
 import { deleteImage, isFileMissing, uploadImage } from './api-client.js'
 import { getUploadRules, prepareImage } from './prepare-image.js'
@@ -22,6 +23,8 @@ import { useEditor } from './state/editor.js'
 export interface LibraryImage {
   filename: string
   path: string
+  /** The library's alt text for it, in the language being edited. */
+  alt?: string
 }
 
 export interface ImageValue {
@@ -149,6 +152,7 @@ export function ImageField({
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const [over, setOver] = useState(false)
+  const altHint = useId()
   const root = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const src = typeof value?.src === 'string' ? value.src : ''
@@ -168,7 +172,8 @@ export function ImageField({
   const empty = src === '' || src === 'placeholder'
   const shown = previewSrc(src)
   const missing = useMissingFile(empty ? '' : src)
-  const fallbackAlt = withAlt ? 'Image' : ''
+  /** Another picture: its alt text follows it from the library, unless the one here was written for this place. */
+  const choose = (path: string) => emit({ src: path, alt: withAlt ? altForPick(current, path, images) : alt })
 
   function openPicker(trigger: HTMLElement) {
     opener.current = trigger
@@ -195,7 +200,7 @@ export function ImageField({
       return
     }
     onUploaded(result.image)
-    emit({ src: result.image.path, alt: alt || fallbackAlt })
+    choose(result.image.path)
   }
 
   const trashed = () => onChange({ src: withAlt ? 'placeholder' : '', alt: '', ...(hidden ? { hidden } : {}) })
@@ -336,8 +341,14 @@ export function ImageField({
                 aria-label="Alt"
                 placeholder="Describe the image"
                 value={alt}
+                aria-describedby={isBlankAlt(alt) ? altHint : undefined}
                 onInput={(event) => emit({ alt: event.currentTarget.value })}
               />
+              {isBlankAlt(alt) && (
+                <p class="bm-alt-hint" id={altHint}>
+                  Say what the picture shows, for people who cannot see it.
+                </p>
+              )}
               {captionable && (
                 <>
                   <span class="bm-label bm-label-row" aria-hidden="true">
@@ -365,14 +376,7 @@ export function ImageField({
       )}
       {error && <p class="bm-error">{error}</p>}
       {open && (
-        <ImagePickerModal
-          src={src}
-          images={images}
-          onPick={(path) => emit({ src: path, alt: alt || fallbackAlt })}
-          onUploaded={onUploaded}
-          onDeleted={onDeleted}
-          onClose={closePicker}
-        />
+        <ImagePickerModal src={src} images={images} onPick={choose} onUploaded={onUploaded} onDeleted={onDeleted} onClose={closePicker} />
       )}
     </div>
   )

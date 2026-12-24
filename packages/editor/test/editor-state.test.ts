@@ -92,17 +92,39 @@ describe('editor state', () => {
     })
   })
 
+  it('gives a picked image the alt text the library has, and follows what the server writes', () => {
+    editor = loaded()
+    const { doc, edits } = editor
+    const image = () => getAt(doc.page.value, 'sections.0.props.image')
+    const [bear, fox] = ['src/assets/uploads/bear.png', 'src/assets/uploads/fox.png']
+    doc.images.value = [
+      { filename: 'bear.png', path: bear, alt: 'A bear' },
+      { filename: 'fox.png', path: fox, alt: 'A fox' },
+    ]
+    edits.replaceImage('sections.0.props.image', bear)
+    expect(image()).toEqual({ src: bear, alt: 'A bear' })
+    edits.replaceImage('sections.0.props.image', fox)
+    expect(image()).toEqual({ src: fox, alt: 'A fox' })
+    doc.markSaved(doc.page.value, null)
+    edits.writeField(HEADING, 'Not saved')
+    edits.followImageAlt(fox, 'A red fox')
+    expect(image()).toEqual({ src: fox, alt: 'A red fox' })
+    edits.writeField(HEADING, 'Hello')
+    // The saved page has the new text as well, so nothing is left to save.
+    expect(doc.dirty.value).toBe(false)
+  })
+
   it('writes a picked image as an { src, alt } record, also into an empty slot', () => {
     editor = loaded()
     const { doc, edits } = editor
     edits.replaceImage('sections.0.props.image', '/uploads/new.png')
-    expect(getAt(doc.page.value, 'sections.0.props.image')).toEqual({ src: '/uploads/new.png', alt: 'Image' })
+    expect(getAt(doc.page.value, 'sections.0.props.image')).toEqual({ src: '/uploads/new.png', alt: '' })
     edits.writeField('sections.0.props.image', { src: '/uploads/a.png', alt: 'A bear', fit: 'contain' })
     edits.replaceImage('sections.0.props.image', '/uploads/b.png')
     expect(getAt(doc.page.value, 'sections.0.props.image')).toEqual({ src: '/uploads/b.png', alt: 'A bear', fit: 'contain' })
     edits.writeField('sections.0.props.image', '/uploads/legacy.png')
     edits.replaceImage('sections.0.props.image', '/uploads/c.png')
-    expect(getAt(doc.page.value, 'sections.0.props.image')).toEqual({ src: '/uploads/c.png', alt: 'Image' })
+    expect(getAt(doc.page.value, 'sections.0.props.image')).toEqual({ src: '/uploads/c.png', alt: '' })
   })
 
   it('queues edits made before the drafts load', () => {

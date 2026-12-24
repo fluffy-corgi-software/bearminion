@@ -1,6 +1,7 @@
 import { batch } from '@preact/signals'
 import { replaceAsset } from '../../asset-paths.js'
 import { clearField, editField, editMarks, getAt, isImageField, type PageDraft, type PendingEdit } from '../../draft.js'
+import { altForPick, followAlt } from '../../image-alts.js'
 import { type MarkPatch, renderMarkedHtml } from '../../marks.js'
 import { isEditingText, marksAt } from '../dom.js'
 import { isRecord } from '../shared.js'
@@ -77,33 +78,50 @@ export function createEdits(doc: DocumentStore, preview: LivePreview) {
   }
 
   /**
-   * Swap the image at `path`, keeping alt, fit and position of the one being replaced. Every image the page and site
-   * schemas hold is an `{ src, alt }` record, so an empty slot (or a bare path left by an older editor) gets one too.
+   * Swap the image at `path`, keeping fit and position of the one being replaced, and an alt text written for that place
+   * (`altForPick`). Every image the page and site schemas hold is an `{ src, alt }` record, so an empty slot (or a bare
+   * path left by an older editor) gets one too.
    */
   function replaceImage(path: string, src: string) {
     const existing = getAt(doc.docFor(path), path)
     const kept = isRecord(existing) ? existing : {}
-    writeField(path, { ...kept, src, alt: (typeof kept.alt === 'string' && kept.alt) || 'Image' })
+    const current = { src: typeof kept.src === 'string' ? kept.src : '', alt: typeof kept.alt === 'string' ? kept.alt : '' }
+    writeField(path, { ...kept, src, alt: altForPick(current, src, doc.images.peek()) })
     if (isPagePath(path)) preview.schedulePage()
   }
 
   /**
-   * The server pointed every saved use of the image `from` at `to`. The open drafts follow, and so does what they are
-   * compared with: no edit of theirs is lost, none is made, and the next save does not bring the old image back.
+   * The server wrote to the images of the saved content. The open drafts follow, and so does what they are compared
+   * with: no edit of theirs is lost, none is made, and the next save does not bring back what was there before.
    */
-  function followReplacedImage(from: string, to: string) {
+  function follow(change: <TDocument>(document: TDocument) => TDocument) {
     const page = doc.page.peek()
     const site = doc.site.peek()
-    const nextPage = replaceAsset(page, from, to)
-    const nextSite = replaceAsset(site, from, to)
+    const nextPage = change(page)
+    const nextSite = change(site)
     batch(() => {
       doc.page.value = nextPage
       doc.site.value = nextSite
       for (const saved of [doc.savedPageJson, doc.savedSiteJson])
-        saved.value = saved.peek().replaceAll(JSON.stringify(from), JSON.stringify(to))
+        if (saved.peek() !== '') saved.value = JSON.stringify(change(JSON.parse(saved.peek()) as unknown))
     })
     if (nextPage !== page) preview.schedulePage()
     if (nextSite !== site) preview.scheduleSite()
+  }
+
+  /** The library's alt text for the image at `src`, in the language being edited. */
+  const libraryAlt = (src: string) => doc.images.peek().find((image) => image.path === src)?.alt
+
+  /** `POST /images/replace`: every use of the image `from` is `to` now. */
+  function followReplacedImage(from: string, to: string) {
+    const [before, after] = [libraryAlt(from), libraryAlt(to)]
+    follow((document) => replaceAsset(after === undefined ? document : followAlt(document, from, before, after), from, to))
+  }
+
+  /** `PUT /images/:filename` with `apply`: uses of the image without an alt text of their own have `after` now. */
+  function followImageAlt(src: string, after: string) {
+    const before = libraryAlt(src)
+    follow((document) => followAlt(document, src, before, after))
   }
 
   function takePending(): PendingEdit[] {
@@ -116,7 +134,17 @@ export function createEdits(doc: DocumentStore, preview: LivePreview) {
     pending = [...edits, ...pending]
   }
 
-  return { writeField, writeOrClear, updatePage, applyMarksAt, replaceImage, followReplacedImage, takePending, returnPending }
+  return {
+    writeField,
+    writeOrClear,
+    updatePage,
+    applyMarksAt,
+    replaceImage,
+    followReplacedImage,
+    followImageAlt,
+    takePending,
+    returnPending,
+  }
 }
 
 export type Edits = ReturnType<typeof createEdits>

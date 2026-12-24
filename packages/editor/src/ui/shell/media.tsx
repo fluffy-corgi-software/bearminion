@@ -7,7 +7,9 @@ import {
   mediaDeletePlan,
   mediaUsages,
   readMediaLayout,
+  readOpenImage,
   writeMediaLayout,
+  writeOpenImage,
 } from '../../media-ui.js'
 import { relativeTime } from '../../shell.js'
 import { formatBytes } from '../../upload-rules.js'
@@ -17,6 +19,7 @@ import { Icon } from '../icons.js'
 import { deleteFile, ImagePickerModal, previewSrc, uploadFile } from '../image-field.js'
 import { ScrollLock } from '../scroll-lock.js'
 import { useEditor } from '../state/editor.js'
+import { MediaDetails } from './media-details.js'
 import { useSelection } from './use-selection.js'
 
 /** The folder uploads land in, read from where they are: `src/assets/uploads/`. */
@@ -79,9 +82,9 @@ function PendingCard({ item }: { item: PendingUpload }) {
 }
 
 /** The browser's own storage, or null where it is blocked. */
-function browserStorage(): Storage | null {
+function browserStorage(kind: 'localStorage' | 'sessionStorage' = 'localStorage'): Storage | null {
   try {
-    return window.localStorage
+    return window[kind]
   } catch {
     return null
   }
@@ -104,6 +107,7 @@ interface ItemProps {
   /** Saved content uses it, so there is something to replace. What only the open draft uses is changed there. */
   replaceable: boolean
   selected: boolean
+  onOpen: () => void
   onSelect: () => void
   onReplace: () => void
   onDelete: () => void
@@ -113,16 +117,18 @@ function SelectBox({ image, selected, onSelect }: Pick<ItemProps, 'image' | 'sel
   return <input type="checkbox" aria-label={`Select ${image.filename}`} checked={selected} onChange={onSelect} />
 }
 
-function MediaCard({ image, usages, replaceable, selected, onSelect, onReplace, onDelete }: ItemProps) {
+function MediaCard({ image, usages, replaceable, selected, onOpen, onSelect, onReplace, onDelete }: ItemProps) {
   return (
     <li class={selected ? 'bm-media-card bm-media-card-on' : 'bm-media-card'} data-image={image.filename}>
       <span class="bm-media-check">
         <SelectBox image={image} selected={selected} onSelect={onSelect} />
       </span>
-      <Thumb image={image} />
-      <span class="bm-media-name" title={image.path}>
-        {image.filename}
-      </span>
+      <button type="button" class="bm-media-open" aria-label={`Details of ${image.filename}`} onClick={onOpen}>
+        <Thumb image={image} />
+        <span class="bm-media-name" title={image.path}>
+          {image.filename}
+        </span>
+      </button>
       <span class="bm-media-use" title={usages.join('\n')}>
         {usedLine(usages)}
       </span>
@@ -152,19 +158,24 @@ function MediaCard({ image, usages, replaceable, selected, onSelect, onReplace, 
   )
 }
 
-function MediaRow({ image, usages, replaceable, selected, onSelect, onReplace, onDelete, sizes, dates }: ItemProps & Columns) {
+function MediaRow({ image, usages, replaceable, selected, onOpen, onSelect, onReplace, onDelete, sizes, dates }: ItemProps & Columns) {
   return (
     <tr class={selected ? 'bm-tr bm-tr-on' : 'bm-tr'} data-image={image.filename}>
       <td class="bm-td bm-td-check">
         <SelectBox image={image} selected={selected} onSelect={onSelect} />
       </td>
       <td class="bm-td bm-td-thumb">
-        <Thumb image={image} />
+        {/* The name beside it is the same button, for the keyboard. */}
+        <button type="button" class="bm-media-open" tabIndex={-1} aria-hidden="true" onClick={onOpen}>
+          <Thumb image={image} />
+        </button>
       </td>
       <td class="bm-td bm-td-title">
-        <span class="bm-media-name" title={image.path}>
-          {image.filename}
-        </span>
+        <button type="button" class="bm-media-open" aria-label={`Details of ${image.filename}`} onClick={onOpen}>
+          <span class="bm-media-name" title={image.path}>
+            {image.filename}
+          </span>
+        </button>
         <span class="bm-row-actions">
           {replaceable && (
             <button type="button" aria-label={`Replace ${image.filename} everywhere`} onClick={onReplace}>
@@ -232,6 +243,12 @@ export function MediaView() {
   const [bulk, setBulk] = useState<MediaDeletePlan | null>(null)
   /** Replace everywhere: the image chosen to go, then the one picked in its place, which waits for the confirmation. */
   const [replacing, setReplacing] = useState<{ image: UploadedImage; with?: string } | null>(null)
+  /** The path of the image whose window is open. */
+  const [open, setOpen] = useState<string | null>(() => readOpenImage(browserStorage('sessionStorage')))
+  const openImage = (path: string | null) => {
+    setOpen(path)
+    writeOpenImage(browserStorage('sessionStorage'), path)
+  }
   /** A delete or a replace is running: its dialog shows a spinner and takes no second click. */
   const [working, setWorking] = useState(false)
   /** Enter and leave fire for every child the pointer crosses: count them, so the highlight does not flicker. */
@@ -244,6 +261,8 @@ export function MediaView() {
     const result = await getImages(true)
     if (result.ok) {
       setImages(result.value.images)
+      // What the image fields offer, with the alt texts they bring along.
+      doc.images.value = result.value.images
       return
     }
     ui.toasts.error('Could not load the image library.', { key: 'media-load', lines: [result.message] })
@@ -365,6 +384,7 @@ export function MediaView() {
     usages: usagesOf(image),
     replaceable: (image.usages ?? []).length > 0,
     selected: selected.has(image.path),
+    onOpen: () => openImage(image.path),
     onSelect: () => toggle(image.path),
     onReplace: () => setReplacing({ image }),
     onDelete: () => setDeleting(image),
@@ -375,6 +395,9 @@ export function MediaView() {
     setBulk(null)
     setReplacing(null)
   }
+
+  const at = open === null ? -1 : paths.indexOf(open)
+  const detailed = images?.[at]
 
   return (
     <div
@@ -522,6 +545,26 @@ export function MediaView() {
           ))}
         </ul>
       )}
+      {detailed && (
+        <MediaDetails
+          image={detailed}
+          usages={usagesOf(detailed)}
+          position={at + 1}
+          total={paths.length}
+          covered={deleting !== null || replacing !== null}
+          onStep={(by) => openImage(paths[(at + by + paths.length) % paths.length] ?? null)}
+          onOpen={(path) => {
+            openImage(null)
+            // Back to the page first: the view is kept across a reload, and the document should open on the page.
+            ui.openView('canvas')
+            if (new URL(path, location.href).pathname !== location.pathname) session.requestLeave(path)
+          }}
+          onSaved={refresh}
+          onReplace={(detailed.usages ?? []).length > 0 ? () => setReplacing({ image: detailed }) : undefined}
+          onDelete={usagesOf(detailed).length === 0 ? () => setDeleting(detailed) : undefined}
+          onClose={() => openImage(null)}
+        />
+      )}
       {replacing && replacing.with === undefined && (
         <ImagePickerModal
           title={`Replace ${replacing.image.filename}`}
@@ -535,6 +578,7 @@ export function MediaView() {
       )}
       {(deleting || bulk || replacing?.with !== undefined) && (
         <div
+          class="bm-media-asking"
           onKeyDown={(event) => {
             if (event.key === 'Escape') closeDialogs()
           }}
@@ -671,7 +715,7 @@ function ReplaceDialog({
         pullRequests
           ? 'Opens one pull request. Pages that are only in another open pull request are not changed.'
           : 'Saved now, not on the next save.',
-        'Alt texts stay as they are, so check that they fit the new image. The old file stays in the library.',
+        'Alt texts written for a place stay, so check that they fit the new image. The old file stays in the library.',
       ].join(' ')}
       confirmLabel={busy ? 'Replacing…' : 'Replace'}
       busy={busy}

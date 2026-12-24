@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { UploadedImage } from '../src/api-types.js'
-import { keptImagesLine, mediaDeletePlan, mediaUsages, readMediaLayout, writeMediaLayout } from '../src/media-ui.js'
+import {
+  fileTypeOf,
+  fillableUses,
+  keptImagesLine,
+  libraryTexts,
+  mediaDeletePlan,
+  mediaUsages,
+  readMediaLayout,
+  textsChanged,
+  writeMediaLayout,
+} from '../src/media-ui.js'
 
 const image = (name: string, usages: string[] = []): UploadedImage => ({
   filename: `${name}.png`,
@@ -66,5 +76,36 @@ describe('deleting the selected images', () => {
 
   it('ignores a ticked image that is gone', () => {
     expect(plan('a', 'gone').delete.map((item) => item.filename)).toEqual(['a.png'])
+  })
+})
+
+describe('the window of one image', () => {
+  const uses = [
+    { where: 'Home', locale: 'en', alt: '' },
+    { where: 'About', locale: 'en', alt: 'Our mascot' },
+    { where: 'Team', locale: 'en', alt: 'A bear' },
+    { where: 'Start', locale: 'de', alt: 'Image' },
+    { where: 'Home, social preview', locale: 'en' },
+  ]
+  const bear: UploadedImage = { filename: 'bear.png', path: 'src/assets/uploads/bear.png', alt: 'A bear', alts: { en: 'A bear' }, uses }
+  const where = (texts: Record<string, string>) =>
+    fillableUses(uses, libraryTexts(bear, ['en', 'de']), { en: 'A bear', de: '', ...texts }).map((use) => use.where)
+
+  it('counts the places that would take the text, by language', () => {
+    expect(where({})).toEqual(['Home'])
+    expect(where({ en: 'A brown bear' })).toEqual(['Home', 'Team'])
+    expect(where({ de: 'Ein Bär' })).toEqual(['Home', 'Start'])
+    expect(where({ en: ' ' })).toEqual([])
+    expect(fillableUses([{ where: 'Home', alt: '' }], { '': '' }, { '': 'A bear' })).toHaveLength(1)
+  })
+
+  it('knows a changed text from one with a space too many', () => {
+    expect(libraryTexts(bear, null)).toEqual({ '': 'A bear' })
+    expect(textsChanged({ '': 'A bear' }, { '': 'A bear ' })).toBe(false)
+    expect(textsChanged({ '': 'A bear' }, { '': '' })).toBe(true)
+  })
+
+  it('names the kind of file', () => {
+    expect(['a.jpg', 'b.min.webp'].map(fileTypeOf)).toEqual(['JPEG', 'WEBP'])
   })
 })
