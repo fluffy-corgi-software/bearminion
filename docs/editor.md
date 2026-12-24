@@ -221,11 +221,15 @@ Every uploaded image in `src/assets/uploads`, with where the saved content uses 
 
 **Grid** or **List**: the list adds each file's size and when it changed (online, GitHub does not say when). The choice is kept in `localStorage` as `bearminion:media-view`.
 
+**One image.** Click a picture or its name for its window: the whole picture, its type, dimensions, size and date, its path with a Copy button, and every place that uses it with the alt text it has there. A place opens its page. The arrows, on screen or on the keyboard, go through the library; Escape closes the window. Replace everywhere and Delete are here too.
+
+**Alt text.** The window keeps an alt text for the image, one per language of the site. Picking the image anywhere fills it in, and it can be changed there: the right words depend on the place, so each place has its own copy. When some places have no alt text of their own, a tick (on by default) writes it there as well, with the library's in one commit or pull request. "No alt text of their own" means empty, the word "Image" that the editor wrote before 1.32, or the library's text from before you changed it; words written for one place are never replaced. Removing the text from the library leaves the pages as they are. The texts live in `content/media.json`, and `content/media.<code>.json` for another language. Only the editor reads them.
+
 **Deleting.** An image nothing uses can be deleted from its card. To delete several, tick them (or **Select all**) and press **Delete selected**: one question for all of them, which also names the ones that are used. Those stay.
 
-**Replace everywhere**, on an image that is used, is the way to retire it. Pick or upload another image, check the list of places, and every one of them shows the new image: pages, entries, singles, listings, taxonomy archive pages and terms, and the site settings, in every language. It is saved at once, not on the next Save, and your unsaved edits to the open page stay. Alt texts, fit and position are not touched, so check that the alt texts fit the new image. The old file stays in the library as "Not used", and can then be deleted.
+**Replace everywhere**, on an image that is used, is the way to retire it. Pick or upload another image, check the list of places, and every one of them shows the new image: pages, entries, singles, listings, taxonomy archive pages and terms, and the site settings, in every language. It is saved at once, not on the next Save, and your unsaved edits to the open page stay. Fit and position are not touched. Where the library has an alt text for the new image, places without one of their own get it; the others stay, so check that they fit the new image. The old file stays in the library as "Not used", and can then be deleted.
 
-Online, a replace is one commit. In pull request mode it is one pull request (branch `bearminion/media`), and Media goes on showing the old image as used until it is merged. Pages that exist only in another open pull request are not changed.
+Online, a replace or a saved alt text is one commit. In pull request mode both go to one pull request (branch `bearminion/media`), and Media goes on showing the pages as they were until it is merged. Pages that exist only in another open pull request are not changed.
 
 #### Site status
 
@@ -369,7 +373,7 @@ Desktop is the page itself, where you edit. **Tablet** (820px) and **Mobile** (3
 Every image field is the same control: sections, logo, OG images.
 
 - An empty slot, or a thumbnail with the file name.
-- Alt text, marked required (not on OG images).
+- Alt text, marked required (not on OG images). Picking an image fills in the one [Media](#media) keeps for it, and leaves the field empty when there is none. Changing the image keeps an alt text you wrote for this place.
 - A **Caption**, for pictures in a list that allows one, such as a Gallery. It shows under the picture in the lightbox, and an empty caption shows the alt text instead.
 - Fit (Cover, Contain, Auto) and Position (a 3×3 grid, disabled for Auto) for images that sit in a frame. Not for logos.
 - Change image and Remove.

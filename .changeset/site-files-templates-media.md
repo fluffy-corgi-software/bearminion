@@ -3,7 +3,7 @@
 "create-bearminion": minor
 ---
 
-Update every starter file with two commands, start new entries from a template, and replace an image everywhere it is used.
+Update every starter file with two commands, start new entries from a template, and manage images from one place: their alt text, where they are used, and replacing them everywhere.
 
 **Updating your site:** after installing the package, run `npx bearminion status` and the commands it prints. From this release that includes `npx bearminion add site-files`, so no file has to be copied by hand any more, `EntryHeader.astro` and `Footer.astro` of 1.31 included.
 
@@ -20,6 +20,9 @@ Update every starter file with two commands, start new entries from a template, 
 
 **Media**
 
+- **One image, large:** click it in Media for the whole picture, its dimensions, size and path, and every place that uses it, with the alt text it has there.
+- **An alt text in the library**, one per language. Picking the image fills it in, and you can change it there. One tick also writes it where the image is used without one. It is stored in `content/media.json`; your pages keep their own copy.
+- **A picked image no longer gets the alt text "Image".** Without one in the library the field stays empty and asks for it. Changing an image no longer leaves the old one's library text behind.
 - **Replace everywhere:** pick another image, and every page, entry, listing, archive, term and site setting that shows the old one shows the new one, in every language. It is one commit online, or one pull request. The old file stays until you delete it.
 - **A list view** with sizes and dates, beside the grid. The choice is kept in your browser.
 - **Select several images and delete them at once.** The ones in use stay, and are named.
