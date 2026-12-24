@@ -1,0 +1,79 @@
+GET /schema
+  faadec931fb3
+GET /types
+  200 {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":false,"delete":false,"taxonomies":[]}]}
+GET /taxonomies
+  200 {"taxonomies":[]}
+GET /collections
+  200 {"collections":[]}
+GET /versions
+  404 {"error":"no_versions","message":"There is no commit history here: the content is not in a repository."}
+GET /git
+  200 {"enabled":false,"repo":false,"files":[]}
+GET /forms
+  200 {"enabled":false,"handlers":{"contact":{"file":null}}}
+GET /status
+  200 {"version":"0","mode":"local","releaseKnown":false,"sections":[]}
+GET /translations?slug=contact
+  404 {"error":"not_found","message":"This site has one language: there are no translations."}
+GET /pages
+  200 {"pages":[{"slug":"404","title":"Not found","file":"404.json","system":true,"anchors":[],"updatedAt":"<time>"},{"slug":"contact","title":"Contact","file":"contact.json","system":false,"anchors":[],"translation":"contact","updatedAt":"<time>"},{"slug":"index","title":"Home","file":"index.json","system":false,"anchors":[],"updatedAt":"<time>"},{"slug":"team","title":"Team","file":"team.json","system":false,"anchors":[],"updatedAt":"<time>"}]}
+GET /pages?locale=de
+  400 {"error":"unknown_locale","message":"\"de\" is not one of the site's locales."}
+GET /images?usage=1
+  200 {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home page › Hero"]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":[]}],"limits":{"maxBytes":2000,"convert":null}}
+POST /pages/contact/rename
+  409 {"error":"operation_locked","message":"Renaming pages is turned off for this site (pages.rename in the bearminion() options)."}
+DELETE /pages/contact
+  409 {"error":"operation_locked","message":"Deleting pages is turned off for this site (pages.delete in the bearminion() options)."}
+POST /translations
+  404 {"error":"not_found","message":"This site has one language: there are no translations."}
+POST /git/commit
+  409 {"error":"git_disabled","message":"Git commits are off. Set `git: true` in the bearminion() options."}
+POST /preview
+  501 {"error":"preview_unavailable","message":"Live preview is not available here: no theme preview renderer is wired in."}
+POST /preview/site
+  501 {"error":"preview_unavailable","message":"Live site preview is not available in this project."}
+GET /site
+  403 {"error":"forbidden","message":"The editor API only accepts requests from localhost."}
+GET /site
+  200 {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
+POST /pages
+  400 {"error":"unknown_template","message":"No section types are registered."}
+POST /videos
+  404 {"error":"not_found","message":"This content store does not take video uploads."}
+DELETE /videos/a.mp4
+  404 {"error":"not_found","message":"This content store does not take video uploads."}
+POST /images/replace
+  404 {"error":"not_found","message":"Image file not found: src/assets/uploads/gone.png."}
+GET /site
+  502 {"error":"github_unavailable","message":"GitHub is not answering."}
+GET /pages
+  502 {"error":"github_unavailable","message":"GitHub is not answering."}
+GET /types
+  200 {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":false,"delete":false,"taxonomies":[]}]}
+GET /redirects
+  502 {"error":"github_unavailable","message":"GitHub is not answering."}
+GET /images?usage=1
+  502 {"error":"github_unavailable","message":"GitHub is not answering."}
+GET /document?path=/
+  502 {"error":"github_unavailable","message":"GitHub is not answering."}
+GET /site
+  500 {"error":"write_failed","message":"EIO"}
+GET /pages
+  500 {"error":"write_failed","message":"EIO"}
+GET /types
+  200 {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":false,"delete":false,"taxonomies":[]}]}
+GET /redirects
+  422 {"error":"invalid_json","message":"redirects.json is not valid JSON."}
+GET /images?usage=1
+  threw Error: EIO
+GET /document?path=/
+  500 {"error":"write_failed","message":"EIO"}
+POST /images
+  500 {"error":"write_failed","message":"ENOSPC"}
+GET /document?path=/
+  404 {"error":"not_found","message":"No page with slug \"index\"."}
+GET /pages/index
+  404 {"error":"not_found","message":"No page with slug \"index\"."}
+GET outside the API: null

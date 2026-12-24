@@ -1,0 +1,1947 @@
+
+## Reading
+GET /schema
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+GET /site
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
+GET /pages
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"pages":[{"slug":"404","title":"Not found","file":"404.json","system":true,"anchors":[],"translations":{"de":null},"updatedAt":"<time>"},{"slug":"contact","title":"Contact","file":"contact.json","system":false,"anchors":[],"translation":"contact","translations":{"de":"Kontakt"},"updatedAt":"<time>"},{"slug":"index","title":"Home","file":"index.json","system":false,"anchors":[],"translations":{"de":"Start"},"updatedAt":"<time>"},{"slug":"team","title":"Team","file":"team.json","system":false,"anchors":[],"translations":{"de":null},"updatedAt":"<time>"}]}
+GET /types
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"about","kind":"single","label":"About","fields":null,"sections":null,"path":"/about-us","builtIn":false},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":true,"delete":true,"taxonomies":[],"locales":{"de":{"path":"/de/{slug}","listing":null,"archives":{}}}},{"id":"blog","kind":"multi","label":"Blog","fields":[{"name":"date","required":true,"schema":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"readOnly":false},{"name":"excerpt","required":false,"schema":{"type":"string","maxLength":200},"readOnly":false},{"name":"cover","required":false,"schema":{"type":"object","properties":{"src":{"type":"string","minLength":1},"alt":{"type":"string"},"fit":{"type":"string","enum":["cover","contain","auto"]},"position":{"type":"string","enum":["top left","top","top right","left","center","right","bottom left","bottom","bottom right"]},"hidden":{"type":"boolean"}},"required":["src","alt"],"additionalProperties":false},"readOnly":false}],"sections":["hero","text","cta"],"path":"/blog/{slug}","builtIn":false,"template":["text"],"sort":{"by":"date","order":"desc"},"listing":{"slug":"blog","perPage":2,"path":"/blog"},"rename":true,"delete":true,"taxonomies":[{"taxonomy":"categories","required":true,"multiple":false,"archive":"category","noindex":false},{"taxonomy":"tags","required":false,"multiple":true,"archive":"tag","noindex":false}],"locales":{"de":{"path":"/de/beitraege/{slug}","listing":{"slug":"beitraege","path":"/de/beitraege"},"archives":{"categories":"kategorie","tags":"tag"}}}},{"id":"notes","kind":"multi","label":"Notes","fields":null,"sections":null,"path":"/notes/{slug}","builtIn":false,"sort":{"by":"title","order":"asc"},"listing":null,"rename":false,"delete":false,"taxonomies":[],"locales":{"de":{"path":"/de/notes/{slug}","listing":null,"archives":{}}}}]}
+GET /taxonomies
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"taxonomies":[{"id":"categories","label":"Categories","hierarchical":true,"types":[{"type":"blog","label":"Blog","required":true,"multiple":false,"archive":"category","noindex":false}]},{"id":"tags","label":"Tags","hierarchical":false,"types":[{"type":"blog","label":"Blog","required":false,"multiple":true,"archive":"tag","noindex":false}]}]}
+GET /redirects
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"redirects":[{"from":"/old","to":"/contact"}],"issues":[],"delivery":{"kind":"pages"}}
+GET /forms
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"enabled":true,"handlers":{"contact":{"file":"src/forms/contact.ts"}}}
+GET /git
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"enabled":true,"repo":true,"files":[]}
+GET /status
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"version":"<version>","mode":"hosted","releaseKnown":false,"sections":[{"dir":"cta","type":"cta","label":"Call to action","description":"A band with a heading and a button.","installed":true},{"dir":"changelog","type":"changelog","label":"Changelog","description":"The latest releases, each with what changed.","installed":true},{"dir":"code-tabs","type":"codeTabs","label":"Code tabs","description":"Code samples in tabs, with numbered points under them.","installed":true},{"dir":"compare","type":"compare","label":"Compare","description":"A table of options side by side, with yours highlighted.","installed":true},{"dir":"contact","type":"contact","label":"Contact","description":"Contact details beside a form.","installed":true},{"dir":"faq","type":"faq","label":"FAQ","description":"Questions that open to show answers.","installed":true},{"dir":"features","type":"features","label":"Features","description":"Grid of feature cards with titles and text.","installed":true},{"dir":"gallery","type":"gallery","label":"Gallery","description":"A set of pictures. Click one to see it large, with captions, arrows and swipe.","installed":true},{"dir":"hero","type":"hero","label":"Hero","description":"Opening heading, intro, buttons and an image.","installed":true},{"dir":"logo-strip","type":"logoStrip","label":"Logo strip","description":"A row of customer or partner logos.","installed":true},{"dir":"media","type":"media","label":"Media","description":"One video or image under a heading. YouTube, Vimeo or a video file, with a poster and a caption.","installed":true},{"dir":"pricing","type":"pricing","label":"Pricing","description":"Plans side by side, one highlighted.","installed":true},{"dir":"stats","type":"stats","label":"Stats","description":"Big numbers with short labels.","installed":true},{"dir":"steps","type":"steps","label":"Steps","description":"A few short points with an icon each: steps, or reasons.","installed":true},{"dir":"testimonials","type":"testimonials","label":"Testimonials","description":"Quotes with a name and avatar.","installed":true},{"dir":"text","type":"text","label":"Text","description":"Plain long-form text with headings, lists and links. For an About, a policy or any simple page.","installed":true},{"dir":"text-image","type":"textImage","label":"Text + Image","description":"Text beside an image, with points and a link.","installed":true}]}
+GET /collections
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"collections":[{"id":"journal","label":"Journal","path":"src/content/journal/{slug}.md","rename":false,"delete":false,"fields":[{"name":"title","required":true,"schema":{"type":"string","minLength":1,"maxLength":40},"readOnly":false},{"name":"draft","required":false,"schema":{"default":false,"type":"boolean"},"readOnly":false}]}]}
+GET /images
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"}],"limits":{"maxBytes":2000,"convert":null}}
+GET /videos
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"videos":[],"maxBytes":1000}
+GET /schema?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  <28988 characters 4a76c6dada12> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+GET /site?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"name":"Demo","url":"https://demo.example","lang":"de","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
+GET /pages?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"pages":[{"slug":"index","title":"Start","file":"index.json","system":false,"anchors":[],"path":"/de","translations":{"en":"Home"},"updatedAt":"<time>"},{"slug":"kontakt","title":"Kontakt","file":"kontakt.json","system":false,"anchors":[],"path":"/de/kontakt","translation":"contact","translations":{"en":"Contact"},"updatedAt":"<time>"},{"slug":"mannschaft","title":"Mannschaft","file":"mannschaft.json","system":false,"anchors":[],"path":"/de/mannschaft","translations":{"en":null},"updatedAt":"<time>"}]}
+GET /types?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/de","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/de/404","builtIn":true},{"id":"about","kind":"single","label":"About","fields":null,"sections":null,"path":"/de/about-us","builtIn":false},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/de/{slug}","builtIn":true,"sort":null,"listing":null,"rename":true,"delete":true,"taxonomies":[],"locales":{"de":{"path":"/de/{slug}","listing":null,"archives":{}}}},{"id":"blog","kind":"multi","label":"Blog","fields":[{"name":"date","required":true,"schema":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"readOnly":false},{"name":"excerpt","required":false,"schema":{"type":"string","maxLength":200},"readOnly":false},{"name":"cover","required":false,"schema":{"type":"object","properties":{"src":{"type":"string","minLength":1},"alt":{"type":"string"},"fit":{"type":"string","enum":["cover","contain","auto"]},"position":{"type":"string","enum":["top left","top","top right","left","center","right","bottom left","bottom","bottom right"]},"hidden":{"type":"boolean"}},"required":["src","alt"],"additionalProperties":false},"readOnly":false}],"sections":["hero","text","cta"],"path":"/de/beitraege/{slug}","builtIn":false,"template":["text"],"sort":{"by":"date","order":"desc"},"listing":{"slug":"beitraege","perPage":2,"path":"/de/beitraege"},"rename":true,"delete":true,"taxonomies":[{"taxonomy":"categories","required":true,"multiple":false,"archive":"kategorie","noindex":false},{"taxonomy":"tags","required":false,"multiple":true,"archive":"tag","noindex":false}],"locales":{"de":{"path":"/de/beitraege/{slug}","listing":{"slug":"beitraege","path":"/de/beitraege"},"archives":{"categories":"kategorie","tags":"tag"}}}},{"id":"notes","kind":"multi","label":"Notes","fields":null,"sections":null,"path":"/de/notes/{slug}","builtIn":false,"sort":{"by":"title","order":"asc"},"listing":null,"rename":false,"delete":false,"taxonomies":[],"locales":{"de":{"path":"/de/notes/{slug}","listing":null,"archives":{}}}}]}
+GET /taxonomies?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"taxonomies":[{"id":"categories","label":"Categories","hierarchical":true,"types":[{"type":"blog","label":"Blog","required":true,"multiple":false,"archive":"category","noindex":false}]},{"id":"tags","label":"Tags","hierarchical":false,"types":[{"type":"blog","label":"Blog","required":false,"multiple":true,"archive":"tag","noindex":false}]}]}
+GET /redirects?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"redirects":[{"from":"/old","to":"/contact"}],"issues":[],"delivery":{"kind":"pages"}}
+GET /images?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"}],"limits":{"maxBytes":2000,"convert":null}}
+GET /schema?locale=en
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+GET /site?locale=en
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
+GET /pages?locale=en
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"pages":[{"slug":"404","title":"Not found","file":"404.json","system":true,"anchors":[],"translations":{"de":null},"updatedAt":"<time>"},{"slug":"contact","title":"Contact","file":"contact.json","system":false,"anchors":[],"translation":"contact","translations":{"de":"Kontakt"},"updatedAt":"<time>"},{"slug":"index","title":"Home","file":"index.json","system":false,"anchors":[],"translations":{"de":"Start"},"updatedAt":"<time>"},{"slug":"team","title":"Team","file":"team.json","system":false,"anchors":[],"translations":{"de":null},"updatedAt":"<time>"}]}
+GET /types?locale=en
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"about","kind":"single","label":"About","fields":null,"sections":null,"path":"/about-us","builtIn":false},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":true,"delete":true,"taxonomies":[],"locales":{"de":{"path":"/de/{slug}","listing":null,"archives":{}}}},{"id":"blog","kind":"multi","label":"Blog","fields":[{"name":"date","required":true,"schema":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"readOnly":false},{"name":"excerpt","required":false,"schema":{"type":"string","maxLength":200},"readOnly":false},{"name":"cover","required":false,"schema":{"type":"object","properties":{"src":{"type":"string","minLength":1},"alt":{"type":"string"},"fit":{"type":"string","enum":["cover","contain","auto"]},"position":{"type":"string","enum":["top left","top","top right","left","center","right","bottom left","bottom","bottom right"]},"hidden":{"type":"boolean"}},"required":["src","alt"],"additionalProperties":false},"readOnly":false}],"sections":["hero","text","cta"],"path":"/blog/{slug}","builtIn":false,"template":["text"],"sort":{"by":"date","order":"desc"},"listing":{"slug":"blog","perPage":2,"path":"/blog"},"rename":true,"delete":true,"taxonomies":[{"taxonomy":"categories","required":true,"multiple":false,"archive":"category","noindex":false},{"taxonomy":"tags","required":false,"multiple":true,"archive":"tag","noindex":false}],"locales":{"de":{"path":"/de/beitraege/{slug}","listing":{"slug":"beitraege","path":"/de/beitraege"},"archives":{"categories":"kategorie","tags":"tag"}}}},{"id":"notes","kind":"multi","label":"Notes","fields":null,"sections":null,"path":"/notes/{slug}","builtIn":false,"sort":{"by":"title","order":"asc"},"listing":null,"rename":false,"delete":false,"taxonomies":[],"locales":{"de":{"path":"/de/notes/{slug}","listing":null,"archives":{}}}}]}
+GET /taxonomies?locale=en
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"taxonomies":[{"id":"categories","label":"Categories","hierarchical":true,"types":[{"type":"blog","label":"Blog","required":true,"multiple":false,"archive":"category","noindex":false}]},{"id":"tags","label":"Tags","hierarchical":false,"types":[{"type":"blog","label":"Blog","required":false,"multiple":true,"archive":"tag","noindex":false}]}]}
+GET /redirects?locale=en
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"redirects":[{"from":"/old","to":"/contact"}],"issues":[],"delivery":{"kind":"pages"}}
+GET /images?locale=en
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"}],"limits":{"maxBytes":2000,"convert":null}}
+GET /schema?locale=
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+GET /site?locale=
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
+GET /pages?locale=
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"pages":[{"slug":"404","title":"Not found","file":"404.json","system":true,"anchors":[],"translations":{"de":null},"updatedAt":"<time>"},{"slug":"contact","title":"Contact","file":"contact.json","system":false,"anchors":[],"translation":"contact","translations":{"de":"Kontakt"},"updatedAt":"<time>"},{"slug":"index","title":"Home","file":"index.json","system":false,"anchors":[],"translations":{"de":"Start"},"updatedAt":"<time>"},{"slug":"team","title":"Team","file":"team.json","system":false,"anchors":[],"translations":{"de":null},"updatedAt":"<time>"}]}
+GET /types?locale=
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"about","kind":"single","label":"About","fields":null,"sections":null,"path":"/about-us","builtIn":false},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":true,"delete":true,"taxonomies":[],"locales":{"de":{"path":"/de/{slug}","listing":null,"archives":{}}}},{"id":"blog","kind":"multi","label":"Blog","fields":[{"name":"date","required":true,"schema":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"readOnly":false},{"name":"excerpt","required":false,"schema":{"type":"string","maxLength":200},"readOnly":false},{"name":"cover","required":false,"schema":{"type":"object","properties":{"src":{"type":"string","minLength":1},"alt":{"type":"string"},"fit":{"type":"string","enum":["cover","contain","auto"]},"position":{"type":"string","enum":["top left","top","top right","left","center","right","bottom left","bottom","bottom right"]},"hidden":{"type":"boolean"}},"required":["src","alt"],"additionalProperties":false},"readOnly":false}],"sections":["hero","text","cta"],"path":"/blog/{slug}","builtIn":false,"template":["text"],"sort":{"by":"date","order":"desc"},"listing":{"slug":"blog","perPage":2,"path":"/blog"},"rename":true,"delete":true,"taxonomies":[{"taxonomy":"categories","required":true,"multiple":false,"archive":"category","noindex":false},{"taxonomy":"tags","required":false,"multiple":true,"archive":"tag","noindex":false}],"locales":{"de":{"path":"/de/beitraege/{slug}","listing":{"slug":"beitraege","path":"/de/beitraege"},"archives":{"categories":"kategorie","tags":"tag"}}}},{"id":"notes","kind":"multi","label":"Notes","fields":null,"sections":null,"path":"/notes/{slug}","builtIn":false,"sort":{"by":"title","order":"asc"},"listing":null,"rename":false,"delete":false,"taxonomies":[],"locales":{"de":{"path":"/de/notes/{slug}","listing":null,"archives":{}}}}]}
+GET /taxonomies?locale=
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"taxonomies":[{"id":"categories","label":"Categories","hierarchical":true,"types":[{"type":"blog","label":"Blog","required":true,"multiple":false,"archive":"category","noindex":false}]},{"id":"tags","label":"Tags","hierarchical":false,"types":[{"type":"blog","label":"Blog","required":false,"multiple":true,"archive":"tag","noindex":false}]}]}
+GET /redirects?locale=
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"redirects":[{"from":"/old","to":"/contact"}],"issues":[],"delivery":{"kind":"pages"}}
+GET /images?locale=
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"}],"limits":{"maxBytes":2000,"convert":null}}
+GET /schema?locale=fr
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_locale","message":"\"fr\" is not one of the site's locales: en, de."}
+GET /site?locale=fr
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_locale","message":"\"fr\" is not one of the site's locales: en, de."}
+GET /pages?locale=fr
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_locale","message":"\"fr\" is not one of the site's locales: en, de."}
+GET /types?locale=fr
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_locale","message":"\"fr\" is not one of the site's locales: en, de."}
+GET /taxonomies?locale=fr
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_locale","message":"\"fr\" is not one of the site's locales: en, de."}
+GET /redirects?locale=fr
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_locale","message":"\"fr\" is not one of the site's locales: en, de."}
+GET /images?locale=fr
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_locale","message":"\"fr\" is not one of the site's locales: en, de."}
+GET /images?usage=1
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home page › Hero"]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":[]}],"limits":{"maxBytes":2000,"convert":null}}
+GET /site/
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
+GET /pages/contact
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"contact","title":"Contact","translation":"contact","seo":{"title":"Contact","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+GET /pages/index
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"index","title":"Home","seo":{"title":"Home","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false,"image":{"src":"src/assets/uploads/photo-1a2b3c4d.png","alt":"Photo"}}}]}
+GET /pages/404
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"404","title":"Not found","seo":{"title":"Not found","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+GET /pages/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"nope\"."}
+GET /types/pages/entries
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"entries":[{"slug":"contact","title":"Contact","file":"contact.json","path":"/contact","translation":"contact","translations":{"de":"Kontakt"},"anchors":[],"updatedAt":"<time>"},{"slug":"team","title":"Team","file":"team.json","path":"/team","translations":{"de":null},"anchors":[],"updatedAt":"<time>"}]}
+GET /types/blog/entries
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"entries":[{"slug":"opening","title":"Opening","file":"opening.json","path":"/blog/opening","translations":{"de":null},"sortValue":"2026-12-01","anchors":[],"updatedAt":"<time>"}]}
+GET /types/notes/entries
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"entries":[{"slug":"first","title":"First note","file":"first.json","path":"/notes/first","translations":{"de":null},"anchors":[],"updatedAt":"<time>"}]}
+GET /types/blog/entries/opening
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"opening","title":"Opening","terms":{"categories":["culture"],"tags":["premiere"]},"seo":{"title":"Opening","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}],"fields":{"date":"2026-12-01"}}
+GET /types/blog/entries/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No entry with slug \"nope\"."}
+GET /types/blog/listing
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"title":"Blog","seo":{"title":"Blog","description":"","noindex":false,"nofollow":false},"sections":[]}
+GET /types/about/document
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"about-us","title":"About","seo":{"title":"About","description":"","noindex":false,"nofollow":false},"sections":[]}
+GET /types/home/document
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"index","title":"Home","seo":{"title":"Home","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false,"image":{"src":"src/assets/uploads/photo-1a2b3c4d.png","alt":"Photo"}}}]}
+GET /types/not-found/document
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"404","title":"Not found","seo":{"title":"Not found","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+GET /taxonomies/tags/terms
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"terms":[{"slug":"premiere","title":"Premiere","used":1,"translations":{"de":null}}]}
+GET /taxonomies/categories/terms
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"terms":[{"slug":"culture","title":"Culture","used":1,"translations":{"de":null}},{"slug":"theatre","title":"Theatre","parent":"culture","used":0,"translations":{"de":null}}]}
+GET /taxonomies/categories/terms/theatre
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"term":{"slug":"theatre","title":"Theatre","parent":"culture"},"used":0,"usedBy":[]}
+GET /taxonomies/tags/terms/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No term \"nope\" in Tags."}
+GET /taxonomies/tags/archive
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"title":"Tags archive","seo":{"title":"Tags archive","description":"","noindex":false,"nofollow":false},"sections":[]}
+GET /collections/journal/entries
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"entries":[{"slug":"day-one"}],"skipped":[]}
+GET /collections/journal/entries/day-one
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"day-one","format":"md","fields":{"title":"Day one"},"blocks":[{"id":"b0","type":"paragraph","raw":"Hello *there*.","editable":true}]}
+GET /collections/journal/entries/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No entry \"nope\" in Journal."}
+GET /pages/kontakt?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"kontakt","title":"Kontakt","translation":"contact","seo":{"title":"Kontakt","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+GET /pages/contact?locale=de
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"contact\"."}
+GET /types/blog/entries?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"entries":[]}
+GET /types/blog/listing?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"title":"Blog","seo":{"title":"Blog","description":"","noindex":false,"nofollow":false},"sections":[]}
+GET /types/about/document?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"about-us","title":"About","seo":{"title":"About","description":"","noindex":false,"nofollow":false},"sections":[]}
+GET /taxonomies/tags/terms?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"terms":[{"slug":"premiere-de","title":"Premiere (de)","used":0,"translations":{"en":null}}]}
+GET /taxonomies/tags/archive?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"title":"Tags archive","seo":{"title":"Tags archive","description":"","noindex":false,"nofollow":false},"sections":[]}
+GET /document?path=%2F
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"pages","kind":"entry","slug":"index","document":{"slug":"index","title":"Home","seo":{"title":"Home","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false,"image":{"src":"src/assets/uploads/photo-1a2b3c4d.png","alt":"Photo"}}}]}}
+GET /document?path=%2Fcontact
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"pages","kind":"entry","slug":"contact","document":{"slug":"contact","title":"Contact","translation":"contact","seo":{"title":"Contact","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
+GET /document?path=%2Fcontact%2F
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"pages","kind":"entry","slug":"contact","document":{"slug":"contact","title":"Contact","translation":"contact","seo":{"title":"Contact","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
+GET /document?path=%2Findex
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No content at \"/index\"."}
+GET /document?path=%2F404
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"pages","kind":"entry","slug":"404","document":{"slug":"404","title":"Not found","seo":{"title":"Not found","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
+GET /document?path=%2Fnope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"nope\"."}
+GET /document?path=%2Fabout-us
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"about","kind":"single","slug":"about-us","document":{"slug":"about-us","title":"About","seo":{"title":"About","description":"","noindex":false,"nofollow":false},"sections":[]}}
+GET /document?path=%2Fblog
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"blog","kind":"listing","slug":"blog","page":1,"document":{"title":"Blog","seo":{"title":"Blog","description":"","noindex":false,"nofollow":false},"sections":[]}}
+GET /document?path=%2Fblog%2Fpage%2F2
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"blog","kind":"listing","slug":"blog","page":2,"document":{"title":"Blog","seo":{"title":"Blog","description":"","noindex":false,"nofollow":false},"sections":[]}}
+GET /document?path=%2Fblog%2Fopening
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"blog","kind":"entry","slug":"opening","document":{"slug":"opening","title":"Opening","terms":{"categories":["culture"],"tags":["premiere"]},"seo":{"title":"Opening","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}],"fields":{"date":"2026-12-01"}}}
+GET /document?path=%2Fblog%2Fnope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No entry with slug \"nope\"."}
+GET /document?path=%2Fblog%2Fcategory%2Fculture
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"blog","kind":"archive","taxonomy":"categories","slug":"culture","page":1,"document":{"title":"Categories archive","seo":{"title":"Categories archive","description":"","noindex":false,"nofollow":false},"sections":[]}}
+GET /document?path=%2Fblog%2Fcategory%2Fculture%2Ftheatre
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"blog","kind":"archive","taxonomy":"categories","slug":"theatre","page":1,"document":{"title":"Categories archive","seo":{"title":"Categories archive","description":"","noindex":false,"nofollow":false},"sections":[]}}
+GET /document?path=%2Fblog%2Ftag%2Fpremiere%2Fpage%2F2
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"blog","kind":"archive","taxonomy":"tags","slug":"premiere","page":2,"document":{"title":"Tags archive","seo":{"title":"Tags archive","description":"","noindex":false,"nofollow":false},"sections":[]}}
+GET /document?path=no-slash
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No content at \"no-slash\"."}
+GET /document?path=
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No content at \"\"."}
+GET /document?path=%2Fa%2Fb%2Fc%2Fd
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No content at \"/a/b/c/d\"."}
+GET /document?locale=de&path=%2Fde
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"pages","kind":"entry","slug":"index","document":{"slug":"index","title":"Start","seo":{"title":"Start","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
+GET /document?locale=de&path=%2Fde%2Fkontakt
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"pages","kind":"entry","slug":"kontakt","document":{"slug":"kontakt","title":"Kontakt","translation":"contact","seo":{"title":"Kontakt","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
+GET /document?locale=de&path=%2Fde%2Fbeitraege
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"blog","kind":"listing","slug":"beitraege","page":1,"document":{"title":"Blog","seo":{"title":"Blog","description":"","noindex":false,"nofollow":false},"sections":[]}}
+GET /document?locale=de&path=%2Fde%2Fbeitraege%2Fkategorie%2Fx
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"blog","kind":"archive","taxonomy":"categories","slug":"x","page":1,"document":{"title":"Categories archive","seo":{"title":"Categories archive","description":"","noindex":false,"nofollow":false},"sections":[]}}
+GET /document?locale=de&path=%2Fcontact
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No content at \"/contact\"."}
+GET /document?locale=de&path=%2Fde%2Fabout-us
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"about","kind":"single","slug":"about-us","document":{"slug":"about-us","title":"About","seo":{"title":"About","description":"","noindex":false,"nofollow":false},"sections":[]}}
+
+## Translations
+GET /translations
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+GET /translations?slug=contact
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"pages","key":"contact","locales":[{"locale":"en","current":true,"linked":true,"slug":"contact","title":"Contact","path":"/contact","draft":false},{"locale":"de","current":false,"linked":true,"slug":"kontakt","title":"Kontakt","path":"/de/kontakt","draft":false}],"candidates":{"de":[{"slug":"mannschaft","title":"Mannschaft"}]}}
+GET /translations?slug=team
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"pages","key":null,"locales":[{"locale":"en","current":true,"linked":true,"slug":"team","title":"Team","path":"/team","draft":false},{"locale":"de","current":false,"linked":false,"slug":null,"title":null,"path":null,"draft":false}],"candidates":{"de":[{"slug":"mannschaft","title":"Mannschaft"}]}}
+GET /translations?slug=index
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"home","key":null,"locales":[{"locale":"en","current":true,"linked":true,"slug":"index","title":"Home","path":"/","draft":false},{"locale":"de","current":false,"linked":true,"slug":"index","title":"Start","path":"/de","draft":false}],"candidates":{}}
+GET /translations?slug=404
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"not-found","key":null,"locales":[{"locale":"en","current":true,"linked":true,"slug":"404","title":"Not found","path":"/404","draft":false},{"locale":"de","current":false,"linked":false,"slug":null,"title":null,"path":null,"draft":false}],"candidates":{}}
+GET /translations?slug=nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"nope\"."}
+GET /translations?slug=Bad_Slug
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+GET /translations?type=about
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"about","key":null,"locales":[{"locale":"en","current":true,"linked":false,"slug":null,"title":null,"path":null,"draft":false},{"locale":"de","current":false,"linked":false,"slug":null,"title":null,"path":null,"draft":false}],"candidates":{}}
+GET /translations?type=nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown content type \"nope\"."}
+GET /translations?type=blog&slug=opening
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"blog","key":null,"locales":[{"locale":"en","current":true,"linked":true,"slug":"opening","title":"Opening","path":"/blog/opening","draft":false},{"locale":"de","current":false,"linked":false,"slug":null,"title":null,"path":null,"draft":false}],"candidates":{"de":[]}}
+GET /translations?taxonomy=tags&slug=premiere
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"taxonomy":"tags","key":null,"locales":[{"locale":"en","current":true,"linked":true,"slug":"premiere","title":"Premiere","path":"/blog/tag/premiere","draft":false},{"locale":"de","current":false,"linked":false,"slug":null,"title":null,"path":null,"draft":false}],"candidates":{"de":[{"slug":"premiere-de","title":"Premiere (de)"}]}}
+GET /translations?taxonomy=tags&slug=nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No term \"nope\" in Tags."}
+GET /translations?taxonomy=tags
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+GET /translations?taxonomy=nope&slug=x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown taxonomy \"nope\"."}
+GET /translations?taxonomy=tags&type=blog&slug=x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_request","message":"Name a type or a taxonomy, not both."}
+GET /translations?slug=kontakt&locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"type":"pages","key":"contact","locales":[{"locale":"en","current":false,"linked":true,"slug":"contact","title":"Contact","path":"/contact","draft":false},{"locale":"de","current":true,"linked":true,"slug":"kontakt","title":"Kontakt","path":"/de/kontakt","draft":false}],"candidates":{"en":[{"slug":"team","title":"Team"}]}}
+POST /translations {"slug":"team","locale":"fr"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_locale","message":"\"fr\" is not one of the site's locales."}
+POST /translations {"slug":"team","locale":"en"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"same_locale","message":"A translation goes to another language."}
+POST /translations {"slug":"team"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_locale","message":"\"\" is not one of the site's locales."}
+POST /translations {"slug":"contact","locale":"de"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"This page already has a de translation: \"kontakt\"."}
+POST /translations {"slug":"team","locale":"de","newSlug":"kontakt"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"A page with slug \"kontakt\" already exists in de."}
+POST /translations {"slug":"team","locale":"de","newSlug":"index"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"reserved_slug","message":"\"index\" is the slug of a page every language has."}
+POST /translations {"slug":"team","locale":"de","newSlug":"Bad_Slug"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+POST /translations {"slug":"nope","locale":"de"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"nope\"."}
+POST /translations {"type":"home","locale":"de"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"Home already has a de version."}
+POST /translations {"type":"about","locale":"de"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"locale":"de","slug":"about-us","path":"/de/about-us"}
+POST /translations {"type":"blog","slug":"opening","locale":"de","newSlug":"eroeffnung","title":"Eröffnung"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"locale":"de","slug":"eroeffnung","key":"opening","path":"/de/beitraege/eroeffnung"}
+POST /translations {"extra":true}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"extra\""}]}
+POST /translations/link {"slug":"team","locale":"de","other":"mannschaft"}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"key":"team","linked":["team","mannschaft"]}
+POST /translations/link {"slug":"team","locale":"de","other":"kontakt"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"\"mannschaft\" in de is already linked to this page. Unlink it first."}
+POST /translations/link {"slug":"team","locale":"de","other":"nope"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"nope\" in de."}
+POST /translations/link {"slug":"nope","locale":"de","other":"kontakt"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"nope\"."}
+POST /translations/link {"slug":"team","locale":"de"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"other is the slug of the page to link to."}
+POST /translations/link {"slug":"index","locale":"de","other":"kontakt"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"paired_by_file","message":"The home page, the 404 page and singles are linked by their file."}
+POST /translations/unlink {"slug":"team"}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"unlinked":"team"}
+POST /translations/unlink {"slug":"team","locale":"de"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"team\"."}
+POST /translations/unlink {"slug":"nope"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"nope\"."}
+POST /translations/unlink {"slug":"index"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"paired_by_file","message":"The home page, the 404 page and singles are linked by their file."}
+POST /translations/unlink {"slug":"team","locale":"fr"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_locale","message":"\"fr\" is not one of the site's locales."}
+POST /translations {"taxonomy":"tags","slug":"premiere","locale":"de","newSlug":"premiere-de"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"Tags already has a term \"premiere-de\" in de."}
+POST /translations/link {"taxonomy":"tags","slug":"premiere","locale":"de","other":"premiere-de"}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"key":"premiere","linked":["premiere","premiere-de"]}
+POST /translations/link {"taxonomy":"tags","slug":"premiere","locale":"de","other":"nope"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No term \"nope\" in Tags in de."}
+POST /translations {"taxonomy":"tags","slug":"premiere","locale":"de"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"This term already has a de translation: \"premiere-de\"."}
+POST /translations {"taxonomy":"categories","slug":"culture","locale":"de","newSlug":"kultur","title":"Kultur"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"locale":"de","slug":"kultur","key":"culture","path":"/de/beitraege/kategorie/kultur"}
+POST /translations {"taxonomy":"categories","slug":"nope","locale":"de"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No term \"nope\" in Categories."}
+POST /translations/unlink {"taxonomy":"tags","slug":"premiere"}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"unlinked":"premiere"}
+POST /translations/unlink {"taxonomy":"tags","slug":"nope"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No term \"nope\" in Tags."}
+
+## Pages and entries
+POST /pages {"slug":"news","title":"News"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"news","title":"News","seo":{"title":"News","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"split","tone":"base","props":{"eyebrow":"Your tagline","heading":"Say what you do in one line.","sub":"Use this paragraph to say who it is for and what they get. Keep it to two sentences.","primary":{"label":"Primary action","href":"#"},"secondary":{"label":"Secondary action","href":"#"},"button":true,"command":"npm create astro@latest","code":"off","glow":false,"marks":[{"start":19,"end":28,"italic":true,"font":"serif"}]}}]}
+POST /pages {"slug":"news","title":"News"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"A page with slug \"news\" already exists."}
+POST /pages {"slug":"copy","title":"Copy","template":"contact","status":"draft"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"copy","title":"Copy","status":"draft","seo":{"title":"Copy","description":"","noindex":false,"nofollow":false},"sections":[{"id":"contact","type":"contact","variant":"split","tone":"base","props":{"eyebrow":"Contact","heading":"Get in touch.","body":"Tell people what they can contact you about and when they will hear back.","details":[{"label":"Email","value":"hello@example.com","hideFromCrawlers":false},{"label":"Phone","value":"+1 555 010 0100","hideFromCrawlers":false},{"label":"Hours","value":"Monday to Friday, 9:00 to 17:00","hideFromCrawlers":false}],"topics":["General","Sales","Support"],"note":"We only use your details to reply to you.","thanks":"Thanks, your message is on its way.","marks":[{"start":4,"end":13,"italic":true,"font":"serif"}]}}]}
+POST /pages {"slug":"faq","title":"FAQ","template":"faq"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"faq","title":"FAQ","seo":{"title":"FAQ","description":"","noindex":false,"nofollow":false},"sections":[{"id":"faq","type":"faq","variant":"accordion","tone":"base","props":{"eyebrow":"FAQ","heading":"Questions, answered plainly.","link":{"label":"Contact us","href":"mailto:hello@example.com"},"items":[{"q":"What is included?","a":"Answer the question people ask most before they buy, in two or three sentences."},{"q":"How long does it take to get started?","a":"Give a realistic time frame and say what the reader needs to have ready."},{"q":"Can I change plans later?","a":"Explain how upgrades, downgrades and billing changes work."},{"q":"How do I get help?","a":"List the ways to reach you and how quickly people can expect a reply."}],"marks":[{"start":20,"end":28,"italic":true,"font":"serif"}]}}]}
+POST /pages {"slug":"x","title":"X","template":"nope"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_template","message":"Unknown template \"nope\". Use a section type or an existing page slug."}
+POST /pages {"slug":"de","title":"De"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"reserved_slug","message":"\"de\" cannot be used here: \"/de\" is where the de language starts."}
+POST /pages {"slug":"blog","title":"Blog"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"reserved_slug","message":"\"blog\" cannot be used here: \"/blog\" is the address of another content type."}
+POST /pages {"slug":"404","title":"No"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"reserved_slug","message":"\"404\" is a system page and cannot be created."}
+POST /pages {"slug":"index","title":"Home"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"A page with slug \"index\" already exists."}
+POST /pages {"slug":"Bad Slug","title":""}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"slug","message":"Slug must be lowercase kebab-case (the home page uses \"index\")"},{"path":"title","message":"Title is required"}]}
+POST /pages {"slug":"y","title":"Y","extra":1}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"extra\""}]}
+POST /pages {"slug":"y","title":"Y","fields":{"a":1}}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"fields\""}]}
+POST /types/blog/entries {"slug":"second","title":"Second","fields":{"date":"2026-12-02"}}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.categories","message":"Choose a term of Categories before publishing."}]}
+POST /types/blog/entries {"slug":"second","title":"Second","status":"draft"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"second","title":"Second","status":"draft","seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"sections":[{"id":"text","type":"text","variant":"left","tone":"base","props":{"eyebrow":"About","heading":"A page of plain words.","body":"Write as much as you need. Select a few words to make them **bold**, *italic* or a link.\n\n## A heading\n\nHeadings split a long page into parts a reader can scan.\n\n- Lists work too\n- With as many items as you need","narrow":true,"marks":[{"start":10,"end":22,"italic":true,"font":"serif"}]}}],"fields":{"date":"2026-12-24"}}
+POST /types/blog/entries {"slug":"page","title":"Page"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"reserved_slug","message":"\"page\" cannot be used here: \"/blog/page\" is where the listing's page numbers live."}
+POST /types/blog/entries {"slug":"category","title":"Category"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"reserved_slug","message":"\"category\" cannot be used here: \"/blog/category\" is where the archive pages of Categories start."}
+POST /types/blog/entries {"slug":"third","title":"Third","template":"faq"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unknown_template","message":"Section type \"faq\" is not allowed in Blog. Allowed: hero, text, cta."}
+POST /types/blog/entries {"slug":"third","title":"Third","fields":{"date":"soon"}}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"fields.date","message":"Invalid ISO date"}]}
+POST /types/blog/entries {"slug":"third","title":"Third","status":"draft","fields":{"cover":{"src":"src/assets/uploads/gone.png","alt":""}}}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"fields.cover.src","message":"Image file not found: src/assets/uploads/gone.png. Choose another image or upload it again."}]}
+POST /types/blog/entries?locale=de {"slug":"zweite","title":"Zweite","status":"draft"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"zweite","title":"Zweite","status":"draft","seo":{"title":"Zweite","description":"","noindex":false,"nofollow":false},"sections":[{"id":"text","type":"text","variant":"left","tone":"base","props":{"eyebrow":"About","heading":"A page of plain words.","body":"Write as much as you need. Select a few words to make them **bold**, *italic* or a link.\n\n## A heading\n\nHeadings split a long page into parts a reader can scan.\n\n- Lists work too\n- With as many items as you need","narrow":true,"marks":[{"start":10,"end":22,"italic":true,"font":"serif"}]}}],"fields":{"date":"2026-12-24"}}
+PUT /pages/contact {"slug":"contact","title":"Contact us","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","va
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"contact","title":"Contact us","translation":"contact","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+PUT /pages/contact {"slug":"other","title":"Contact us","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","vari
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"slug_mismatch","message":"Slug in the body must be \"contact\". Rename the page with POST /pages/contact/rename."}
+PUT /pages/contact {"slug":"contact","title":"","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"ce
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"title","message":"Too small: expected string to have >=1 characters"}]}
+PUT /pages/contact {"slug":"contact","title":"Contact us","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"gone","type":"gone","pr
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"sections.0.type","message":"Unknown section type \"gone\". Expected one of: hero, logoStrip, steps, gallery, features, text, textImage, stats, testimonials, pricing, media, codeTabs, compare, changelog, faq, cta, contact."}]}
+PUT /pages/contact {"slug":"contact","title":"Contact us","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","va
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"sections.0.props.image.src","message":"Image file not found: src/assets/uploads/gone.png. Choose another image or upload it again."}]}
+PUT /pages/contact {"slug":"contact","title":"Contact us","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","va
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.tags","message":"Pages does not use Tags."}]}
+PUT /pages/nope {"slug":"nope","title":"Nope","seo":{"title":"Nope","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centere
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"nope\"."}
+PUT /types/blog/entries/opening {"slug":"opening","title":"Opening night","seo":{"title":"Opening night","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"her
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"opening","title":"Opening night","terms":{"categories":["theatre"],"tags":["premiere"]},"seo":{"title":"Opening night","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}],"fields":{"date":"2026-12-01"}}
+PUT /types/blog/entries/opening {"slug":"opening","title":"Opening night","seo":{"title":"Opening night","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"her
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.categories","message":"\"nope\" is not a term of Categories."}]}
+PUT /types/blog/entries/opening {"slug":"opening","title":"Opening night","seo":{"title":"Opening night","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"her
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.categories","message":"Choose a term of Categories before publishing."}]}
+PUT /pages/kontakt?locale=de {"slug":"kontakt","title":"Kontakt!","seo":{"title":"Kontakt!","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","varian
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"kontakt","title":"Kontakt!","translation":"contact","seo":{"title":"Kontakt!","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+POST /pages/news/rename {"slug":"latest","redirect":true}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"latest","title":"News","seo":{"title":"News","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"split","tone":"base","props":{"eyebrow":"Your tagline","heading":"Say what you do in one line.","sub":"Use this paragraph to say who it is for and what they get. Keep it to two sentences.","primary":{"label":"Primary action","href":"#"},"secondary":{"label":"Secondary action","href":"#"},"button":true,"command":"npm create astro@latest","code":"off","glow":false,"marks":[{"start":19,"end":28,"italic":true,"font":"serif"}]}}]}
+POST /pages/team/rename {"slug":"team"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"The new slug is the same as the current slug."}
+POST /pages/team/rename {"slug":"contact"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"A page with slug \"contact\" already exists."}
+POST /pages/team/rename {"slug":"index"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"reserved_slug","message":"The home page is fixed at /. Edit its content instead of moving another page there."}
+POST /pages/index/rename {"slug":"x"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"The home page is served at / and keeps the slug index."}
+POST /pages/404/rename {"slug":"x"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"reserved_slug","message":"System pages cannot be renamed, and no page can take their slug."}
+POST /pages/nope/rename {"slug":"x"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"nope\"."}
+POST /pages/team/rename {"slug":"Bad"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"slug","message":"Slug must be lowercase kebab-case (the home page uses \"index\")"}]}
+POST /pages/team/rename {}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"slug","message":"Invalid input: expected string, received undefined"}]}
+POST /types/blog/entries/opening/rename {"slug":"premiere-night","redirect":true}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"premiere-night","title":"Opening night","terms":{"categories":["theatre"],"tags":["premiere"]},"seo":{"title":"Opening night","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}],"fields":{"date":"2026-12-01"}}
+POST /types/notes/entries/first/rename {"slug":"x"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"operation_locked","message":"Renaming entries is turned off for Notes (rename: false in its type options)."}
+PUT /types/blog/listing {"title":"All posts","description":"Everything","seo":{"title":"All posts","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"h
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"title":"All posts","description":"Everything","seo":{"title":"All posts","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+PUT /types/blog/listing {"title":"","seo":{"title":"x","description":"","noindex":false,"nofollow":false},"sections":[]}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"title","message":"Too small: expected string to have >=1 characters"}]}
+PUT /types/blog/listing?locale=de {"title":"Alle","seo":{"title":"Alle","description":"","noindex":false,"nofollow":false},"sections":[]}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"title":"Alle","seo":{"title":"Alle","description":"","noindex":false,"nofollow":false},"sections":[]}
+PUT /types/about/document {"slug":"about-us","title":"About us","seo":{"title":"About us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","varia
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"about-us","title":"About us","seo":{"title":"About us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+PUT /types/about/document {"slug":"about","title":"About us","seo":{"title":"About us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"slug_mismatch","message":"Slug in the body must be \"about-us\": this document has a fixed address."}
+PUT /types/about/document {"slug":"about-us","title":"About us","seo":{"title":"About us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","varia
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.tags","message":"This page is one document of its own, so it is not filed under taxonomies."}]}
+PUT /types/home/document {"slug":"index","title":"Home again","seo":{"title":"Home again","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","vari
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"index","title":"Home again","seo":{"title":"Home again","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false,"image":{"src":"src/assets/uploads/photo-1a2b3c4d.png","alt":"Photo"}}}]}
+POST /pages {"slug":"team-copy","title":"Team (copy)","template":"team","status":"draft"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"team-copy","title":"Team (copy)","status":"draft","seo":{"title":"Team (copy)","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+POST /types/blog/entries {"slug":"opening-copy","title":"Copy","template":"premiere-night","status":"draft"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"opening-copy","title":"Copy","status":"draft","seo":{"title":"Copy","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}],"fields":{"date":"2026-12-01"}}
+
+## Save
+POST /save {"page":{"from":"contact","document":{"slug":"contact","title":"Saved","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections"
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"site":{"name":"Saved","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}},"page":{"slug":"contact","title":"Saved","translation":"contact","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
+POST /save {"page":{"from":"copy","redirect":true,"document":{"slug":"copied","title":"Copied","seo":{"title":"Copied","description":"","noindex":false,"nofollow":false},"
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"page":{"slug":"copied","title":"Copied","seo":{"title":"Copied","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
+POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"tags","slug":"fresh","title":"Fresh"}],"document":{"slug":"second","title":"Second","seo":{"titl
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"page":{"slug":"second","title":"Second","status":"draft","terms":{"tags":["fresh"],"categories":["culture"]},"seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}],"fields":{"date":"2026-12-02"}}}
+POST /save {"page":{"type":"blog","listing":true,"document":{"title":"Posts","seo":{"title":"Posts","description":"","noindex":false,"nofollow":false},"sections":[]}}}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"page":{"title":"Posts","seo":{"title":"Posts","description":"","noindex":false,"nofollow":false},"sections":[]}}
+POST /save {"page":{"archive":"tags","document":{"title":"{term}","seo":{"title":"{term}","description":"","noindex":false,"nofollow":false},"sections":[]}}}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"page":{"title":"{term}","seo":{"title":"{term}","description":"","noindex":false,"nofollow":false},"sections":[]}}
+POST /save {"page":{"type":"about","document":{"slug":"about-us","title":"About","seo":{"title":"About","description":"","noindex":false,"nofollow":false},"sections":[{"id
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"page":{"slug":"about-us","title":"About","seo":{"title":"About","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
+POST /save?locale=de {"site":{"name":"Demo de","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer"
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"site":{"name":"Demo de","url":"https://demo.example","lang":"de","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}}
+POST /save?locale=de {"site":{"name":"Demo","url":"https://other.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer":{
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"url","message":"url is the same in every language. Change it in the en version of the site.","file":"site"}]}
+POST /save {}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Nothing to save."}]}
+POST /save {"extra":1}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"extra\""},{"path":"(root)","message":"Nothing to save."}]}
+POST /save {"page":{"document":{"slug":"contact","title":"Contact us","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"her
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"from is required to save an entry: the slug it is stored under."}
+POST /save {"page":{"from":"contact","document":{"slug":"contact","title":"","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"i
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"name","message":"Too small: expected string to have >=1 characters","file":"site"},{"path":"url","message":"Invalid input: expected string, received undefined","file":"site"},{"path":"seo","message":"Invalid input: expected object, received undefined","file":"site"},{"path":"header","message":"Invalid input: expected object, received undefined","file":"site"},{"path":"footer","message":"Invalid input: expected object, received undefined","file":"site"},{"path":"title","message":"Too small: expected string to have >=1 characters","file":"page"}]}
+POST /save {"page":{"type":"nope","from":"x","document":{}}}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown content type \"nope\"."}
+POST /save {"page":{"archive":"nope","document":{}}}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown taxonomy \"nope\"."}
+POST /save {"page":{"type":"notes","listing":true,"document":{}}}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Notes has no listing page (listing in its type options)."}
+POST /save {"page":{"from":"nope","document":{"slug":"nope","title":"Nope","seo":{"title":"Nope","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"nope\"."}
+POST /save {"page":{"from":"contact","document":{"slug":"team","title":"Team","seo":{"title":"Team","description":"","noindex":false,"nofollow":false},"sections":[{"id":"h
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"A page with slug \"team\" already exists."}
+POST /save {"page":{"type":"notes","from":"first","document":{"slug":"moved","title":"Moved","seo":{"title":"Moved","description":"","noindex":false,"nofollow":false},"sec
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"operation_locked","message":"Renaming entries is turned off for Notes (rename: false in its type options)."}
+PUT /site {"name":"Put","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer":{"columns":
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"name":"Put","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
+PUT /site {"name":"Demo","url":"https://demo.example","lang":"pl","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer":{"columns"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"lang","message":"The site's language is its default locale, \"en\", set in the content model."}]}
+PUT /site {"name":""}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"name","message":"Too small: expected string to have >=1 characters"},{"path":"url","message":"Invalid input: expected string, received undefined"},{"path":"seo","message":"Invalid input: expected object, received undefined"},{"path":"header","message":"Invalid input: expected object, received undefined"},{"path":"footer","message":"Invalid input: expected object, received undefined"}]}
+PUT /site {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer":{"columns"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"favicon.src","message":"Image file not found: src/assets/uploads/gone.png. Choose another image or upload it again."}]}
+PUT /site?locale=de {"name":"Put de","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer":{"column
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"name":"Put de","url":"https://demo.example","lang":"de","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
+POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"categories","slug":"made","title":"Made"}],"document":{"slug":"second","title":"Second","seo":{"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.tags","message":"\"made\" is not a term of Tags.","file":"page"}]}
+POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"nope","slug":"made","title":"Made"}],"document":{"slug":"second","title":"Second","seo":{"title"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.tags","message":"\"made\" is not a term of Tags.","file":"page"}]}
+POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"tags","slug":"Bad Slug","title":"Made"}],"document":{"slug":"second","title":"Second","seo":{"ti
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.tags.0","message":"Slug must be lowercase kebab-case (the home page uses \"index\")","file":"page"}]}
+POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"tags","slug":"premiere","title":"There already"}],"document":{"slug":"second","title":"Second","
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"page":{"slug":"second","title":"Second","status":"draft","terms":{"tags":["premiere"],"categories":["culture"]},"seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}],"fields":{"date":"2026-12-02"}}}
+POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"tags","slug":"made","title":"Made"}],"document":{"slug":"second","title":"Second","seo":{"title"
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"page":{"slug":"second","title":"Second","status":"draft","terms":{"tags":["made"],"categories":["culture"]},"seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}],"fields":{"date":"2026-12-02"}}}
+POST /save {"page":{"type":"blog","from":"second","document":{"slug":"second","title":"Second","seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"schemaVersion","message":"Written by a newer version of this site (schemaVersion 999; this site supports up to 1).","file":"page"}]}
+POST /save {"page":{"type":"blog","from":"second","document":{"slug":"second","title":"Second","seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"fields.cover.src","message":"Image file not found: src/assets/uploads/gone.png. Choose another image or upload it again.","file":"page"}]}
+POST /save {"page":{"type":"blog","from":"second","document":{"slug":"second","title":"Second","seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"sections.0.type","message":"Unknown section type \"gone\". Expected one of: hero, logoStrip, steps, gallery, features, text, textImage, stats, testimonials, pricing, media, codeTabs, compare, changelog, faq, cta, contact.","file":"page"}]}
+POST /save {"page":{"type":"blog","from":"second","document":{"slug":"second","title":"Second","seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.categories","message":"Blog takes one term of Categories.","file":"page"}]}
+POST /save {"page":{"from":"contact","document":{"slug":"Bad Slug","title":"Contact us","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sec
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"slug","message":"Slug must be lowercase kebab-case (the home page uses \"index\")","file":"page"}]}
+POST /save {"site":{"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer":{"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"schemaVersion","message":"Written by a newer version of this site (schemaVersion 999; this site supports up to 1).","file":"site"}]}
+POST /save {"site":{"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer":{"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"favicon.src","message":"Image file not found: src/assets/uploads/gone.png. Choose another image or upload it again.","file":"site"}]}
+PUT /types/about/document {"slug":"about-us","title":"About us","seo":{"title":"About us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","varia
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"schemaVersion","message":"Written by a newer version of this site (schemaVersion 999; this site supports up to 1)."}]}
+PUT /types/about/document {"slug":"about-us","title":"About","seo":{"title":"About","description":"","noindex":false,"nofollow":false},"sections":[{"id":"gone","type":"gone","props":{}}]
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"sections.0.type","message":"Unknown section type \"gone\". Expected one of: hero, logoStrip, steps, gallery, features, text, textImage, stats, testimonials, pricing, media, codeTabs, compare, changelog, faq, cta, contact."}]}
+PUT /types/about/document {"slug":"about-us","title":"About","seo":{"title":"About","description":"","noindex":false,"nofollow":false,"ogImage":"src/assets/uploads/gone.png"},"sections":
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"seo.ogImage","message":"Image file not found: src/assets/uploads/gone.png. Choose another image or upload it again."}]}
+
+## Terms
+POST /taxonomies/tags/terms {"slug":"family","title":"Family"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"family","title":"Family"}
+POST /taxonomies/tags/terms {"slug":"family","title":"Family"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"Tags already has a term \"family\"."}
+POST /taxonomies/tags/terms {"slug":"x","title":"X","parent":"family"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"parent\""}]}
+POST /taxonomies/tags/terms {"slug":"Bad","title":""}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+POST /taxonomies/categories/terms {"slug":"opera","title":"Opera","parent":"theatre"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"opera","title":"Opera","parent":"theatre"}
+POST /taxonomies/categories/terms {"slug":"aria","title":"Aria","parent":"opera"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"parent","message":"\"aria\" is 4 levels deep (culture > theatre > opera > aria); categories allows 3."}]}
+POST /taxonomies/categories/terms {"slug":"x","title":"X","parent":"nope"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"parent","message":"\"x\" has the parent \"nope\", which is not a term of categories."}]}
+POST /taxonomies/categories/terms {"slug":"page","title":"Page"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"slug","message":"\"page\" cannot be the key of a term with parents or children."}]}
+PUT /taxonomies/tags/terms/family {"slug":"family","title":"Families","description":"For all","seo":{"title":"Families","description":"","noindex":false,"nofollow":false}}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"family","title":"Families","description":"For all","seo":{"title":"Families","description":"","noindex":false,"nofollow":false}}
+PUT /taxonomies/tags/terms/family {"slug":"other","title":"Families"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"slug_mismatch","message":"Slug in the body must be \"family\". Rename the term with POST /taxonomies/tags/terms/family/rename."}
+PUT /taxonomies/tags/terms/nope {"slug":"nope","title":"Nope"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No term \"nope\" in Tags."}
+PUT /taxonomies/categories/terms/culture {"slug":"culture","title":"Culture","parent":"opera"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"parent","message":"the parents of \"culture\" loop (culture > opera > theatre > culture)."}]}
+PUT /taxonomies/categories/terms/theatre {"slug":"theatre","title":"Theatre"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"term_in_use","message":"\"theatre\" cannot be moved under another parent: 1 entry uses it or a term under it. Remove the term from them first.","operation":"move","count":1,"usedBy":[{"type":"blog","slug":"premiere-night","title":"Opening night"}]}
+PUT /taxonomies/tags/archive {"title":"{term} posts","seo":{"title":"{term}","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"title":"{term} posts","seo":{"title":"{term}","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+PUT /taxonomies/tags/archive {"title":"","sections":1}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"title","message":"Too small: expected string to have >=1 characters"},{"path":"seo","message":"Invalid input: expected object, received undefined"},{"path":"sections","message":"Invalid input: expected array, received number"}]}
+POST /taxonomies/tags/terms/family/rename {"slug":"families"}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"families","title":"Families","description":"For all","seo":{"title":"Families","description":"","noindex":false,"nofollow":false}}
+POST /taxonomies/tags/terms/families/rename {"slug":"families"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"The new slug is the same as the current slug."}
+POST /taxonomies/tags/terms/families/rename {"slug":"premiere"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"Tags already has a term \"premiere\"."}
+POST /taxonomies/tags/terms/premiere/rename {"slug":"debut"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"term_in_use","message":"\"premiere\" cannot be renamed: 1 entry uses it. Remove the term from them first.","operation":"rename","count":1,"usedBy":[{"type":"blog","slug":"premiere-night","title":"Opening night"}]}
+POST /taxonomies/tags/terms/nope/rename {"slug":"x"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No term \"nope\" in Tags."}
+POST /taxonomies/tags/terms/families/rename {"slug":"Bad"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+DELETE /taxonomies/tags/terms/families
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"deleted":true,"slug":"families"}
+DELETE /taxonomies/tags/terms/premiere
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"term_in_use","message":"\"premiere\" cannot be deleted: 1 entry uses it. Remove the term from them first.","operation":"delete","count":1,"usedBy":[{"type":"blog","slug":"premiere-night","title":"Opening night"}]}
+DELETE /taxonomies/tags/terms/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No term \"nope\" in Tags."}
+DELETE /taxonomies/categories/terms/culture
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"term_has_children","message":"\"culture\" cannot be deleted: theatre is under it. Move or delete them first.","children":["theatre"]}
+DELETE /taxonomies/categories/terms/theatre
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"term_has_children","message":"\"theatre\" cannot be deleted: opera is under it. Move or delete them first.","children":["opera"]}
+POST /taxonomies/tags/terms?locale=de {"slug":"neu","title":"Neu"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"neu","title":"Neu"}
+PUT /taxonomies/tags/terms/debut {"slug":"debut","title":"Debut","schemaVersion":999}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"schemaVersion","message":"Written by a newer version of this site (schemaVersion 999; this site supports up to 1)."}]}
+PUT /taxonomies/tags/terms/debut {"slug":"debut","title":""}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"title","message":"Too small: expected string to have >=1 characters"}]}
+POST /taxonomies/tags/terms {"slug":"linked","title":"Linked","translation":"pair"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"linked","title":"Linked","translation":"pair"}
+POST /taxonomies/tags/terms {"slug":"linked-too","title":"Linked too","translation":"pair"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"translation","message":"\"linked\" already uses the translation key \"pair\"."}]}
+POST /taxonomies/categories/terms/theatre/rename {"slug":"stage"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"term_has_children","message":"\"theatre\" cannot be renamed: opera names it as parent. Move them first.","children":["opera"]}
+POST /taxonomies/tags/terms/premiere/rename {"nope":1}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"slug","message":"Invalid input: expected string, received undefined"},{"path":"(root)","message":"Unrecognized key: \"nope\""}]}
+POST /translations {"taxonomy":"tags","slug":"linked","locale":"de","newSlug":"verbunden"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"locale":"de","slug":"verbunden","key":"pair","path":"/de/beitraege/tag/verbunden"}
+POST /translations {"taxonomy":"tags","slug":"linked","locale":"de","newSlug":"Bad Slug"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+GET /translations?taxonomy=tags&slug=linked
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"taxonomy":"tags","key":"pair","locales":[{"locale":"en","current":true,"linked":true,"slug":"linked","title":"Linked","path":"/blog/tag/linked","draft":false},{"locale":"de","current":false,"linked":true,"slug":"verbunden","title":"Linked","path":"/de/beitraege/tag/verbunden","draft":false}],"candidates":{"de":[{"slug":"neu","title":"Neu"},{"slug":"premiere-de","title":"Premiere (de)"}]}}
+GET /taxonomies/tags/terms
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"terms":[{"slug":"fresh","title":"Fresh","used":0,"translations":{"de":null}},{"slug":"linked","title":"Linked","translation":"pair","used":0,"translations":{"de":"Linked"}},{"slug":"made","title":"Made","used":1,"translations":{"de":null}},{"slug":"premiere","title":"Premiere","used":1,"translations":{"de":null}}]}
+POST /translations/link {"taxonomy":"tags","slug":"linked","locale":"de","other":"neu"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"\"verbunden\" in de is already linked to this term. Unlink it first."}
+POST /translations/link {"taxonomy":"tags","slug":"linked","locale":"de"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"other is the slug of the term to link to."}
+POST /translations/link {"taxonomy":"tags","slug":"nope","locale":"de","other":"neu"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No term \"nope\" in Tags."}
+
+## Redirects
+POST /redirects {"from":"/one","to":"/contact","status":301}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"redirects":[{"from":"/old","to":"/contact"},{"from":"/news","to":"/latest","createdAt":"2026-12-24T09:00:00.000Z"},{"from":"/blog/opening","to":"/blog/premiere-night","createdAt":"2026-12-24T09:00:00.000Z"},{"from":"/one","to":"/contact","createdAt":"2026-12-24T09:00:00.000Z"}],"issues":[],"delivery":{"kind":"pages"}}
+POST /redirects {"from":"/one","to":"/contact"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"from","message":"/one already has a redirect."}]}
+POST /redirects {"from":"/contact","to":"/"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"from","message":"/contact is a published page, so it cannot redirect."}]}
+POST /redirects {"from":"/loop","to":"/loop"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"to","message":"/loop ends up back at itself."}]}
+POST /redirects {"from":"bad","to":""}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"from","message":"Use an address on this site, such as /old-page: letters, digits, dots, hyphens and slashes."},{"path":"to","message":"Use an address on this site, such as /new-page, or a whole link starting with https://."}]}
+POST /redirects {"from":"/away","to":"https://elsewhere.example/x"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"redirects":[{"from":"/old","to":"/contact"},{"from":"/news","to":"/latest","createdAt":"2026-12-24T09:00:00.000Z"},{"from":"/blog/opening","to":"/blog/premiere-night","createdAt":"2026-12-24T09:00:00.000Z"},{"from":"/one","to":"/contact","createdAt":"2026-12-24T09:00:00.000Z"},{"from":"/away","to":"https://elsewhere.example/x","createdAt":"2026-12-24T09:00:00.000Z"}],"issues":[],"delivery":{"kind":"pages"}}
+PUT /redirects?from=/one {"from":"/two","to":"/contact"}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"redirects":[{"from":"/old","to":"/contact"},{"from":"/news","to":"/latest","createdAt":"2026-12-24T09:00:00.000Z"},{"from":"/blog/opening","to":"/blog/premiere-night","createdAt":"2026-12-24T09:00:00.000Z"},{"from":"/two","to":"/contact","createdAt":"2026-12-24T09:00:00.000Z","updatedAt":"2026-12-24T09:00:00.000Z"},{"from":"/away","to":"https://elsewhere.example/x","createdAt":"2026-12-24T09:00:00.000Z"}],"issues":[],"delivery":{"kind":"pages"}}
+PUT /redirects?from=/nope {"from":"/two","to":"/contact"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no redirect from \"/nope\"."}
+DELETE /redirects?from=/two&from=/away
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"redirects":[{"from":"/old","to":"/contact"},{"from":"/news","to":"/latest","createdAt":"2026-12-24T09:00:00.000Z"},{"from":"/blog/opening","to":"/blog/premiere-night","createdAt":"2026-12-24T09:00:00.000Z"}],"issues":[],"delivery":{"kind":"pages"}}
+DELETE /redirects?from=/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no redirect from \"/nope\"."}
+DELETE /redirects
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no redirect from \"\"."}
+
+## Deleting
+DELETE /pages/latest?redirect=/contact
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"deleted":true,"slug":"latest"}
+DELETE /pages/faq
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"deleted":true,"slug":"faq"}
+DELETE /pages/copied?redirect=/copied
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"redirect","message":"/copied ends up back at itself."}]}
+DELETE /pages/copied?redirect=nope
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"redirect","message":"Use an address on this site, such as /new-page, or a whole link starting with https://."}]}
+DELETE /pages/index
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"Refusing to delete the index page."}
+DELETE /pages/404
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"reserved_slug","message":"\"404\" is a system page and cannot be deleted."}
+DELETE /pages/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No page with slug \"nope\"."}
+DELETE /types/notes/entries/first
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"operation_locked","message":"Deleting entries is turned off for Notes (delete: false in its type options)."}
+DELETE /types/blog/entries/second
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"deleted":true,"slug":"second"}
+DELETE /types/blog/entries/zweite?locale=de
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"deleted":true,"slug":"zweite"}
+
+## Collections
+POST /collections/journal/entries {"slug":"day-two","fields":{"title":"Day two"},"body":"Text"}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"day-two","format":"md","fields":{"title":"Day two"},"blocks":[{"id":"b0","type":"paragraph","raw":"Text","editable":true}]}
+POST /collections/journal/entries {"slug":"day-two","fields":{"title":"Day two"}}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"\"day-two\" already exists in Journal."}
+POST /collections/journal/entries {"slug":"Bad"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+POST /collections/journal/entries {"slug":"x","fields":{"title":""}}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"title","message":"Too small: expected string to have >=1 characters"}]}
+POST /collections/journal/entries {"nope":1}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"slug","message":"Invalid input: expected string, received undefined"},{"path":"(root)","message":"Unrecognized key: \"nope\""}]}
+PUT /collections/journal/entries/day-two {"set":{"draft":true}}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"slug":"day-two","format":"md","fields":{"title":"Day two","draft":true},"blocks":[{"id":"b0","type":"paragraph","raw":"Text","editable":true}]}
+PUT /collections/journal/entries/day-two {"set":{"title":""}}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"title","message":"Too small: expected string to have >=1 characters"}]}
+PUT /collections/journal/entries/day-two {"blocks":[{}]}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"blocks.0","message":"A block needs an id or markdown."}]}
+POST /collections/journal/entries/day-two/rename {"slug":"day-three"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"operation_locked","message":"Renaming entries is turned off for Journal (rename in its collection() options)."}
+POST /collections/journal/entries/day-one/rename {}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"slug","message":"Invalid input: expected string, received undefined"}]}
+DELETE /collections/journal/entries/day-two
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"operation_locked","message":"Deleting entries is turned off for Journal (delete in its collection() options)."}
+
+## Images and videos
+POST /images <form>
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"filename":"new-photo-<random>.png","path":"src/assets/uploads/new-photo-<random>.png","bytes":70}
+POST /images <form>
+  415 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unsupported_media_type","message":"Upload a png, jpeg, webp, gif, or avif file whose contents match the declared type."}
+POST /images <form>
+  415 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unsupported_media_type","message":"Upload a png, jpeg, webp, gif, or avif file whose contents match the declared type."}
+POST /images <form>
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_upload","message":"Expected a multipart file field named \"file\"."}
+POST /images <form>
+  413 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"too_large","message":"Images must be 2 KB or smaller."}
+POST /images x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_upload","message":"The upload body could not be read."}
+POST /images x
+  413 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"too_large","message":"Images must be 2 KB or smaller."}
+POST /images/replace {"from":"src/assets/uploads/spare-1a2b3c4d.png","to":"src/assets/uploads/photo-1a2b3c4d.png"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_used","message":"Nothing uses that image, so there is nothing to replace."}
+POST /images/replace {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/assets/uploads/photo-1a2b3c4d.png"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"same_image","message":"That is the image being replaced. Choose another one."}
+POST /images/replace {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/assets/uploads/gone.png"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Image file not found: src/assets/uploads/gone.png."}
+POST /images/replace {"from":"x","to":"y"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"from","message":"Give the path of an image, like src/assets/uploads/photo.png."},{"path":"to","message":"Give the path of an image, like src/assets/uploads/photo.png."}]}
+POST /images/replace {"from":"src/assets/uploads/photo-1a2b3c4d.png"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"to","message":"Invalid input: expected string, received undefined"}]}
+POST /images/replace {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/assets/uploads/spare-1a2b3c4d.png"}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/assets/uploads/spare-1a2b3c4d.png","usages":["Home again page › Hero"],"files":["pages/index.json"]}
+GET /images?usage=1
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"images":[{"filename":"new-photo-<random>.png","path":"src/assets/uploads/new-photo-<random>.png","bytes":70,"updatedAt":"<time>","usages":[]},{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":[]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home again page › Hero"]}],"limits":{"maxBytes":2000,"convert":null}}
+DELETE /images/spare-1a2b3c4d.png
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"in_use","message":"spare-1a2b3c4d.png is still used: Home again page › Hero. Choose another image there and save, then delete it.","usages":["Home again page › Hero"]}
+DELETE /images/photo-1a2b3c4d.png
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"deleted":true,"filename":"photo-1a2b3c4d.png"}
+DELETE /images/nope.png
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No uploaded image has that name."}
+DELETE /images/new-photo-<random>.png
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"deleted":true,"filename":"new-photo-<random>.png"}
+POST /videos <form>
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"filename":"clip-<random>.mp4","path":"public/videos/clip-<random>.mp4","url":"/videos/clip-<random>.mp4","bytes":20}
+POST /videos <form>
+  415 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unsupported_media_type","message":"Upload an mp4, webm, mov or ogv video whose contents match the declared type."}
+POST /videos <form>
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_upload","message":"Expected a multipart file field named \"file\"."}
+POST /videos <form>
+  413 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"too_large","message":"Videos must be 0MB or smaller. Link a hosted video instead, or compress this one."}
+POST /videos {"not":"a form"}
+  415 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unsupported_media_type","message":"Upload the video as multipart/form-data."}
+POST /videos x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_upload","message":"The upload body could not be read."}
+POST /videos x
+  413 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"too_large","message":"Videos must be 0MB or smaller. Link a hosted video instead, or compress this one."}
+GET /videos
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"videos":[{"filename":"clip-<random>.mp4","path":"public/videos/clip-<random>.mp4","url":"/videos/clip-<random>.mp4","bytes":20}],"maxBytes":1000}
+DELETE /videos/nope.mp4
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"No uploaded video has that name."}
+DELETE /videos/clip-<random>.mp4
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"deleted":true,"filename":"clip-<random>.mp4"}
+DELETE /videos/used-1a2b3c4d.mp4
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"in_use","message":"used-1a2b3c4d.mp4 is still used: Clip › Media. Choose another video there and save, then delete it.","usages":["Clip › Media"]}
+
+## Preview
+POST /preview {"page":{"slug":"contact","title":"Contact","seo":{"title":"Contact","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"html":"<main data-motion=\"true\">contact</main>"}
+POST /preview {"page":{"slug":"contact","title":"Contact","seo":{"title":"Contact","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"html":"<main data-motion=\"false\">contact</main>"}
+POST /preview {"page":{"slug":"broken","title":"Broken","seo":{"title":"Broken","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","var
+  500 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"preview_failed","message":"It broke."}
+POST /preview {"page":{"slug":"unwired","title":"Unwired","seo":{"title":"Unwired","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","
+  501 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"preview_unavailable","message":"No renderer."}
+POST /preview {"page":{"slug":"x"}}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"title","message":"Invalid input: expected string, received undefined"},{"path":"seo","message":"Invalid input: expected object, received undefined"},{"path":"sections","message":"Invalid input: expected array, received undefined"}]}
+POST /preview {"page":{"slug":"opening","title":"Opening night","seo":{"title":"Opening night","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","ty
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"html":"<main data-motion=\"true\">opening</main>"}
+POST /preview {"page":{"slug":"opening","title":"Opening night","seo":{"title":"Opening night","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","ty
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown content type \"nope\"."}
+POST /preview {}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"page","message":"Invalid input: expected nonoptional, received undefined"}]}
+POST /preview/site {"site":{"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer":{"
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"header":"Demo / []","footer":"footer"}
+POST /preview/site {"site":{"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer":{"
+  500 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"preview_failed","message":"It broke."}
+POST /preview/site {"site":{"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer":{"
+  501 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"preview_unavailable","message":"No renderer."}
+POST /preview/site {"site":{"name":""},"pathname":"/"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"name","message":"Too small: expected string to have >=1 characters"},{"path":"url","message":"Invalid input: expected string, received undefined"},{"path":"seo","message":"Invalid input: expected object, received undefined"},{"path":"header","message":"Invalid input: expected object, received undefined"},{"path":"footer","message":"Invalid input: expected object, received undefined"}]}
+POST /preview/site {"site":{"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"header":{"links":[{"label":"Home","href":"/"}]},"footer":{"
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"pathname","message":"Invalid input: expected string, received undefined"}]}
+
+## Commits and versions
+POST /git/commit {"message":"One","paths":["content/site.json"]}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"commit":"abcdef1","files":1}
+POST /git/commit {"message":"empty"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"git_empty","message":"Nothing to commit."}
+POST /git/commit {"message":"invalid"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"git_invalid","message":"Not a message."}
+POST /git/commit {"message":"failed"}
+  500 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"git_failed","message":"Git failed."}
+POST /git/commit {}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"message","message":"Invalid input: expected string, received undefined"}]}
+GET /versions
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"commits":[],"branch":"main 30 src/content/journal","restoreCommits":true}
+GET /versions?cursor=bad
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"versions_invalid","message":"Not a cursor."}
+GET /versions/abcdef1
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"commit":{"sha":"abcdef1","short":"abcdef1","message":"One","author":"Ann","at":"2026-12-24T09:00:00.000Z"},"files":[{"path":"content/site.json","status":"modified"}]}
+GET /versions/c000002
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no such commit."}
+GET /versions/fffffff
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no such commit."}
+GET /versions/nope
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_sha","message":"Not a commit id."}
+GET /versions/abcdef1/file?path=src/assets/uploads/photo-1a2b3c4d.png
+  200 | cache-control: private, max-age=31536000, immutable | content-security-policy: default-src 'none'; style-src 'unsafe-inline'; sandbox | content-type: image/png | x-content-type-options: nosniff
+  <70 bytes c414cd0e204d>
+GET /versions/c000001/file?path=src/assets/uploads/photo-1a2b3c4d.png
+  200 | cache-control: private, max-age=31536000, immutable | content-security-policy: default-src 'none'; style-src 'unsafe-inline'; sandbox | content-type: image/png | x-content-type-options: nosniff
+  <70 bytes c414cd0e204d>
+GET /versions/abcdef1/file?path=content/site.json
+  200 | cache-control: private, max-age=31536000, immutable | content-security-policy: default-src 'none'; style-src 'unsafe-inline'; sandbox | content-type: text/plain; charset=utf-8 | x-content-type-options: nosniff
+  {}
+GET /versions/c000001/file?path=content/site.json
+  200 | cache-control: private, max-age=31536000, immutable | content-security-policy: default-src 'none'; style-src 'unsafe-inline'; sandbox | content-type: text/plain; charset=utf-8 | x-content-type-options: nosniff
+  {}
+GET /versions/abcdef1/file?path=nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"The file did not exist in that commit."}
+GET /versions/abcdef1/file?path=../x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_path","message":"Not a file in the project."}
+GET /versions/abcdef1/file
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_path","message":"Not a file in the project."}
+POST /versions/abcdef1/restore {}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"written":["all"],"removed":[]}
+POST /versions/abcdef1/restore {"paths":["content/site.json"]}
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"written":["content/site.json"],"removed":[]}
+POST /versions/fffffff/restore {}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"versions_dirty","message":"Uncommitted changes."}
+POST /versions/c000003/restore {}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"versions_dirty","message":"Uncommitted changes."}
+POST /versions/c000003/restore {"paths":["nope"]}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"versions_dirty","message":"Uncommitted changes."}
+POST /versions/abcdef1/restore {"nope":1}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"nope\""}]}
+
+## Methods, bodies and addresses
+PATCH /schema
+  405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET."}
+PATCH /site
+  405 | allow: GET, PUT | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, PUT."}
+PATCH /redirects
+  405 | allow: GET, POST, PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, POST, PUT, DELETE."}
+PATCH /save
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /pages
+  405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, POST."}
+PATCH /pages/contact
+  405 | allow: GET, PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, PUT, DELETE."}
+PATCH /pages/contact/rename
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /collections
+  405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET."}
+PATCH /collections/journal/entries
+  405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, POST."}
+PATCH /collections/journal/entries/day-one
+  405 | allow: GET, PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, PUT, DELETE."}
+PATCH /collections/journal/entries/day-one/rename
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /types
+  405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET."}
+PATCH /types/home/document
+  405 | allow: GET, PUT | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, PUT."}
+PATCH /types/about/document
+  405 | allow: GET, PUT | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, PUT."}
+PATCH /types/blog/listing
+  405 | allow: GET, PUT | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, PUT."}
+PATCH /types/blog/entries
+  405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, POST."}
+PATCH /types/blog/entries/opening
+  405 | allow: GET, PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, PUT, DELETE."}
+PATCH /types/blog/entries/opening/rename
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /translations
+  405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, POST."}
+PATCH /translations/link
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /translations/unlink
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /taxonomies
+  405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET."}
+PATCH /taxonomies/tags/terms
+  405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, POST."}
+PATCH /taxonomies/tags/terms/premiere
+  405 | allow: GET, PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, PUT, DELETE."}
+PATCH /taxonomies/tags/terms/premiere/rename
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /taxonomies/tags/archive
+  405 | allow: GET, PUT | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, PUT."}
+PATCH /document
+  405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET."}
+PATCH /forms
+  405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET."}
+PATCH /git
+  405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET."}
+PATCH /git/commit
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /images
+  405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, POST."}
+PATCH /images/replace
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /images/photo.png
+  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+PATCH /videos
+  405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, POST."}
+PATCH /videos/clip.mp4
+  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+PATCH /preview
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /preview/site
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /versions
+  405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET."}
+PATCH /versions/abcdef1
+  405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET."}
+PATCH /versions/abcdef1/file
+  405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET."}
+PATCH /versions/abcdef1/restore
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /status
+  405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET."}
+PUT /site { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /site x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /redirects { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /redirects x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /save { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /save x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /pages { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /pages x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /pages/contact { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /pages/contact x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /pages/contact/rename { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /pages/contact/rename x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /collections/journal/entries { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /collections/journal/entries x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /collections/journal/entries/day-one { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /collections/journal/entries/day-one x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /collections/journal/entries/day-one/rename { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /collections/journal/entries/day-one/rename x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /types/home/document { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /types/home/document x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /types/about/document { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /types/about/document x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /types/blog/listing { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /types/blog/listing x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /types/blog/entries { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /types/blog/entries x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /types/blog/entries/opening { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /types/blog/entries/opening x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /types/blog/entries/opening/rename { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /types/blog/entries/opening/rename x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /translations { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /translations x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /translations/link { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /translations/link x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /translations/unlink { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /translations/unlink x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /taxonomies/tags/terms { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /taxonomies/tags/terms x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /taxonomies/tags/terms/premiere { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /taxonomies/tags/terms/premiere x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /taxonomies/tags/terms/premiere/rename { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /taxonomies/tags/terms/premiere/rename x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /taxonomies/tags/archive { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /taxonomies/tags/archive x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /git/commit { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /git/commit x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /images { not json
+  415 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unsupported_media_type","message":"Upload the image as multipart/form-data."}
+POST /images x
+  415 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unsupported_media_type","message":"Upload the image as multipart/form-data."}
+POST /images/replace { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /images/replace x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /videos { not json
+  415 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unsupported_media_type","message":"Upload the video as multipart/form-data."}
+POST /videos x
+  415 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"unsupported_media_type","message":"Upload the video as multipart/form-data."}
+POST /preview { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /preview x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /preview/site { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /preview/site x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /versions/abcdef1/restore { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /versions/abcdef1/restore x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+PUT /site {"name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  413 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"too_large","message":"JSON body exceeds 1MB."}
+PUT /site {}
+  413 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"too_large","message":"JSON body exceeds 1MB."}
+GET 
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH 
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /schema/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /schema/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /site/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /site/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /pages/contact/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /pages/contact/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /pages/contact/rename/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /pages/contact/rename/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /collections/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown collection or route."}
+PATCH /collections/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown collection or route."}
+GET /collections/journal
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown collection or route."}
+PATCH /collections/journal
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown collection or route."}
+GET /collections/journal/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown collection or route."}
+PATCH /collections/journal/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown collection or route."}
+GET /collections/journal/entries/day-one/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /collections/journal/entries/day-one/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /types/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown content type."}
+PATCH /types/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown content type."}
+GET /types/home
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /types/home
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /types/home/entries
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /types/home/entries
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /types/blog
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /types/blog
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /types/blog/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /types/blog/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /types/notes/listing
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Notes has no listing page (listing in its type options)."}
+PATCH /types/notes/listing
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Notes has no listing page (listing in its type options)."}
+GET /types/blog/entries/opening/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /types/blog/entries/opening/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /types/blog/entries/opening/rename/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /types/blog/entries/opening/rename/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /translations/x
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /translations/x
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+GET /translations/link/x
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /translations/link/x
+  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: POST."}
+GET /taxonomies/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown taxonomy."}
+PATCH /taxonomies/nope
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown taxonomy."}
+GET /taxonomies/tags
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /taxonomies/tags
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /taxonomies/tags/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /taxonomies/tags/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /taxonomies/tags/terms/premiere/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /taxonomies/tags/terms/premiere/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /document/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /document/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /forms/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /forms/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /git/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /git/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /images/a/b
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /images/a/b
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /videos/a/b
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /videos/a/b
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /preview/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /preview/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /versions/abcdef1/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /versions/abcdef1/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /status/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /status/x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /pages/Bad%20Slug
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+PATCH /pages/Bad%20Slug
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+GET /pages/Bad%20Slug/rename
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+PATCH /pages/Bad%20Slug/rename
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+GET /pages/%E0%A4%A
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+PATCH /pages/%E0%A4%A
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+GET /types/blog/entries/..
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+PATCH /types/blog/entries/..
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Unknown editor API route."}
+GET /types/blog/entries/Bad_Slug
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+PATCH /types/blog/entries/Bad_Slug
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+GET /taxonomies/tags/terms/Bad_Slug
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+PATCH /taxonomies/tags/terms/Bad_Slug
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+GET /collections/journal/entries/Bad_Slug
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+PATCH /collections/journal/entries/Bad_Slug
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
+GET /images/..%2Fsite.json
+  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+PATCH /images/..%2Fsite.json
+  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+GET /images/%E0%A4%A
+  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+PATCH /images/%E0%A4%A
+  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+GET /videos/%E0%A4%A
+  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+PATCH /videos/%E0%A4%A
+  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+GET /site
+  403 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"forbidden","message":"The editor API only accepts requests from localhost."}
+
+## Files that cannot be read
+GET /pages
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in broken.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /pages/contact
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in broken.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /types
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"about","kind":"single","label":"About","fields":null,"sections":null,"path":"/about-us","builtIn":false},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":true,"delete":true,"taxonomies":[],"locales":{"de":{"path":"/de/{slug}","listing":null,"archives":{}}}},{"id":"blog","kind":"multi","label":"Blog","fields":[{"name":"date","required":true,"schema":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"readOnly":false},{"name":"excerpt","required":false,"schema":{"type":"string","maxLength":200},"readOnly":false},{"name":"cover","required":false,"schema":{"type":"object","properties":{"src":{"type":"string","minLength":1},"alt":{"type":"string"},"fit":{"type":"string","enum":["cover","contain","auto"]},"position":{"type":"string","enum":["top left","top","top right","left","center","right","bottom left","bottom","bottom right"]},"hidden":{"type":"boolean"}},"required":["src","alt"],"additionalProperties":false},"readOnly":false}],"sections":["hero","text","cta"],"path":"/blog/{slug}","builtIn":false,"template":["text"],"sort":{"by":"date","order":"desc"},"listing":{"slug":"blog","perPage":2,"path":"/blog"},"rename":true,"delete":true,"taxonomies":[{"taxonomy":"categories","required":true,"multiple":false,"archive":"category","noindex":false},{"taxonomy":"tags","required":false,"multiple":true,"archive":"tag","noindex":false}],"locales":{"de":{"path":"/de/beitraege/{slug}","listing":{"slug":"beitraege","path":"/de/beitraege"},"archives":{"categories":"kategorie","tags":"tag"}}}},{"id":"notes","kind":"multi","label":"Notes","fields":null,"sections":null,"path":"/notes/{slug}","builtIn":false,"sort":{"by":"title","order":"asc"},"listing":null,"rename":false,"delete":false,"taxonomies":[],"locales":{"de":{"path":"/de/notes/{slug}","listing":null,"archives":{}}}}]}
+GET /redirects
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in broken.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /images?usage=1
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"images":[{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home again page › Hero"]}],"limits":{"maxBytes":2000,"convert":null}}
+GET /document?path=/contact
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in broken.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /translations?slug=contact
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in broken.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /taxonomies/tags/terms
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in broken.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+POST /images <form>
+  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"filename":"free-<random>.png","path":"src/assets/uploads/free-<random>.png","bytes":70}
+DELETE /images/free-<random>.png
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"usage_unknown","message":"free-<random>.png was not deleted: pages/broken.json cannot be read, so it may still be used there. Fix that file first.","unreadable":["pages/broken.json"]}
+POST /images/replace {"from":"src/assets/uploads/spare-1a2b3c4d.png","to":"src/assets/uploads/free-<random>.png"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"usage_unknown","message":"Nothing was replaced: pages/broken.json cannot be read, so the image may be used there too. Fix that file first.","unreadable":["pages/broken.json"]}
+POST /pages {"slug":"z","title":"Z"}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in broken.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /pages
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"conflict","message":"Duplicate slug \"contact\" in contact.json (also defined in broken.json)."}
+GET /pages
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"Invalid content in broken.json.","issues":[{"path":"title","message":"Too small: expected string to have >=1 characters"},{"path":"seo","message":"Invalid input: expected object, received undefined"},{"path":"sections.0.id","message":"Invalid input: expected string, received undefined"},{"path":"sections.0.props","message":"Invalid input: expected object, received undefined"}]}
+GET /pages/contact
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"Invalid content in broken.json.","issues":[{"path":"title","message":"Too small: expected string to have >=1 characters"},{"path":"seo","message":"Invalid input: expected object, received undefined"},{"path":"sections.0.id","message":"Invalid input: expected string, received undefined"},{"path":"sections.0.props","message":"Invalid input: expected object, received undefined"}]}
+GET /pages
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"Invalid content in broken.json.","issues":[{"path":"schemaVersion","message":"Written by a newer version of this site (schemaVersion 999; this site supports up to 1)."}]}
+GET /redirects
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"redirects.json is not valid JSON."}
+POST /redirects {"from":"/a","to":"/contact"}
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"redirects.json is not valid JSON."}
+GET /site?locale=de
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in site.de.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+DELETE /images/spare-1a2b3c4d.png
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"in_use","message":"spare-1a2b3c4d.png is still used: Home again page › Hero. Choose another image there and save, then delete it.","usages":["Home again page › Hero"]}
+GET /site?locale=de
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"Invalid content in site.de.json:\n  - (root): Locales: site.de.json: \"url\" is the same for every language and is set in site.json.","issues":[{"path":"(root)","message":"Locales: site.de.json: \"url\" is the same for every language and is set in site.json."}]}
+GET /site?locale=de
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"Invalid content in site.de.json:\n  - name: Invalid input: expected string, received number","issues":[{"path":"name","message":"Invalid input: expected string, received number"}]}
+GET /images?usage=1
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"images":[{"filename":"free-<random>.png","path":"src/assets/uploads/free-<random>.png","bytes":70,"updatedAt":"<time>","usages":[]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home again page › Hero","Site settings › favicon (de)"]}],"limits":{"maxBytes":2000,"convert":null}}
+DELETE /pages/team?redirect=/contact
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"redirects.json is not valid JSON."}
+POST /pages/team/rename {"slug":"crew","redirect":true}
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"redirects.json is not valid JSON."}
+GET /redirects
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"Invalid content in redirects.json.","issues":[{"path":"redirects.0.from","message":"Use an address on this site, such as /old-page: letters, digits, dots, hyphens and slashes."},{"path":"redirects.0.to","message":"Invalid input: expected string, received undefined"}]}
+GET /types/blog/listing
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in blog/_listing.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /document?path=/blog
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in blog/_listing.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /taxonomies/tags/terms
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in taxonomies/tags/bad.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /taxonomies/tags/terms/premiere
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in taxonomies/tags/bad.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /translations?taxonomy=tags&slug=premiere
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in taxonomies/tags/bad.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /taxonomies/tags/terms
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"Invalid content in taxonomies/tags/bad.json.","issues":[{"path":"title","message":"Too small: expected string to have >=1 characters"}]}
+GET /site
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in site.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /site?locale=de
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Invalid JSON in site.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
+GET /schema
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+GET /site
+  422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"Invalid content in site.json:\n  - name: Too small: expected string to have >=1 characters\n  - url: Invalid input: expected string, received undefined\n  - seo: Invalid input: expected object, received undefined\n  - header: Invalid input: expected object, received undefined\n  - footer: Invalid input: expected object, received undefined","issues":[{"path":"name","message":"Too small: expected string to have >=1 characters"},{"path":"url","message":"Invalid input: expected string, received undefined"},{"path":"seo","message":"Invalid input: expected object, received undefined"},{"path":"header","message":"Invalid input: expected object, received undefined"},{"path":"footer","message":"Invalid input: expected object, received undefined"}]}
+GET /site
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"Content file not found: site.json"}
+
+## Left behind
+[
+ [
+  "content/blog/_listing.json",
+  "9ff0e9578c9d"
+ ],
+ [
+  "content/blog/opening-copy.json",
+  "fddbf74b8f3b"
+ ],
+ [
+  "content/blog/premiere-night.json",
+  "7bb6e0e37c6e"
+ ],
+ [
+  "content/de/blog/_listing.json",
+  "a5b0b2002a5c"
+ ],
+ [
+  "content/de/blog/eroeffnung.json",
+  "c149bce7f7e4"
+ ],
+ [
+  "content/de/pages/index.json",
+  "3c24200d79e7"
+ ],
+ [
+  "content/de/pages/kontakt.json",
+  "d6730ca27c7d"
+ ],
+ [
+  "content/de/pages/mannschaft.json",
+  "bdedeee5c0dd"
+ ],
+ [
+  "content/de/singles/about.json",
+  "cd2d28a4ed8d"
+ ],
+ [
+  "content/de/taxonomies/categories/kultur.json",
+  "0fd66d7f2c9c"
+ ],
+ [
+  "content/de/taxonomies/tags/neu.json",
+  "c3e40eb44bde"
+ ],
+ [
+  "content/de/taxonomies/tags/premiere-de.json",
+  "08b94382ba4b"
+ ],
+ [
+  "content/de/taxonomies/tags/verbunden.json",
+  "6365b9a655d2"
+ ],
+ [
+  "content/notes/first.json",
+  "0835ec6c1f69"
+ ],
+ [
+  "content/pages/404.json",
+  "0a4194baf348"
+ ],
+ [
+  "content/pages/contact.json",
+  "fd4f6e0464fe"
+ ],
+ [
+  "content/pages/copied.json",
+  "fdbb8530ad58"
+ ],
+ [
+  "content/pages/index.json",
+  "ee47119a3629"
+ ],
+ [
+  "content/pages/team-copy.json",
+  "c8c6052e77d7"
+ ],
+ [
+  "content/pages/team.json",
+  "6879c9b2ece4"
+ ],
+ [
+  "content/redirects.json",
+  "0bed4ff75fb4"
+ ],
+ [
+  "content/singles/about.json",
+  "7e444c0b88df"
+ ],
+ [
+  "content/taxonomies/categories/culture.json",
+  "03c793ecd5a7"
+ ],
+ [
+  "content/taxonomies/categories/opera.json",
+  "e288b806113a"
+ ],
+ [
+  "content/taxonomies/categories/theatre.json",
+  "6cceebc7e57f"
+ ],
+ [
+  "content/taxonomies/tags/_archive.json",
+  "87e14aabd829"
+ ],
+ [
+  "content/taxonomies/tags/bad.json",
+  "de08bb546fe3"
+ ],
+ [
+  "content/taxonomies/tags/fresh.json",
+  "3daae0ad7086"
+ ],
+ [
+  "content/taxonomies/tags/linked.json",
+  "47bf9ad77af7"
+ ],
+ [
+  "content/taxonomies/tags/made.json",
+  "c6b263876887"
+ ],
+ [
+  "content/taxonomies/tags/premiere.json",
+  "e44b3b6c6c01"
+ ],
+ [
+  "public/videos/used-1a2b3c4d.mp4",
+  "50158d1fa959"
+ ],
+ [
+  "src/assets/uploads/free-<random>.png",
+  "c414cd0e204d"
+ ],
+ [
+  "src/assets/uploads/spare-1a2b3c4d.png",
+  "c414cd0e204d"
+ ],
+ [
+  "src/content/journal/day-one.md",
+  "befe8358333c"
+ ],
+ [
+  "src/content/journal/day-two.md",
+  "6b7064717fac"
+ ]
+]
