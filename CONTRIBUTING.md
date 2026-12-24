@@ -27,6 +27,7 @@ bearminion.com runs the template's code, copied in before every `dev`, `build` a
 
 - `packages/editor` is the published `bearminion` package. Source in `src/`, unit tests in `test/` (Vitest).
   - `src/index.ts` must stay runtime-neutral: `test/entries.test.ts` fails if it reaches a Node, Astro or Vite import. Server code belongs behind `src/astro.ts`.
+  - `src/api/` is the editor API: `router.ts` has the table of routes, each other file one subject. `test/api-contract.test.ts` holds every answer on record; when you mean to change one (a starter section's schema counts), run `pnpm exec vitest run api-contract -u` in `packages/editor` and read the diff.
   - `src/ui/` is the editor overlay (Preact in a shadow root). `ui/api-client.ts` is the only module that calls the dev API; request and response types live in `src/api-types.ts`, shared with the server.
     - `ui/state/` holds the overlay's state and actions: `createEditor()` builds one instance from slices (document, UI, layout, undo, local drafts, session, sections, link editor) on `@preact/signals`. Building it has no side effects, so the slices are unit-tested without a browser (`test/editor-state.test.ts`).
     - `ui/controllers/` connects an editor to the page: page editing, pointer tracking, shortcuts, the reload guard and signal reactions. Each `attach…(editor)` returns its own cleanup, and `attachEditor` runs them all once.
