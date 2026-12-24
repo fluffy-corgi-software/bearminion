@@ -23,7 +23,7 @@ For a blog, skip the questions:
 npx bearminion add blog
 ```
 
-That is `add type` with a ready answer: posts at `/blog/<slug>` with a date, an excerpt, a cover and a draft switch, newest first, listed at `/blog`, ten to a page. A new post starts with a Hero and a Text section (the ones of them your site has). Then open the editor and write the first post under Pages, Blog, New entry.
+That is `add type` with a ready answer: posts at `/blog/<slug>` with a date, an excerpt, a cover and a draft switch, newest first, listed at `/blog`, ten to a page. A new post starts with a Text section, when your site has one: the post's title and date are drawn above it already. Then open the editor and write the first post under Pages, Blog, New entry.
 
 Scripts and assistants pass flags instead of answering. Any of them turns the questions off:
 
@@ -55,7 +55,7 @@ export const blog = multi({
     cover: imageSchema.optional(),
     draft: z.boolean().default(false),
   }),
-  template: ['hero', 'text'],
+  template: ['text'],
   sort: { by: 'date', order: 'desc' },
   listing: { perPage: 10 },
 })
@@ -101,7 +101,7 @@ That is the whole setup. There is no route file to add: the starter's one route 
 
 An entry is a page with `fields` added: the same title, SEO and sections, in `content/<id>/<slug>.json`.
 
-**Template.** `template: ['hero', 'text']` starts every new entry with those sections, each with the defaults it has under Add section. It lists section types only, so a change to a section's defaults reaches the next entry by itself. The names must be sections the site defines, and allowed by `sections`; anything else stops the site from loading and names the type and the section. `template: []` starts an entry with none. Duplicate ignores it and copies the original's sections, and entries you already have never change.
+**Template.** `template: ['text', 'cta']` starts every new entry with those sections, each with the defaults it has under Add section. It lists section types only, so a change to a section's defaults reaches the next entry by itself. The names must be sections the site defines, and allowed by `sections`; anything else stops the site from loading and names the type and the section. `template: []` starts an entry with none. Leave Hero out of a type whose entries show the starter's entry header: both draw a main heading (`h1`). Duplicate ignores it and copies the original's sections, and entries you already have never change.
 
 **Sorting.** Sort by any field that every entry has: a date, a string, a number, a boolean or an enum. An optional field cannot be the sort field, because some entries would have no place in the order; the config says so. Entries with the same value are ordered by slug, so the order is the same on every build. Text is ordered in the site's language (Site settings, Language).
 

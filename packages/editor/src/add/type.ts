@@ -76,7 +76,8 @@ export const PRESETS: Record<string, TypeSpec> = {
       { name: 'cover', kind: 'image', required: false },
       { name: 'draft', kind: 'switch', required: true },
     ],
-    template: ['hero', 'text'],
+    // No Hero: the starter's EntryHeader already draws the title as the page's h1.
+    template: ['text'],
     sort: { by: 'date', order: 'desc' },
     listing: { perPage: 10 },
   },

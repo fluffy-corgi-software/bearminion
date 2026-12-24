@@ -15,8 +15,8 @@ Update every starter file with two commands, start new entries from a template, 
 
 **Content types**
 
-- **`template` on `multi()`**: the sections a new entry starts with, such as `template: ['hero', 'text']`, each with its own defaults. A name the site does not define stops it from loading and says which. Without `template` nothing changes, and Duplicate still copies the original.
-- **`npx bearminion add blog`** writes one: a new post starts with a Hero and a Text. An existing blog keeps its file; add the line to `src/lib/types/blog.ts` if you want it.
+- **`template` on `multi()`**: the sections a new entry starts with, such as `template: ['text', 'cta']`, each with its own defaults. A name the site does not define stops it from loading and says which. Without `template` nothing changes, and Duplicate still copies the original.
+- **`npx bearminion add blog`** writes one: a new post starts with a Text, not with a Hero that repeated the title as a second main heading. An existing blog keeps its file; add the line to `src/lib/types/blog.ts` if you want it.
 
 **Media**
 
