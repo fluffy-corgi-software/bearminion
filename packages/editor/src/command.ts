@@ -22,6 +22,7 @@ import {
   typeFileSource,
   typeNextSteps,
   typesIndexSource,
+  withSiteSections,
 } from './add/type.js'
 import { VERCEL_FILE, VERCEL_SOURCE, vercelConfig } from './add/redirects.js'
 import { addressProblem, askSpec, hasShapeFlags, idProblem, specFromFlags, declaredLocales } from './add/type-input.js'
@@ -813,7 +814,9 @@ async function resolveSpec(
     if (names.length > 0 || hasShapeFlags(values)) {
       return { error: '`add blog` takes no names or type options. For a blog of another shape: npx bearminion add type blog', code: 2 }
     }
-    return PRESETS.blog as TypeSpec
+    const registered = (type: string) =>
+      fs.existsSync(path.join(root, SECTIONS_PATH, type.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase(), 'definition.ts'))
+    return withSiteSections(PRESETS.blog as TypeSpec, registered)
   }
   if (names.length > 1) return { error: '`add type` declares one type at a time: npx bearminion add type news', code: 2 }
   const id = names[0]
