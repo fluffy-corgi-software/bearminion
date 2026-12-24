@@ -36,9 +36,11 @@ import {
   type BindingSpec,
   type TaxonomySpec,
 } from './add/taxonomy.js'
+import { applySiteFiles, planSiteFiles, type SiteFileAction, writesSiteFile } from './add/site-files.js'
 import { applyTypes, nextSteps, planTypes, writesTypes } from './add/types.js'
 import { dirtyFiles, isPresent, planAdd, writesFile, type FileAction, type Plan } from './add/plan.js'
 import { statusOf, type FileState } from './add/status.js'
+import { SITE_GROUP } from './registry/group-names.js'
 import { REGISTRY_SCHEMA_VERSION, type Registry, type RegistryItem } from './registry/types.js'
 import { SectionsError, staleSectionsMessage, syncSections } from './sections-manifest.js'
 
@@ -49,6 +51,7 @@ const HELP = `The bearminion command line.
 Usage
   npx bearminion add <section...> [options]
   npx bearminion add --list
+  npx bearminion add site-files [--skip-changed]
   npx bearminion add form [<service>] [--host <host>]
   npx bearminion add hosted [--host vercel]
   npx bearminion add redirects [--host vercel]
@@ -65,6 +68,8 @@ Usage
 
 Commands
   add               Copy sections into this site, with the files they need
+  add site-files    Bring the starter's files that belong to no section up to this release: layouts, header, footer, page
+                    routes, src/lib. Files you changed are never replaced. Run it after updating the package
   add hosted        Set the site up for the hosted editor: the starter files it needs, the editor module, and a build for the editor deployment
   add redirects     Have Vercel answer the redirects of the editor itself. Netlify and Cloudflare need nothing
   add type          Declare a content type: posts, projects, an About page. Asks what it is in a terminal, or takes flags.
@@ -74,7 +79,7 @@ Commands
                     First brings the site's own files up to the ones that publish more than one language (a site made before 1.27 needs that)
   add taxonomy      Add a taxonomy, like categories or tags, and bind it to content types. Editors manage its terms.
                     First brings the site's own files up to the ones that draw archive pages (a site made before 1.28 needs that)
-  status            Show which sections are in this site and whether their files match this release
+  status            Show which sections are in this site, and which of its files are behind this release
   check form        Look for what keeps the Contact form from working: missing files, wrong names, unset variables
   sync              Rewrite sections/definitions.gen.ts and components.gen.ts from the section directories
 
@@ -86,6 +91,10 @@ Options for add
   --diff            Show how your changed files differ from this release
   --install         Install the npm packages the sections need
   --json            Print one JSON document instead of text (needs --yes or --dry-run)
+
+Options for add site-files
+  --skip-changed    When a file was changed by you and by this release, leave it alone and update the others
+  --dry-run, -y, --overwrite, --diff, --install, --json work as for sections
 
 Options for add form
   --host <host>     Where the site runs (found from the project when omitted). See --list
@@ -209,6 +218,7 @@ function parse(argv: readonly string[]) {
       noindex: { type: 'boolean', default: false },
       taxonomy: { type: 'string', multiple: true },
       force: { type: 'boolean', default: false },
+      'skip-changed': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   })
@@ -281,6 +291,7 @@ function diffAgainstRelease(root: string, registryDir: string, file: string): st
 async function runAdd(root: string, names: string[], values: Values, io: Io): Promise<number> {
   if (names[0] === 'form') return runAddForm(root, names.slice(1), values, io)
   if (names[0] === 'redirects') return runAddRedirects(root, names.slice(1), values, io)
+  if (names[0] === 'site-files') return runAddSiteFiles(root, names.slice(1), values, io)
   if (names[0] === 'hosted') return runAddHosted(root, names.slice(1), values, io)
   if (names[0] === 'type') return runAddTypes(root, names.slice(1), values, io, values['files-only'] ? 'files' : 'type')
   if (names[0] === 'blog') return runAddTypes(root, names.slice(1), values, io, 'blog')
@@ -442,6 +453,121 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
       log(`The sections import packages this site does not list. Install them: ${formatCommand(installPlan)}`)
     if (installed === 'failed') log(`Installing failed. Run it yourself: ${formatCommand(installPlan as NonNullable<typeof installPlan>)}`)
   }
+  return installed === 'failed' ? 1 : 0
+}
+
+const SITE_FILE_NOTES: Partial<Record<SiteFileAction, string>> = {
+  create: 'new in this release',
+  update: 'an earlier release that you did not change',
+  conflict: 'changed by you and by this release',
+  overwrite: 'changed by you and by this release',
+}
+
+/** `add site-files`: the starter's files outside the sections. A file the person changed stops it, or is left alone. */
+async function runAddSiteFiles(root: string, names: string[], values: Values, io: Io): Promise<number> {
+  const { log } = io
+  const json = values.json === true
+  const fail = (message: string, code = 1, extra: Record<string, unknown> = {}) => {
+    log(json ? JSON.stringify({ ok: false, error: message, ...extra }, null, 2) : message)
+    return code
+  }
+  if (names.length > 0) return fail('`add site-files` takes no names: npx bearminion add site-files', 2)
+  if (values.overwrite && values['skip-changed'])
+    return fail('--overwrite replaces the files you changed and --skip-changed leaves them. Give one of the two.', 2)
+  if (!fs.existsSync(path.join(root, 'package.json'))) return fail("Run this in the site's folder, where its package.json is.")
+
+  let loaded: ReturnType<typeof loadRegistry>
+  let lock: ReturnType<typeof readLock>
+  let plan: ReturnType<typeof planSiteFiles>
+  try {
+    loaded = loadRegistry(io.registryDir)
+    lock = readLock(root, loaded.registry.template)
+    plan = planSiteFiles(root, loaded.registry, lock, { overwrite: values.overwrite, skipChanged: values['skip-changed'] })
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error))
+  }
+  const { registry, dir: registryDir } = loaded
+  const conflicts = plan.files.filter((file) => file.action === 'conflict')
+  const writes = plan.files.filter((file) => writesSiteFile(file.action))
+  const edited = plan.files.filter((file) => file.action === 'keep' && file.state === 'edited')
+  const skipped = plan.files.filter((file) => file.action === 'keep' && file.state !== 'edited')
+  const dirty = dirtyFiles(
+    root,
+    writes.filter((file) => file.action !== 'create').map((file) => file.path),
+  )
+  const installPlan = Object.keys(plan.npm).length > 0 ? installCommand(detectPackageManager(root), plan.npm) : undefined
+  const report = (extra: Record<string, unknown>) =>
+    JSON.stringify({ ok: conflicts.length === 0, version: registry.version, files: plan.files, npm: plan.npm, dirty, ...extra }, null, 2)
+  const plural = (count: number) => `${count} file${count === 1 ? '' : 's'}`
+
+  if (!json) {
+    log(`${values['dry-run'] ? 'Would update' : 'Updating'} the site files (bearminion ${registry.version})`)
+    log('')
+    for (const file of [...writes, ...conflicts].sort((a, b) => (a.path < b.path ? -1 : 1)))
+      log(`  ${file.action.padEnd(9)} ${file.path}  (${SITE_FILE_NOTES[file.action]})`)
+    for (const file of skipped) log(`  ${'skip'.padEnd(9)} ${file.path}  (changed by you and by this release)`)
+    for (const file of edited) log(`  ${'keep'.padEnd(9)} ${file.path}  (changed by you, nothing newer in this release)`)
+    const same = plan.files.filter((file) => file.action === 'same').length
+    if (same > 0) log(`  ${plural(same)} already match${same === 1 ? 'es' : ''} this release.`)
+    log('')
+  }
+
+  if (values.diff && !json) {
+    for (const file of [...conflicts, ...skipped]) {
+      log(diffAgainstRelease(root, registryDir, file.path))
+      log('')
+    }
+  }
+  if (conflicts.length > 0) {
+    if (json) log(report({ error: 'Some files were changed by you and by this release.', written: [] }))
+    else {
+      log(`${plural(conflicts.length)} changed by you and by this release. Nothing was written.`)
+      log('Use --diff to see how, and one of:')
+      log('  --skip-changed  update the other files, and merge these by hand')
+      log('  --overwrite     take this release’s copies and drop your changes. Commit first: git keeps your version')
+    }
+    return 1
+  }
+  if (writes.length === 0) {
+    log(json ? report({ written: [] }) : 'Nothing to write.')
+    return 0
+  }
+  if (!json && dirty.length > 0) log(`Uncommitted changes in ${dirty.join(', ')} will be overwritten.`)
+  if (values['dry-run']) {
+    log(json ? report({ dryRun: true, written: [] }) : 'Dry run: nothing was written.')
+    return 0
+  }
+  if (!values.yes) {
+    if (json || io.confirm === undefined)
+      return fail('Not asking in here: pass --yes to write, or --dry-run to look first.', 1, { files: plan.files })
+    if (!(await io.confirm(`Write ${plural(writes.length)}?`))) {
+      log('Nothing was written.')
+      return 1
+    }
+  }
+
+  let written: string[]
+  try {
+    const applied = applySiteFiles(root, registryDir, registry, plan, lock)
+    writeLock(root, applied.lock)
+    written = applied.written
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error))
+  }
+  let installed: 'done' | 'failed' | undefined
+  if (installPlan && values.install) installed = io.exec(installPlan.command, installPlan.args, root) === 0 ? 'done' : 'failed'
+  if (json) {
+    log(report({ written, installed: installed ?? null }))
+    return installed === 'failed' ? 1 : 0
+  }
+  log(`Wrote ${plural(written.length)} and noted them in bearminion.lock.json. Read the diff and run your build.`)
+  if (skipped.length > 0)
+    log(
+      `Still to merge by hand: ${skipped.map((file) => file.path).join(', ')}. The updated files may rely on what this release changed there.`,
+    )
+  if (installPlan && installed === undefined)
+    log(`The files import packages this site does not list. Install them: ${formatCommand(installPlan)}`)
+  if (installed === 'failed') log(`Installing failed. Run it yourself: ${formatCommand(installPlan as NonNullable<typeof installPlan>)}`)
   return installed === 'failed' ? 1 : 0
 }
 
@@ -967,6 +1093,13 @@ const STATE_TEXT: Record<FileState, string> = {
   missing: 'missing',
 }
 
+/** "2 outdated, 1 edited", or "current". */
+const countsText = (counts: Partial<Record<FileState, number>>): string =>
+  Object.entries(counts)
+    .filter(([state]) => state !== 'current')
+    .map(([state, count]) => `${count} ${state}`)
+    .join(', ') || 'current'
+
 function runStatus(root: string, values: Values, io: Io): number {
   const { log } = io
   const json = values.json === true
@@ -1016,21 +1149,34 @@ function runStatus(root: string, values: Values, io: Io): number {
   log(`This release has ${status.sections.length} sections.`)
   const width = Math.max(...status.sections.map((section) => section.dir.length))
   for (const section of status.sections) {
-    const detail = section.added
-      ? Object.entries(section.counts)
-          .filter(([state]) => state !== 'current')
-          .map(([state, count]) => `${count} ${state}`)
-          .join(', ') || 'current'
-      : 'not in this site'
+    const detail = section.added ? countsText(section.counts) : 'not in this site'
     log(`${section.added ? '*' : ' '} ${section.dir.padEnd(width)}  ${detail}`)
+  }
+  if (status.groups) {
+    log('')
+    log('Files outside the sections:')
+    const nameWidth = Math.max(...status.groups.map((group) => group.label.length))
+    // The site's files first, which are all of them; then the ones each feature needs.
+    for (const group of [...status.groups].sort((a, b) => Number(b.name === SITE_GROUP) - Number(a.name === SITE_GROUP)))
+      log(`  ${group.label.padEnd(nameWidth)}  ${countsText(group.counts)}`)
   }
   if (status.files.length > 0) {
     log('')
-    for (const file of status.files) log(`${file.path}: ${STATE_TEXT[file.state]} (${file.sections.join(', ')})`)
+    for (const file of status.files) {
+      const users = [...file.sections, ...(file.groups?.includes(SITE_GROUP) ? ['site files'] : [])]
+      log(`${file.path}: ${STATE_TEXT[file.state]} (${users.join(', ')})`)
+    }
   }
   log('')
+  const site = status.siteFiles
   if (status.updatable.length > 0) log(`Bring up to date: npx bearminion add ${status.updatable.join(' ')}`)
-  else log('Nothing to update.')
+  if (site?.update) {
+    log(`Bring the site files up to date: npx bearminion add site-files${site.blocked.length > 0 ? ' --skip-changed' : ''}`)
+  }
+  if (site && site.blocked.length > 0) {
+    log(`Changed by you and by the release, to merge by hand: npx bearminion add site-files --diff --dry-run`)
+  }
+  if (status.updatable.length === 0 && !site?.update) log('Nothing to update.')
   return 0
 }
 

@@ -1,0 +1,204 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { readLock } from '../src/add/lock.js'
+import { run } from '../src/command.js'
+import { readRegistry, writeRegistry } from '../src/registry/build.js'
+import { hashContent } from '../src/registry/hash.js'
+import { siteGroup } from '../src/registry/site-group.js'
+
+/*
+ * `bearminion add site-files` and what `status` says about the same files, on a small template: a layout that imports
+ * the header and footer, a route nothing imports, and the site's own content model.
+ */
+
+const temporary: string[] = []
+const folder = (label: string) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `bearminion-${label}-`))
+  temporary.push(dir)
+  return dir
+}
+const write = (root: string, file: string, content: string) => {
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+  fs.writeFileSync(path.join(root, file), content)
+}
+const read = (root: string, file: string) => fs.readFileSync(path.join(root, file), 'utf8')
+const exists = (root: string, file: string) => fs.existsSync(path.join(root, file))
+afterEach(() => {
+  for (const dir of temporary.splice(0)) fs.rmSync(dir, { recursive: true, force: true })
+})
+
+const BASE = 'src/layouts/Base.astro'
+const HEADER = 'src/components/organisms/Header.astro'
+const FOOTER = 'src/components/organisms/Footer.astro'
+const SWITCHER = 'src/components/organisms/LanguageSwitcher.astro'
+const ROBOTS = 'src/pages/robots.txt.ts'
+const MODEL = 'src/lib/content-model.ts'
+
+const OLD: Record<string, string> = {
+  [BASE]:
+    "---\nimport Header from '../components/organisms/Header.astro'\nimport Footer from '../components/organisms/Footer.astro'\n---\n",
+  [HEADER]: '<header>old</header>\n',
+  [FOOTER]: '<footer>old</footer>\n',
+  [ROBOTS]: 'export const GET = 1\n',
+  [MODEL]: 'export const model = 1\n',
+}
+const NEW: Record<string, string> = {
+  ...OLD,
+  [HEADER]: "---\nimport LanguageSwitcher from './LanguageSwitcher.astro'\nimport { clsx } from 'clsx'\n---\n<header>new</header>\n",
+  [FOOTER]: '<footer>new</footer>\n',
+  [SWITCHER]: '<nav></nav>\n',
+  [MODEL]: 'export const model = 2\n',
+}
+
+/** A built registry of `files` as release 1.32.0, with `history` as the hashes of 1.31.0. */
+function registryOf(files: Record<string, string>, history: Record<string, string> = {}): string {
+  const template = folder('template')
+  write(template, 'package.json', JSON.stringify({ dependencies: { astro: '^7.0.0', clsx: '^2.0.0' } }))
+  write(template, 'src/components/sections/hero/definition.ts', "export const hero = {\n  label: 'Hero',\n  description: 'The top.',\n}\n")
+  write(template, 'src/components/sections/hero/Hero.astro', '<h1></h1>\n')
+  for (const [file, text] of Object.entries(files)) write(template, file, text)
+  const hashes = Object.fromEntries(Object.entries(history).map(([file, text]) => [file, hashContent(file, text)]))
+  const registry = readRegistry({
+    templateDir: template,
+    version: '1.32.0',
+    history: { '1.31.0': hashes },
+    groups: { site: siteGroup(template) },
+  })
+  const dir = folder('registry')
+  writeRegistry(registry, template, dir)
+  return dir
+}
+
+function siteOf(files: Record<string, string>): string {
+  const root = folder('site')
+  write(root, 'package.json', JSON.stringify({ dependencies: { astro: '^7.0.0' } }))
+  for (const [file, text] of Object.entries(files)) write(root, file, text)
+  return root
+}
+
+async function exec(root: string, registryDir: string, ...argv: string[]) {
+  const out: string[] = []
+  const code = await run([...argv, '--cwd', root], { log: (line) => out.push(line), registryDir })
+  return { code, text: out.join('\n') }
+}
+
+describe('bearminion add site-files', () => {
+  it('brings an untouched site up to the release, new files it needs included, and never its own files', async () => {
+    const registry = registryOf(NEW, OLD)
+    const site = siteOf(OLD)
+    const status = await exec(site, registry, 'status')
+    expect(status.text).toContain(`${FOOTER}: outdated`)
+    expect(status.text).toContain(`${SWITCHER}: missing`)
+    expect(status.text).toContain('Bring the site files up to date: npx bearminion add site-files')
+
+    const added = await exec(site, registry, 'add', 'site-files', '--yes')
+    expect(added.code).toBe(0)
+    for (const file of [BASE, HEADER, FOOTER, SWITCHER]) expect(read(site, file), file).toBe(NEW[file])
+    expect(read(site, MODEL)).toBe(OLD[MODEL])
+    expect(added.text).toContain('npm install clsx')
+    expect(Object.keys(readLock(site, 'default').files).sort()).toEqual([BASE, FOOTER, HEADER, SWITCHER, ROBOTS].sort())
+
+    const after = await exec(site, registry, 'status')
+    expect(after.text).toContain('Nothing to update.')
+    expect((await exec(site, registry, 'add', 'site-files', '--yes')).text).toContain('Nothing to write.')
+  })
+
+  it('does not bring back a file the site removed, and does not nag about it', async () => {
+    const registry = registryOf(NEW, OLD)
+    const { [ROBOTS]: _removed, ...rest } = OLD
+    const site = siteOf(rest)
+    expect((await exec(site, registry, 'status')).text).not.toContain(ROBOTS)
+    await exec(site, registry, 'add', 'site-files', '--yes')
+    expect(exists(site, ROBOTS)).toBe(false)
+  })
+
+  it('leaves a file you changed alone when the release has nothing newer for it', async () => {
+    const first = registryOf(OLD)
+    const site = siteOf(OLD)
+    await exec(site, first, 'add', 'site-files', '--yes')
+    // The first run found every file current and wrote no lock, as `add <section>` does; a new site ships with one.
+    write(
+      site,
+      'bearminion.lock.json',
+      JSON.stringify({
+        schemaVersion: 1,
+        template: 'default',
+        files: Object.fromEntries(Object.entries(OLD).map(([file, text]) => [file, { version: '1.31.0', hash: hashContent(file, text) }])),
+      }),
+    )
+    write(site, BASE, `${OLD[BASE]}<!-- mine -->\n`)
+    const registry = registryOf(NEW, OLD)
+    const { code, text } = await exec(site, registry, 'add', 'site-files', '--yes')
+    expect(code).toBe(0)
+    expect(text).toMatch(new RegExp(`keep\\s+${BASE.replaceAll('.', '\\.')}`))
+    expect(read(site, BASE)).toContain('<!-- mine -->')
+    expect(read(site, FOOTER)).toBe(NEW[FOOTER])
+    // Not even --overwrite: there is nothing newer to take.
+    await exec(site, registry, 'add', 'site-files', '--yes', '--overwrite')
+    expect(read(site, BASE)).toContain('<!-- mine -->')
+  })
+
+  it('stops on a file you and the release both changed, before writing anything', async () => {
+    const registry = registryOf(NEW, OLD)
+    const site = siteOf({ ...OLD, [HEADER]: '<header>mine</header>\n' })
+    const stopped = await exec(site, registry, 'add', 'site-files', '--yes', '--diff')
+    expect(stopped.code).toBe(1)
+    expect(stopped.text).toContain(HEADER)
+    expect(stopped.text).toContain('-<header>mine</header>')
+    expect(stopped.text).toContain('Nothing was written.')
+    expect(read(site, FOOTER)).toBe(OLD[FOOTER])
+    expect(exists(site, 'bearminion.lock.json')).toBe(false)
+    expect((await exec(site, registry, 'status')).text).toContain('npx bearminion add site-files --skip-changed')
+  })
+
+  it('updates the rest with --skip-changed, and goes on reporting the skipped file', async () => {
+    const registry = registryOf(NEW, OLD)
+    const site = siteOf({ ...OLD, [HEADER]: '<header>mine</header>\n' })
+    const { code, text } = await exec(site, registry, 'add', 'site-files', '--yes', '--skip-changed')
+    expect(code).toBe(0)
+    expect(text).toContain(`Still to merge by hand: ${HEADER}`)
+    expect(read(site, HEADER)).toBe('<header>mine</header>\n')
+    expect(read(site, FOOTER)).toBe(NEW[FOOTER])
+    expect(readLock(site, 'default').files[HEADER]).toBeUndefined()
+    const status = await exec(site, registry, 'status')
+    expect(status.text).toContain(`${HEADER}: differs`)
+    expect(status.text).toContain('--diff --dry-run')
+  })
+
+  it('replaces it with --overwrite, and refuses both options together', async () => {
+    const registry = registryOf(NEW, OLD)
+    const site = siteOf({ ...OLD, [HEADER]: '<header>mine</header>\n' })
+    expect((await exec(site, registry, 'add', 'site-files', '--yes', '--overwrite', '--skip-changed')).code).toBe(2)
+    expect((await exec(site, registry, 'add', 'site-files', '--yes', '--overwrite')).code).toBe(0)
+    expect(read(site, HEADER)).toBe(NEW[HEADER])
+  })
+
+  it('writes nothing with --dry-run, does not write unasked, and reports JSON', async () => {
+    const registry = registryOf(NEW, OLD)
+    const site = siteOf(OLD)
+    const dry = JSON.parse((await exec(site, registry, 'add', 'site-files', '--dry-run', '--json')).text)
+    expect(dry).toMatchObject({ ok: true, version: '1.32.0', dryRun: true, written: [], npm: { clsx: '^2.0.0' } })
+    expect(dry.files).toContainEqual({ path: FOOTER, state: 'outdated', action: 'update' })
+    expect((await exec(site, registry, 'add', 'site-files')).code).toBe(1)
+    expect((await exec(site, registry, 'add', 'site-files', 'footer', '--yes')).code).toBe(2)
+    expect(read(site, FOOTER)).toBe(OLD[FOOTER])
+  })
+})
+
+describe('status', () => {
+  it('gives the groups in JSON with the states sections have', async () => {
+    const registry = registryOf(NEW, OLD)
+    const site = siteOf({ ...OLD, [HEADER]: '<header>mine</header>\n' })
+    const status = JSON.parse((await exec(site, registry, 'status', '--json')).text)
+    expect(status.groups).toEqual([{ name: 'site', label: 'Site files', counts: { current: 2, outdated: 1, differs: 1, missing: 1 } }])
+    expect(status.siteFiles).toEqual({ update: true, blocked: [HEADER] })
+    expect(status.files.find((file: { path: string }) => file.path === FOOTER)).toEqual({
+      path: FOOTER,
+      state: 'outdated',
+      sections: [],
+      groups: ['site'],
+    })
+  })
+})
