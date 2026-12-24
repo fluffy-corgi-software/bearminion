@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { documentType } from '../api.js'
 import type { MultiType } from '../content-types.js'
 import type { EditorContext } from '../editor-context.js'
 import { SCHEMA_VERSION_KEY } from '../migrate.js'
@@ -12,6 +11,7 @@ import { type FieldIssue, fieldIssues } from '../validate.js'
 import { badSlug, contentFailure, decodeSegment, json, methodNotAllowed, problem, readJsonBody, validation } from './body.js'
 import { contextIn, rootOf, scoped, taxonomiesOf, typesOf } from './context.js'
 import { archiveDocument, getDocument, loadStoredPages, putDocument, writeDocuments } from './documents.js'
+import { documentType } from './pages.js'
 
 /*
  * Taxonomies: `/taxonomies`, `/taxonomies/<id>/terms`, `/taxonomies/<id>/terms/<slug>` and `.../rename`. Terms are

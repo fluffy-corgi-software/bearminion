@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { documentType, type PagePlan, validateEntry } from '../api.js'
+import type { PagePlan } from '../api.js'
 import { missingAssetIssues } from '../asset-paths.js'
 import {
   createEntrySchema,
@@ -20,6 +20,7 @@ import { ARCHIVE_MIGRATION_TYPE, archiveKey, type Taxonomy } from '../taxonomies
 import { type FieldIssue, fieldIssues } from '../validate.js'
 import { contentFailure, json, problem, readJsonBody, validation } from './body.js'
 import { isPages, typesOf } from './context.js'
+import { documentType, validateEntry } from './pages.js'
 
 /*
  * Stored documents, for the routes that read or write them: entries by type, and the ones with a fixed place (singles, listing

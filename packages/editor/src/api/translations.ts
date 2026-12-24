@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { reservedSlug, validateEntry } from '../api.js'
 import { type Entry, entryKey, entryPath, HOME_SLUG, type MultiType, NOT_FOUND_SLUG, type SingleType } from '../content-types.js'
 import type { EditorContext } from '../editor-context.js'
 import { localePath, localizedKey } from '../locales.js'
@@ -11,6 +10,7 @@ import { fieldIssues } from '../validate.js'
 import { badSlug, json, methodNotAllowed, problem, readJsonBody, validation } from './body.js'
 import { contextIn, isPages, noun, rootOf, scoped, taxonomiesOf, typeIn, typesOf } from './context.js'
 import { entriesIn, readDocument, singleDocument, type StoredPage, withoutKey, writeDocuments } from './documents.js'
+import { reservedSlug, validateEntry } from './pages.js'
 import { readTerms, type StoredTerm } from './taxonomies.js'
 
 const translationBodySchema = z
