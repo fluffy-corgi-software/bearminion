@@ -1,10 +1,23 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { UploadedImage } from '../../api-types.js'
-import { getImages } from '../api-client.js'
-import { deleteFile, previewSrc, uploadFile } from '../image-field.js'
-import { ConfirmDialog } from '../dialogs/dialog.js'
+import {
+  keptImagesLine,
+  type MediaDeletePlan,
+  type MediaLayout,
+  mediaDeletePlan,
+  mediaUsages,
+  readMediaLayout,
+  writeMediaLayout,
+} from '../../media-ui.js'
+import { relativeTime } from '../../shell.js'
+import { formatBytes } from '../../upload-rules.js'
+import { getImages, replaceImageEverywhere } from '../api-client.js'
+import { ConfirmDialog, NoticeDialog } from '../dialogs/dialog.js'
 import { Icon } from '../icons.js'
+import { deleteFile, ImagePickerModal, previewSrc, uploadFile } from '../image-field.js'
+import { ScrollLock } from '../scroll-lock.js'
 import { useEditor } from '../state/editor.js'
+import { useSelection } from './use-selection.js'
 
 /** The folder uploads land in, read from where they are: `src/assets/uploads/`. */
 function folderOf(images: readonly UploadedImage[]): string {
@@ -65,16 +78,162 @@ function PendingCard({ item }: { item: PendingUpload }) {
   )
 }
 
-/** The image library as a full-screen grid: what is there, where the saved content uses it, upload and delete. */
+/** The browser's own storage, or null where it is blocked. */
+function browserStorage(): Storage | null {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
+
+function Thumb({ image }: { image: UploadedImage }) {
+  return (
+    <span class="bm-media-thumb" data-loading>
+      <img src={previewSrc(image.path)} alt="" loading="lazy" decoding="async" onLoad={settle} onError={settle} />
+    </span>
+  )
+}
+
+const usedLine = (usages: readonly string[]): string => (usages.length === 0 ? 'Not used' : `Used on ${usages.join(', ')}`)
+
+/** What a card or a row needs to draw one image and act on it. */
+interface ItemProps {
+  image: UploadedImage
+  usages: string[]
+  /** Saved content uses it, so there is something to replace. What only the open draft uses is changed there. */
+  replaceable: boolean
+  selected: boolean
+  onSelect: () => void
+  onReplace: () => void
+  onDelete: () => void
+}
+
+function SelectBox({ image, selected, onSelect }: Pick<ItemProps, 'image' | 'selected' | 'onSelect'>) {
+  return <input type="checkbox" aria-label={`Select ${image.filename}`} checked={selected} onChange={onSelect} />
+}
+
+function MediaCard({ image, usages, replaceable, selected, onSelect, onReplace, onDelete }: ItemProps) {
+  return (
+    <li class={selected ? 'bm-media-card bm-media-card-on' : 'bm-media-card'} data-image={image.filename}>
+      <span class="bm-media-check">
+        <SelectBox image={image} selected={selected} onSelect={onSelect} />
+      </span>
+      <Thumb image={image} />
+      <span class="bm-media-name" title={image.path}>
+        {image.filename}
+      </span>
+      <span class="bm-media-use" title={usages.join('\n')}>
+        {usedLine(usages)}
+      </span>
+      {replaceable && (
+        <button
+          type="button"
+          class="bm-icon-btn bm-media-action"
+          aria-label={`Replace ${image.filename} everywhere`}
+          title="Replace everywhere"
+          onClick={onReplace}
+        >
+          <Icon name="replace" size={14} />
+        </button>
+      )}
+      {usages.length === 0 && (
+        <button
+          type="button"
+          class="bm-icon-btn bm-danger bm-media-action"
+          aria-label={`Delete ${image.filename}`}
+          title="Delete image"
+          onClick={onDelete}
+        >
+          <Icon name="trash" size={14} />
+        </button>
+      )}
+    </li>
+  )
+}
+
+function MediaRow({ image, usages, replaceable, selected, onSelect, onReplace, onDelete, sizes, dates }: ItemProps & Columns) {
+  return (
+    <tr class={selected ? 'bm-tr bm-tr-on' : 'bm-tr'} data-image={image.filename}>
+      <td class="bm-td bm-td-check">
+        <SelectBox image={image} selected={selected} onSelect={onSelect} />
+      </td>
+      <td class="bm-td bm-td-thumb">
+        <Thumb image={image} />
+      </td>
+      <td class="bm-td bm-td-title">
+        <span class="bm-media-name" title={image.path}>
+          {image.filename}
+        </span>
+        <span class="bm-row-actions">
+          {replaceable && (
+            <button type="button" aria-label={`Replace ${image.filename} everywhere`} onClick={onReplace}>
+              Replace everywhere
+            </button>
+          )}
+          {usages.length === 0 && (
+            <button type="button" class="bm-row-delete" aria-label={`Delete ${image.filename}`} onClick={onDelete}>
+              Delete
+            </button>
+          )}
+        </span>
+      </td>
+      <td class="bm-td bm-td-usage" title={usages.join('\n')}>
+        {usages.length === 0 ? <span class="bm-mono-muted">Not used</span> : usages.join(', ')}
+      </td>
+      {sizes && <td class="bm-td bm-td-size">{image.bytes === undefined ? '—' : formatBytes(image.bytes)}</td>}
+      {dates && (
+        <td class="bm-td bm-td-time" title={image.updatedAt ? new Date(image.updatedAt).toLocaleString() : undefined}>
+          {relativeTime(image.updatedAt) || '—'}
+        </td>
+      )}
+    </tr>
+  )
+}
+
+/** Columns the store has something to put in: online nobody says when a file changed. */
+interface Columns {
+  sizes: boolean
+  dates: boolean
+}
+
+const LAYOUTS: { id: MediaLayout; label: string; icon: 'grid' | 'list' }[] = [
+  { id: 'grid', label: 'Grid', icon: 'grid' },
+  { id: 'list', label: 'List', icon: 'list' },
+]
+
+function LayoutSwitch({ layout, onChange }: { layout: MediaLayout; onChange: (layout: MediaLayout) => void }) {
+  return (
+    <div class="bm-segmented bm-media-layout" role="radiogroup" aria-label="View">
+      {LAYOUTS.map(({ id, label, icon }) => (
+        <button key={id} type="button" role="radio" aria-checked={layout === id} onClick={() => onChange(id)}>
+          <Icon name={icon} size={14} />
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * The image library as a full-screen grid or list: what is there, where the content uses it, upload, delete one or
+ * several, and replace an image everywhere it is used.
+ */
 export function MediaView() {
-  const { doc, ui } = useEditor()
+  const { doc, ui, session, edits } = useEditor()
   const [images, setImages] = useState<UploadedImage[] | null>(null)
   const [pending, setPending] = useState<PendingUpload[]>([])
   const busy = pending.length > 0
   const [dragging, setDragging] = useState(false)
   /** The image Delete was pressed on: it goes only once the dialog is confirmed. */
   const [deleting, setDeleting] = useState<UploadedImage | null>(null)
-  const [deletingBusy, setDeletingBusy] = useState(false)
+  const [layout, setLayout] = useState<MediaLayout>(() => readMediaLayout(browserStorage()))
+  const { selected, allOf, toggle, toggleAll, clear } = useSelection()
+  const [bulk, setBulk] = useState<MediaDeletePlan | null>(null)
+  /** Replace everywhere: the image chosen to go, then the one picked in its place, which waits for the confirmation. */
+  const [replacing, setReplacing] = useState<{ image: UploadedImage; with?: string } | null>(null)
+  /** A delete or a replace is running: its dialog shows a spinner and takes no second click. */
+  const [working, setWorking] = useState(false)
   /** Enter and leave fire for every child the pointer crosses: count them, so the highlight does not flicker. */
   const depth = useRef(0)
   /** Only a drag that carries files is an upload: text or a link dragged from the page is left alone. */
@@ -143,17 +302,78 @@ export function MediaView() {
     await refresh()
   }
 
-  async function remove(image: UploadedImage) {
-    setDeletingBusy(true)
-    const message = await deleteFile(image)
-    setDeletingBusy(false)
-    setDeleting(null)
-    if (message) {
-      ui.toasts.error('Could not delete the image.', { lines: [message] })
-      return
+  const drafts = { page: doc.page.value, site: doc.site.value }
+  const labels = doc.catalog.value?.sectionLabels ?? {}
+  const usagesOf = (image: UploadedImage) => mediaUsages(image, drafts, labels)
+
+  /** Deletes the images one by one: each is a write of its own, and one that is refused does not stop the others. */
+  async function remove(list: readonly UploadedImage[]) {
+    if (working) return
+    setWorking(true)
+    const failed: string[] = []
+    for (const image of list) {
+      const message = await deleteFile(image)
+      if (message) failed.push(list.length === 1 ? message : `${image.filename}: ${message}`)
+      else doc.dropImage(image)
     }
-    doc.dropImage(image)
     await refresh()
+    setWorking(false)
+    setDeleting(null)
+    setBulk(null)
+    clear()
+    if (failed.length > 0)
+      ui.toasts.error(list.length === 1 ? 'Could not delete the image.' : `Could not delete ${failed.length} of ${list.length} images.`, {
+        lines: failed,
+      })
+  }
+
+  /** In pull request mode the change waits in a pull request, so nothing the editor shows has moved yet. */
+  const pullRequests = doc.catalog.value?.separateDrafts === true
+
+  async function replace(from: UploadedImage, to: string) {
+    if (working) return
+    setWorking(true)
+    // The write makes the dev server reload the page: held until it is done, and skipped while edits are unsaved.
+    await session.writeLists(async () => {
+      const result = await replaceImageEverywhere(from.path, to)
+      setWorking(false)
+      setReplacing(null)
+      if (!result.ok) {
+        ui.toasts.error('Could not replace the image.', { lines: [result.message] })
+        return
+      }
+      const count = result.value.files.length
+      const where = `${count} ${count === 1 ? 'file' : 'files'}`
+      if (pullRequests) ui.toasts.info(`The new image is in a pull request, in ${where}.`, { lines: ['Merge it to publish the change.'] })
+      else {
+        edits.followReplacedImage(from.path, to)
+        ui.toasts.info(`Replaced ${from.filename} in ${where}.`)
+      }
+      await refresh()
+    })
+  }
+
+  const paths = (images ?? []).map((image) => image.path)
+  // A file deleted elsewhere can still be ticked: only what is listed counts.
+  const chosen = paths.filter((path) => selected.has(path))
+  const columns: Columns = {
+    sizes: (images ?? []).some((image) => image.bytes !== undefined),
+    dates: (images ?? []).some((image) => image.updatedAt !== undefined),
+  }
+  const itemProps = (image: UploadedImage): ItemProps => ({
+    image,
+    usages: usagesOf(image),
+    replaceable: (image.usages ?? []).length > 0,
+    selected: selected.has(image.path),
+    onSelect: () => toggle(image.path),
+    onReplace: () => setReplacing({ image }),
+    onDelete: () => setDeleting(image),
+  })
+  const closeDialogs = () => {
+    if (working) return
+    setDeleting(null)
+    setBulk(null)
+    setReplacing(null)
   }
 
   return (
@@ -218,62 +438,245 @@ export function MediaView() {
           </span>
         </div>
       )}
+      {images !== null && images.length > 0 && (
+        <div class="bm-listing-toolbar">
+          {chosen.length > 0 ? (
+            <div class="bm-bulk" role="region" aria-label="Selection">
+              <span>{chosen.length} selected</span>
+              <button type="button" class="bm-bulk-clear" onClick={clear}>
+                Clear
+              </button>
+              <button type="button" class="bm-bulk-delete" onClick={() => setBulk(mediaDeletePlan(images, selected, usagesOf))}>
+                <Icon name="trash" size={14} />
+                Delete selected
+              </button>
+            </div>
+          ) : (
+            <label class="bm-checkbox bm-media-all">
+              <input type="checkbox" checked={allOf(paths)} onChange={() => toggleAll(paths)} />
+              Select all
+            </label>
+          )}
+          <LayoutSwitch
+            layout={layout}
+            onChange={(next) => {
+              setLayout(next)
+              writeMediaLayout(browserStorage(), next)
+            }}
+          />
+        </div>
+      )}
       {images === null ? (
         <MediaSkeleton />
       ) : images.length === 0 && pending.length === 0 ? (
         <p class="bm-note">No images yet. Drag some here, or use Upload.</p>
+      ) : layout === 'list' ? (
+        <>
+          {pending.length > 0 && (
+            <ul class="bm-media-grid">
+              {pending.map((item) => (
+                <PendingCard key={item.id} item={item} />
+              ))}
+            </ul>
+          )}
+          <div class="bm-table-wrap">
+            <table class="bm-table bm-table-media" aria-label="Images">
+              <colgroup>
+                <col class="bm-col-check" />
+                <col class="bm-col-thumb" />
+                <col />
+                <col />
+                {columns.sizes && <col class="bm-col-size" />}
+                {columns.dates && <col class="bm-col-time" />}
+              </colgroup>
+              <thead>
+                <tr class="bm-tr bm-thead">
+                  <th scope="col" class="bm-td bm-td-check">
+                    <input type="checkbox" aria-label="Select every image" checked={allOf(paths)} onChange={() => toggleAll(paths)} />
+                  </th>
+                  <th scope="col" class="bm-td">
+                    <span class="bm-visually-hidden">Preview</span>
+                  </th>
+                  {['Name', 'Used on', ...(columns.sizes ? ['Size'] : []), ...(columns.dates ? ['Changed'] : [])].map((name) => (
+                    <th key={name} scope="col" class="bm-td">
+                      <span class="bm-th">{name}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {images.map((image) => (
+                  <MediaRow key={image.path} {...itemProps(image)} {...columns} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : (
-        <ul class="bm-media-grid">
-          {images.map((image) => {
-            const usages = image.usages ?? []
-            return (
-              <li key={image.path} class="bm-media-card">
-                <span class="bm-media-thumb" data-loading>
-                  <img src={previewSrc(image.path)} alt="" loading="lazy" decoding="async" onLoad={settle} onError={settle} />
-                </span>
-                <span class="bm-media-name" title={image.path}>
-                  {image.filename}
-                </span>
-                <span class="bm-media-use" title={usages.join('\n')}>
-                  {usages.length === 0 ? 'Not used' : `Used on ${usages.join(', ')}`}
-                </span>
-                {usages.length === 0 && (
-                  <button
-                    type="button"
-                    class="bm-icon-btn bm-danger bm-media-delete"
-                    aria-label={`Delete ${image.filename}`}
-                    title="Delete image"
-                    onClick={() => setDeleting(image)}
-                  >
-                    <Icon name="trash" size={14} />
-                  </button>
-                )}
-              </li>
-            )
-          })}
+        <ul class={chosen.length > 0 ? 'bm-media-grid bm-media-selecting' : 'bm-media-grid'}>
+          {images.map((image) => (
+            <MediaCard key={image.path} {...itemProps(image)} />
+          ))}
           {pending.map((item) => (
             <PendingCard key={item.id} item={item} />
           ))}
         </ul>
       )}
-      {deleting && (
-        <ConfirmDialog
-          label="Delete image"
-          tone="danger"
-          icon="trash"
-          danger
-          body={
-            <>
-              Delete <strong>{deleting.filename}</strong>?
-            </>
-          }
-          note="The file is removed now, not on the next save. Nothing uses it."
-          confirmLabel="Delete"
-          busy={deletingBusy}
-          onConfirm={() => void remove(deleting)}
-          onCancel={() => setDeleting(null)}
+      {replacing && replacing.with === undefined && (
+        <ImagePickerModal
+          title={`Replace ${replacing.image.filename}`}
+          src=""
+          images={doc.images.value.filter((image) => image.path !== replacing.image.path)}
+          onPick={(path) => setReplacing({ image: replacing.image, with: path })}
+          onUploaded={doc.addImage}
+          // Picking closes the picker too, after the choice is made: only a close without one gives up.
+          onClose={() => setReplacing((current) => (current?.with === undefined ? null : current))}
         />
       )}
+      {(deleting || bulk || replacing?.with !== undefined) && (
+        <div
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') closeDialogs()
+          }}
+        >
+          <ScrollLock />
+          {deleting && (
+            <ConfirmDialog
+              label="Delete image"
+              tone="danger"
+              icon="trash"
+              danger
+              body={
+                <>
+                  Delete <strong>{deleting.filename}</strong>?
+                </>
+              }
+              note="The file is removed now, not on the next save. Nothing uses it."
+              confirmLabel="Delete"
+              busy={working}
+              onConfirm={() => void remove([deleting])}
+              onCancel={closeDialogs}
+            />
+          )}
+          {bulk && <BulkDeleteDialog plan={bulk} busy={working} onDelete={() => void remove(bulk.delete)} onClose={closeDialogs} />}
+          {replacing?.with !== undefined && (
+            <ReplaceDialog
+              image={replacing.image}
+              to={replacing.with}
+              pullRequests={pullRequests}
+              busy={working}
+              onReplace={() => void replace(replacing.image, replacing.with ?? '')}
+              onClose={closeDialogs}
+            />
+          )}
+        </div>
+      )}
     </div>
+  )
+}
+
+/** One question for the whole selection. Images in use are never deleted: it says which they are, and where. */
+function BulkDeleteDialog({
+  plan,
+  busy,
+  onDelete,
+  onClose,
+}: {
+  plan: MediaDeletePlan
+  busy: boolean
+  onDelete: () => void
+  onClose: () => void
+}) {
+  const kept = plan.keep.length > 0 && (
+    <ul class="bm-term-uses">
+      {plan.keep.map(({ image, usages }) => (
+        <li key={image.path}>
+          {image.filename} <span class="bm-mono-muted">{usages.join(', ')}</span>
+        </li>
+      ))}
+    </ul>
+  )
+  if (plan.delete.length === 0)
+    return (
+      <NoticeDialog
+        label="Nothing to delete"
+        tone="warn"
+        icon="alert"
+        body="Every selected image is used:"
+        extra={kept}
+        note="Replace an image everywhere first, then delete it."
+        onClose={onClose}
+      />
+    )
+  const count = plan.delete.length
+  return (
+    <ConfirmDialog
+      label={count === 1 ? 'Delete image' : `Delete ${count} images`}
+      tone="danger"
+      icon="trash"
+      danger
+      body={<>Delete {plan.delete.map((image) => image.filename).join(', ')}?</>}
+      note={`${keptImagesLine(plan)} The ${count === 1 ? 'file is' : 'files are'} removed now, not on the next save.`.trim()}
+      confirmLabel={busy ? 'Deleting…' : 'Delete'}
+      busy={busy}
+      onConfirm={onDelete}
+      onCancel={onClose}
+    />
+  )
+}
+
+function ReplaceDialog({
+  image,
+  to,
+  pullRequests,
+  busy,
+  onReplace,
+  onClose,
+}: {
+  image: UploadedImage
+  to: string
+  pullRequests: boolean
+  busy: boolean
+  onReplace: () => void
+  onClose: () => void
+}) {
+  const usages = image.usages ?? []
+  return (
+    <ConfirmDialog
+      label="Replace everywhere"
+      tone="neutral"
+      icon="replace"
+      wide
+      body={
+        <>
+          Show <strong>{to.split('/').pop()}</strong> in every place that uses <strong>{image.filename}</strong>?
+        </>
+      }
+      extra={
+        <div class="bm-media-replace">
+          <div class="bm-media-swap" aria-hidden="true">
+            <img src={previewSrc(image.path)} alt="" />
+            <Icon name="chevron-right" size={16} />
+            <img src={previewSrc(to)} alt="" />
+          </div>
+          <ul class="bm-term-uses" aria-label="Used on">
+            {/* One image can be used twice in the same words, such as in two places of a section. */}
+            {usages.map((usage, index) => (
+              <li key={index}>{usage}</li>
+            ))}
+          </ul>
+        </div>
+      }
+      note={[
+        pullRequests
+          ? 'Opens one pull request. Pages that are only in another open pull request are not changed.'
+          : 'Saved now, not on the next save.',
+        'Alt texts stay as they are, so check that they fit the new image. The old file stays in the library.',
+      ].join(' ')}
+      confirmLabel={busy ? 'Replacing…' : 'Replace'}
+      busy={busy}
+      onConfirm={onReplace}
+      onCancel={onClose}
+    />
   )
 }

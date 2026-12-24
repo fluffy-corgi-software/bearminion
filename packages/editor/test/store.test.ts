@@ -108,7 +108,9 @@ describe('file store', () => {
     expect(saved.filename).toMatch(/^hero-shot-[0-9a-f]{8}\.png$/)
     expect(saved.path).toBe(`src/assets/uploads/${saved.filename}`)
     expect(fs.existsSync(path.join(uploadsDir, saved.filename))).toBe(true)
-    expect(await store.uploads.list()).toEqual([{ filename: saved.filename, path: saved.path }])
+    expect(await store.uploads.list()).toEqual([
+      { filename: saved.filename, path: saved.path, bytes: PNG.byteLength, updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
+    ])
     expect(await store.uploads.remove('nope.png')).toBe(false)
     expect(await store.uploads.remove(saved.filename)).toBe(true)
     expect(await store.uploads.list()).toEqual([])

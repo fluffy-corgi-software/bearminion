@@ -205,8 +205,8 @@ function SiteFiles({ files }: { files: SiteFilesStatus }) {
       {both > 0 && (
         <div class="bm-status-note bm-status-note-grey">
           <span>
-            {both === 1 ? 'One file was' : `${both} files were`} edited in this project and changed by this release. Merge the difference by
-            hand.
+            {both === 1 ? 'One file was' : `${both} files were`} edited in this project and differ from this release. See how, and merge by
+            hand what the release changed.
           </span>
           <Command command="npx bearminion add site-files --diff --dry-run" tone="outline" />
         </div>

@@ -1,3 +1,5 @@
+import { batch } from '@preact/signals'
+import { replaceAsset } from '../../asset-paths.js'
 import { clearField, editField, editMarks, getAt, isImageField, type PageDraft, type PendingEdit } from '../../draft.js'
 import { type MarkPatch, renderMarkedHtml } from '../../marks.js'
 import { isEditingText, marksAt } from '../dom.js'
@@ -85,6 +87,25 @@ export function createEdits(doc: DocumentStore, preview: LivePreview) {
     if (isPagePath(path)) preview.schedulePage()
   }
 
+  /**
+   * The server pointed every saved use of the image `from` at `to`. The open drafts follow, and so does what they are
+   * compared with: no edit of theirs is lost, none is made, and the next save does not bring the old image back.
+   */
+  function followReplacedImage(from: string, to: string) {
+    const page = doc.page.peek()
+    const site = doc.site.peek()
+    const nextPage = replaceAsset(page, from, to)
+    const nextSite = replaceAsset(site, from, to)
+    batch(() => {
+      doc.page.value = nextPage
+      doc.site.value = nextSite
+      for (const saved of [doc.savedPageJson, doc.savedSiteJson])
+        saved.value = saved.peek().replaceAll(JSON.stringify(from), JSON.stringify(to))
+    })
+    if (nextPage !== page) preview.schedulePage()
+    if (nextSite !== site) preview.scheduleSite()
+  }
+
   function takePending(): PendingEdit[] {
     const taken = pending
     pending = []
@@ -95,7 +116,7 @@ export function createEdits(doc: DocumentStore, preview: LivePreview) {
     pending = [...edits, ...pending]
   }
 
-  return { writeField, writeOrClear, updatePage, applyMarksAt, replaceImage, takePending, returnPending }
+  return { writeField, writeOrClear, updatePage, applyMarksAt, replaceImage, followReplacedImage, takePending, returnPending }
 }
 
 export type Edits = ReturnType<typeof createEdits>

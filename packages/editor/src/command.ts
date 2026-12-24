@@ -460,9 +460,10 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
 const SITE_FILE_NOTES: Partial<Record<SiteFileAction, string>> = {
   create: 'new in this release',
   update: 'an earlier release that you did not change',
-  conflict: 'changed by you and by this release',
-  overwrite: 'changed by you and by this release',
 }
+/** Why a file is not simply updated. Without a lock file nobody knows whether the release changed it too. */
+const changedNote = (state: FileState): string =>
+  state === 'differs' ? 'not this release’s, and no lock file says who changed it' : 'changed by you and by this release'
 
 /** `add site-files`: the starter's files outside the sections. A file the person changed stops it, or is left alone. */
 async function runAddSiteFiles(root: string, names: string[], values: Values, io: Io): Promise<number> {
@@ -505,8 +506,8 @@ async function runAddSiteFiles(root: string, names: string[], values: Values, io
     log(`${values['dry-run'] ? 'Would update' : 'Updating'} the site files (bearminion ${registry.version})`)
     log('')
     for (const file of [...writes, ...conflicts].sort((a, b) => (a.path < b.path ? -1 : 1)))
-      log(`  ${file.action.padEnd(9)} ${file.path}  (${SITE_FILE_NOTES[file.action]})`)
-    for (const file of skipped) log(`  ${'skip'.padEnd(9)} ${file.path}  (changed by you and by this release)`)
+      log(`  ${file.action.padEnd(9)} ${file.path}  (${SITE_FILE_NOTES[file.action] ?? changedNote(file.state)})`)
+    for (const file of skipped) log(`  ${'skip'.padEnd(9)} ${file.path}  (${changedNote(file.state)})`)
     for (const file of edited) log(`  ${'keep'.padEnd(9)} ${file.path}  (changed by you, nothing newer in this release)`)
     const same = plan.files.filter((file) => file.action === 'same').length
     if (same > 0) log(`  ${plural(same)} already match${same === 1 ? 'es' : ''} this release.`)
@@ -520,9 +521,11 @@ async function runAddSiteFiles(root: string, names: string[], values: Values, io
     }
   }
   if (conflicts.length > 0) {
-    if (json) log(report({ error: 'Some files were changed by you and by this release.', written: [] }))
+    if (json) log(report({ error: 'Some files differ from this release and were changed by you.', written: [] }))
     else {
-      log(`${plural(conflicts.length)} changed by you and by this release. Nothing was written.`)
+      log(
+        `${plural(conflicts.length)} changed by you ${conflicts.length === 1 ? 'differs' : 'differ'} from this release. Nothing was written.`,
+      )
       log('Use --diff to see how, and one of:')
       log('  --skip-changed  update the other files, and merge these by hand')
       log('  --overwrite     take this release’s copies and drop your changes. Commit first: git keeps your version')
@@ -1177,7 +1180,7 @@ function runStatus(root: string, values: Values, io: Io): number {
     log(`Bring the site files up to date: npx bearminion add site-files${site.blocked.length > 0 ? ' --skip-changed' : ''}`)
   }
   if (site && site.blocked.length > 0) {
-    log(`Changed by you and by the release, to merge by hand: npx bearminion add site-files --diff --dry-run`)
+    log(`Changed by you and different from the release, to merge by hand: npx bearminion add site-files --diff --dry-run`)
   }
   if (status.updatable.length === 0 && !site?.update) log('Nothing to update.')
   return 0
