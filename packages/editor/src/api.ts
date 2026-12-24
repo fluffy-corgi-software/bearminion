@@ -1,101 +1,112 @@
-import { createEntryBodySchema, type CreateEntryRequest } from './create-entry.js'
 import { z } from 'zod'
+import type { ListMeta, LocalizedTypeInfo } from './api-types.js'
+import {
+  badSlug,
+  contentFailure,
+  contentLength,
+  decodeSegment,
+  json,
+  methodNotAllowed,
+  problem,
+  readJsonBody,
+  tagIssues,
+  validation,
+} from './api/body.js'
+import { assetRefs, describePageRef, describeSiteRef, isAssetPath, missingAssetIssues, replaceAssetInJson } from './asset-paths.js'
 import {
   type Collection,
-  type EntryPatch,
-  type Outcome,
   createEntry,
   deleteEntry,
+  type EntryPatch,
   fieldDefinitions,
   listEntries,
+  type Outcome,
   readEntry,
   renameEntry,
   updateEntry,
 } from './collections.js'
 import {
+  type ContentType,
+  createEntrySchema,
+  createListingSchema,
+  type Entry,
+  entryKey,
+  entryPath,
   HOME_SLUG,
   LISTING_MIGRATION_TYPE,
+  listingKey,
+  listingPath,
+  type MultiType,
   NOT_FOUND_SLUG,
   PAGES_TYPE,
   PAGINATION_SEGMENT,
-  createEntrySchema,
-  createListingSchema,
-  entryKey,
-  entryPath,
-  listingKey,
-  listingPath,
   reservedSlugs,
-  resolveTypes,
-  sortEntries,
-  type ContentType,
-  type Entry,
-  type MultiType,
   type ResolvedTypes,
+  resolveTypes,
   type SingleType,
+  sortEntries,
 } from './content-types.js'
+import { createEntryBodySchema, type CreateEntryRequest } from './create-entry.js'
+import { projectId } from './draft-store.js'
+import { nextSectionId, type SectionDraft } from './draft.js'
+import type { EditorContext } from './editor-context.js'
 import type { BlockEdit } from './entry-blocks.js'
-import { type Alternate, type SiteContent, archivePath, isDraft, localeRoutes, matchPath } from './routing.js'
+import { type ContentIssue, ContentReadError, ContentValidationError } from './errors.js'
+import type { FieldChoices, FieldIcons, ShowWhen } from './field-rules.js'
+import { COMMIT_MESSAGE_LIMIT, GitError, NO_GIT } from './git-types.js'
+import { imageBodyLimit, imageTooLarge, kindFromMime, sniffImage } from './image-sniff.js'
+import { localeContext } from './locale-context.js'
+import { localePath, LocalesError, localizedKey, localizeSite, splitSiteOverlay } from './locales.js'
+import { type DocumentKind, SCHEMA_VERSION_KEY } from './migrate.js'
+import { API_PREFIX, type SectionRegistry } from './model.js'
+import { type EntryTerms, isSystemPage, withoutOrphanSections } from './page.js'
+import { PreviewUnavailableError } from './preview.js'
+import { currentSlashPolicy } from './public-path.js'
 import {
-  REDIRECTS_KEY,
   addRedirect,
   flattenRedirects,
+  type Redirect,
   redirectInputSchema,
   redirectIssues,
+  REDIRECTS_KEY,
   redirectsSchema,
   retarget,
   stampRedirects,
   storedStatus,
   withoutTarget,
-  type Redirect,
 } from './redirects.js'
-import { currentSlashPolicy } from './public-path.js'
-import { ContentReadError, ContentValidationError, type ContentIssue } from './errors.js'
-import { imageBodyLimit, imageTooLarge, kindFromMime, sniffImage } from './image-sniff.js'
-import { sniffVideo, videoBodyLimit, videoKindFromMime } from './video-sniff.js'
-import type { EditorContext } from './editor-context.js'
-import { imageMime } from './upload-names.js'
-import type { ListMeta, LocalizedTypeInfo } from './api-types.js'
-import { API_PREFIX, type SectionRegistry } from './model.js'
-import type { CountRule, Option } from './section-options.js'
-import type { OptionalContent } from './section-optional.js'
-import type { FieldChoices, FieldIcons, ShowWhen } from './field-rules.js'
+import { isLocalRequest, isSameOriginRequest, readSlug } from './request-guards.js'
+import { type Alternate, archivePath, isDraft, localeRoutes, matchPath, type SiteContent } from './routing.js'
 import { imageFields } from './section-fields.js'
-import type { Wireframe } from './wireframe.js'
-import { JSON_BODY_LIMIT, isLocalRequest, isSameOriginRequest, readSlug } from './request-guards.js'
-import { formatBytes, type UploadRules } from './upload-rules.js'
-import { nextSectionId, type SectionDraft } from './draft.js'
-import { projectId } from './draft-store.js'
-import { fieldIssues, validateEditorPage, validateSite, type FieldIssue } from './validate.js'
-import { assetRefs, describePageRef, describeSiteRef, isAssetPath, missingAssetIssues, replaceAssetInJson } from './asset-paths.js'
-import { COMMIT_MESSAGE_LIMIT, GitError, NO_GIT } from './git-types.js'
-import { isProjectPath, isSha, VersionError, type VersionsPort } from './versions-types.js'
-import { buildSiteStatus, builtRedirectDelivery, releaseCatalog } from './site-status.js'
-import { VERSION } from './version.js'
-import { PreviewUnavailableError } from './preview.js'
-import { isSystemPage, withoutOrphanSections } from './page.js'
-import { localeContext } from './locale-context.js'
-import { LocalesError, localePath, localizeSite, localizedKey, splitSiteOverlay } from './locales.js'
+import type { OptionalContent } from './section-optional.js'
+import type { CountRule, Option } from './section-options.js'
 import { isOrphanSection } from './section-schema.js'
+import { buildSiteStatus, builtRedirectDelivery, releaseCatalog } from './site-status.js'
 import type { Site } from './site.js'
-import { SCHEMA_VERSION_KEY, type DocumentKind } from './migrate.js'
 import { stableStringify } from './stable-json.js'
+import { SITE_KEY } from './store-core.js'
+import { StoreError, StoreKeyError } from './store-error.js'
 import {
   ARCHIVE_MIGRATION_TYPE,
   archiveKey,
   createTermSchema,
+  type ResolvedBinding,
+  type ResolvedTaxonomies,
   resolveTaxonomies,
+  TaxonomiesError,
+  type Taxonomy,
+  type Term,
   termAncestors,
   termKey,
   termPath,
-  TaxonomiesError,
-  type ResolvedBinding,
-  type ResolvedTaxonomies,
-  type Taxonomy,
-  type Term,
 } from './taxonomies.js'
-import type { EntryTerms } from './page.js'
-import { SITE_KEY } from './store-core.js'
-import { StoreError, StoreKeyError } from './store-error.js'
+import { imageMime } from './upload-names.js'
+import { formatBytes, type UploadRules } from './upload-rules.js'
+import { type FieldIssue, fieldIssues, validateEditorPage, validateSite } from './validate.js'
+import { VERSION } from './version.js'
+import { isProjectPath, isSha, VersionError, type VersionsPort } from './versions-types.js'
+import { sniffVideo, videoBodyLimit, videoKindFromMime } from './video-sniff.js'
+import type { Wireframe } from './wireframe.js'
 
 export interface HandleMeta {
   /**
@@ -129,24 +140,32 @@ interface StoredPage {
 const typesOf = (context: EditorContext): ResolvedTypes => context.types ?? resolveTypes({})
 
 const isPages = (type: MultiType): boolean => type.id === PAGES_TYPE
+
 /** The site's taxonomies. A context built by hand without them has none. */
 const taxonomiesOf = (context: EditorContext): ResolvedTaxonomies => context.taxonomies ?? resolveTaxonomies({})
+
 /** The address of `path` in the locale the request edits: `/about`, or `/de/about`. */
 const at = (context: EditorContext, path: string): string => localePath(context.locales ?? null, context.locale, path)
+
 /** The default locale's context: the one that reads `site.json` and every locale's files by their full keys. */
 const rootOf = (context: EditorContext): EditorContext => context.defaultContext ?? context
+
 /** The context that edits `code`, from any context of the same site. */
 function contextIn(context: EditorContext, code: string): EditorContext {
   const root = rootOf(context)
   return code === root.locales?.default ? root : localeContext(root, code)
 }
+
 /** `type` with the addresses of `code`: its path, listing and archives there. */
 function typeIn<TType extends ContentType>(context: EditorContext, code: string, type: TType): TType {
   return (typesOf(contextIn(context, code)).get(type.id) as TType | undefined) ?? type
 }
+
 const noun = (type: MultiType): string => (isPages(type) ? 'page' : 'entry')
+
 /** The pull-request scope of one entry. Pages keep `page:<slug>`, so pull requests opened before types existed still match. */
 const entryScope = (type: MultiType, slug: string): string => (isPages(type) ? `page:${slug}` : `${type.id}:${slug}`)
+
 const entryRoute = (type: MultiType, slug: string): string => (isPages(type) ? `/pages/${slug}` : `/types/${type.id}/entries/${slug}`)
 
 /** Rename and delete locks. The `pages` option of `bearminion()` rules pages; other types carry their own. */
@@ -2686,14 +2705,6 @@ async function getImages(context: EditorContext, withUsage = false): Promise<Res
   return json(200, { images: images.map((image) => ({ ...image, usages: bySrc.get(image.path) ?? [] })), limits })
 }
 
-function decodeSegment(segment: string): string {
-  try {
-    return decodeURIComponent(segment)
-  } catch {
-    return ''
-  }
-}
-
 /** Image paths that a saved file must not point at, because the file is not there. */
 async function missingAssets(context: EditorContext, document: unknown): Promise<FieldIssue[]> {
   const { store } = context
@@ -3254,94 +3265,6 @@ async function readLocaleSite(context: EditorContext, code: string): Promise<Sit
     }
     throw error
   }
-}
-
-async function readJsonBody(
-  request: Request,
-): Promise<{ value: unknown; response?: undefined } | { value?: undefined; response: Response }> {
-  const length = contentLength(request)
-  if (length !== null && length > JSON_BODY_LIMIT) {
-    return { response: problem(413, 'too_large', 'JSON body exceeds 1MB.') }
-  }
-  const type = (request.headers.get('content-type') ?? '').toLowerCase()
-  if (type.includes('multipart/form-data')) {
-    return { response: problem(415, 'unsupported_media_type', 'This route expects a JSON body.') }
-  }
-  let text: string
-  try {
-    text = await request.text()
-  } catch {
-    return { response: problem(400, 'invalid_json', 'The request body could not be read.') }
-  }
-  if (new TextEncoder().encode(text).byteLength > JSON_BODY_LIMIT) {
-    return { response: problem(413, 'too_large', 'JSON body exceeds 1MB.') }
-  }
-  try {
-    return { value: JSON.parse(text) as unknown }
-  } catch {
-    return { response: problem(400, 'invalid_json', 'Request body is not valid JSON.') }
-  }
-}
-
-function contentLength(request: Request): number | null {
-  const header = request.headers.get('content-length')
-  if (header === null || header === '') return null
-  const value = Number(header)
-  if (!Number.isFinite(value) || value < 0) return null
-  return value
-}
-
-function contentFailure(error: unknown): Response {
-  // A store failure is not a problem with the content; the request handler answers it with the store's own status.
-  if (error instanceof StoreError) throw error
-  if (error instanceof ContentValidationError) {
-    return json(422, {
-      error: 'validation',
-      message: error.message,
-      issues: error.issues.map((issue) => ({
-        path: issue.path.length > 0 ? issue.path.map((part) => String(part)).join('.') : '(root)',
-        message: issue.message,
-      })),
-    })
-  }
-  if (error instanceof ContentReadError) {
-    return problem(error.missing ? 404 : 400, error.missing ? 'not_found' : 'invalid_json', error.message)
-  }
-  const message = error instanceof Error ? error.message : 'Unexpected error.'
-  return problem(500, 'write_failed', message)
-}
-
-/** Name the document an issue belongs to, for the save route that validates a page and the site together. */
-function tagIssues(issues: FieldIssue[], file: 'page' | 'site'): FieldIssue[] {
-  return issues.map((issue) => ({ ...issue, file }))
-}
-
-function validation(issues: FieldIssue[]): Response {
-  return json(400, { error: 'validation', message: 'The document failed schema validation.', issues })
-}
-
-function badSlug(): Response {
-  return problem(400, 'invalid_slug', 'Slug must be lowercase kebab-case and must not contain a path.')
-}
-
-function methodNotAllowed(allow: string[]): Response {
-  return json(405, { error: 'method_not_allowed', message: `Allowed: ${allow.join(', ')}.` }, { allow: allow.join(', ') })
-}
-
-function problem(status: number, error: string, message: string): Response {
-  return json(status, { error, message })
-}
-
-function json(status: number, body: unknown, extra?: Record<string, string>): Response {
-  const headers = new Headers({
-    'content-type': 'application/json; charset=utf-8',
-    'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff',
-  })
-  if (extra) {
-    for (const [key, value] of Object.entries(extra)) headers.set(key, value)
-  }
-  return new Response(JSON.stringify(body), { status, headers })
 }
 
 function stripTrailingSlash(pathname: string): string {
