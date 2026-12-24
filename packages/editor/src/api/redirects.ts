@@ -1,4 +1,3 @@
-import { readTerms } from '../api.js'
 import { type Entry, entryPath, type MultiType } from '../content-types.js'
 import type { EditorContext } from '../editor-context.js'
 import {
@@ -22,6 +21,7 @@ import { fieldIssues } from '../validate.js'
 import { json, problem, readJsonBody, validation } from './body.js'
 import { at, contextIn, taxonomiesOf, typesOf } from './context.js'
 import { loadStoredPages, readStoredJson, writeDocuments } from './documents.js'
+import { readTerms } from './taxonomies.js'
 
 /*
  * Redirects: `GET /redirects`, `POST` to add a row, `PUT` and `DELETE` with `?from=` to change and remove. Deleting and
