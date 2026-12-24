@@ -135,6 +135,13 @@ describe('resolveTypes', () => {
     ['a sort order that is not one', () => multi({ sort: { by: 'title', order: 'up' as never } }), /"asc" or "desc"/],
     ['fields that are not an object schema', () => multi({ fields: z.string() as never }), /fields must be a z\.object/],
     ['an empty section list', () => multi({ sections: [] }), /sections is empty/],
+    ['a template that is not a list', () => multi({ template: 'hero' as never }), /template must be a list of section types/],
+    [
+      'a template section the type does not allow',
+      () => multi({ sections: ['text'], template: ['hero', 'text'] }),
+      /starts an entry with "hero", which its sections do not allow\. Allowed: text/,
+    ],
+    ['a template on a single', () => single({ path: '/a', template: ['hero'] } as never), /unknown option "template"/],
     ['a non-boolean lock', () => multi({ rename: 'no' as never }), /rename must be true or false/],
   ])('refuses %s where it is written', (_name, declare, message) => {
     expect(declare).toThrow(message)
@@ -156,6 +163,17 @@ describe('resolveTypes', () => {
     const types = { blog: multi({ sections: ['hero', 'nope'] }) }
     expect(() => resolveTypes({ types })).not.toThrow()
     expect(() => resolveTypes({ types, sections: sectionRegistry })).toThrow(/names "nope", which the site does not define/)
+  })
+
+  it('names a template section the site does not define when the config loads', () => {
+    const types = { blog: multi({ template: ['hero', 'nope'] }) }
+    expect(() => resolveTypes({ types, sections: sectionRegistry })).toThrow(
+      /types\.blog: template names "nope", which the site does not define/,
+    )
+    expect(multiOf({ blog: multi({ template: ['hero', 'text'] }) }, 'blog').template).toEqual(['hero', 'text'])
+    expect(multiOf({ blog: multi() }, 'blog').template).toBeNull()
+    // The built-in pages take one too.
+    expect(resolveTypes({ types: { pages: multi({ template: ['text'] }) } }).pages.template).toEqual(['text'])
   })
 })
 

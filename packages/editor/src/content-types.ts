@@ -54,6 +54,11 @@ export interface TypeOptions {
   fields?: z.ZodObject
   /** The section types an entry may use. Default: every section the site defines. */
   sections?: readonly string[]
+  /**
+   * The sections a new entry starts with, in order: `['hero', 'text']`. Section types only, each with its own defaults, so
+   * a template never goes out of date. `[]` starts an entry with none. Default: one Hero, or the first section allowed.
+   */
+  template?: readonly string[]
   /** Default: by title, A to Z. */
   sort?: SortRule
   /** `false` (the default) for no listing page, or its settings. `{}` turns it on with the defaults. */
@@ -153,6 +158,8 @@ export interface MultiType {
   fields: z.ZodObject | null
   /** Allowed section types, or null for all of them. */
   sections: readonly string[] | null
+  /** The section types a new entry starts with, or null when the type does not say. */
+  template: readonly string[] | null
   /** Null keeps the order the store lists the files in (the built-in `pages` default). */
   sort: Required<SortRule> | null
   listing: Required<ListingOptions> | null
@@ -199,7 +206,20 @@ const RESERVED_IDS = new Set([
 /** Root addresses a type or a listing cannot take. */
 const RESERVED_SEGMENTS = new Set([HOME_SLUG, NOT_FOUND_SLUG])
 const SINGLE_KEYS = new Set(['kind', 'path', 'label', 'fields', 'sections', 'locales'])
-const OPTION_KEYS = new Set(['kind', 'path', 'label', 'fields', 'sections', 'sort', 'listing', 'rename', 'delete', 'taxonomies', 'locales'])
+const OPTION_KEYS = new Set([
+  'kind',
+  'path',
+  'label',
+  'fields',
+  'sections',
+  'template',
+  'sort',
+  'listing',
+  'rename',
+  'delete',
+  'taxonomies',
+  'locales',
+])
 const SORTABLE = new Set(['string', 'number', 'boolean', 'enum', 'date'])
 const WRAPPERS = new Set(['default', 'prefault', 'readonly', 'catch', 'nonoptional'])
 
@@ -274,6 +294,20 @@ function checkShared(where: string, options: { label?: unknown; fields?: unknown
     if (options.sections.length === 0) {
       throw new TypesError(`${where}: sections is empty, so nothing could be added. Leave it out to allow all.`)
     }
+  }
+}
+
+function checkTemplate(where: string, options: TypeOptions): void {
+  const { template, sections } = options
+  if (template === undefined) return
+  if (!Array.isArray(template) || template.some((name) => typeof name !== 'string')) {
+    throw new TypesError(`${where}: template must be a list of section types, like ['hero', 'text'].`)
+  }
+  const refused = sections && template.find((name) => !sections.includes(name))
+  if (refused) {
+    throw new TypesError(
+      `${where}: template starts an entry with "${refused}", which its sections do not allow. Allowed: ${sections.join(', ')}.`,
+    )
   }
 }
 
@@ -382,6 +416,7 @@ function checkOptions(where: string, options: TypeOptions): void {
     if (options[key] !== undefined && typeof options[key] !== 'boolean') throw new TypesError(`${where}: ${key} must be true or false.`)
   }
   checkShared(where, options)
+  checkTemplate(where, options)
   checkLocaleShape(where, options.locales, LOCALE_KEYS)
   const listing = options.listing
   if (listing !== undefined && listing !== false) {
@@ -509,6 +544,7 @@ function build(input: ContentTypes, pageRules: { rename: boolean; delete: boolea
     dir: PAGES_DIR,
     fields: pagesOptions.fields ?? null,
     sections: pagesOptions.sections ?? null,
+    template: pagesOptions.template ?? null,
     sort: resolveSort(`types.${PAGES_TYPE}`, pagesOptions, null),
     listing: null,
     rename: pagesOptions.rename ?? pageRules?.rename ?? true,
@@ -562,6 +598,7 @@ function build(input: ContentTypes, pageRules: { rename: boolean; delete: boolea
       dir: id,
       fields: options.fields ?? null,
       sections: options.sections ?? null,
+      template: options.template ?? null,
       sort: resolveSort(where, options, { by: 'title', order: 'asc' }),
       listing: listing ? { slug: listingSlug, perPage: listing.perPage ?? DEFAULT_PER_PAGE } : null,
       rename: options.rename ?? true,
@@ -584,11 +621,14 @@ function claim(taken: Map<string, string>, segment: string, what: string, where:
 function checkSections(types: ResolvedTypes, registry: SectionRegistry | undefined): void {
   if (registry === undefined) return
   for (const type of [...types.singles, ...types.multi]) {
-    for (const name of type.sections ?? []) {
-      if (!Object.hasOwn(registry, name)) {
-        throw new TypesError(
-          `types.${type.id}: sections names "${name}", which the site does not define. Known: ${Object.keys(registry).join(', ')}.`,
-        )
+    const lists = { sections: type.sections, template: type.kind === 'multi' ? type.template : null }
+    for (const [option, names] of Object.entries(lists)) {
+      for (const name of names ?? []) {
+        if (!Object.hasOwn(registry, name)) {
+          throw new TypesError(
+            `types.${type.id}: ${option} names "${name}", which the site does not define. Known: ${Object.keys(registry).join(', ')}.`,
+          )
+        }
       }
     }
   }
