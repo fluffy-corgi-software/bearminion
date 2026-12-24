@@ -217,7 +217,15 @@ A term that pages or entries use is not deleted, and its key does not change: th
 
 ![The Media screen: a grid of uploaded images, each with where it is used.](images/editor-media.webp)
 
-Every uploaded image in `src/assets/uploads`, with where the saved content uses it (“Used on Home page › Hero”) or “Not used”. Pages and site settings of every language count, and so do taxonomy archive pages and terms. **Upload**, or images dropped anywhere on the screen, adds them; an image nothing uses can be deleted from its card. The same rules as the [image picker](#images) apply.
+Every uploaded image in `src/assets/uploads`, with where the saved content uses it ("Used on Home page › Hero") or "Not used". Pages and site settings of every language count, and so do taxonomy archive pages and terms; a use that is only in your unsaved edits is marked "not saved yet". **Upload**, or images dropped anywhere on the screen, adds them. The same rules as the [image picker](#images) apply.
+
+**Grid** or **List**: the list adds each file's size and when it changed (online, GitHub does not say when). The choice is kept in `localStorage` as `bearminion:media-view`.
+
+**Deleting.** An image nothing uses can be deleted from its card. To delete several, tick them (or **Select all**) and press **Delete selected**: one question for all of them, which also names the ones that are used. Those stay.
+
+**Replace everywhere**, on an image that is used, is the way to retire it. Pick or upload another image, check the list of places, and every one of them shows the new image: pages, entries, singles, listings, taxonomy archive pages and terms, and the site settings, in every language. It is saved at once, not on the next Save, and your unsaved edits to the open page stay. Alt texts, fit and position are not touched, so check that the alt texts fit the new image. The old file stays in the library as "Not used", and can then be deleted.
+
+Online, a replace is one commit. In pull request mode it is one pull request (branch `bearminion/media`), and Media goes on showing the old image as used until it is merged. Pages that exist only in another open pull request are not changed.
 
 #### Site status
 
