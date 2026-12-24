@@ -5804,6 +5804,13 @@ tbody .bm-tr-on:hover {
 .bm-status-row + .bm-status-row {
   border-top: 1px solid var(--bm-divider);
 }
+/* A file is named by its path alone, which needs the room the name and the description share in a section's row. */
+.bm-status-list-files .bm-status-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.bm-status-list-files .bm-status-key {
+  overflow-wrap: anywhere;
+}
 .bm-status-name {
   font-size: 14px;
   font-weight: 600;

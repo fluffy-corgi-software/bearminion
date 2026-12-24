@@ -6,6 +6,7 @@ import { handleEditorRequest } from '../src/api.js'
 import { createMigrator } from '../src/migrate.js'
 import { API_PREFIX } from '../src/model.js'
 import type { EditorContext } from '../src/options.js'
+import { hashContent } from '../src/registry/hash.js'
 import type { Registry } from '../src/registry/types.js'
 import { buildSiteStatus, isNewerVersion, releaseCatalog, sectionState, setReleaseSections } from '../src/site-status.js'
 import { localSiteStatus } from '../src/site-status-local.js'
@@ -104,6 +105,44 @@ describe('site status', () => {
     expect(isNewerVersion('1.9.0', '1.10.0')).toBe(false)
     expect(isNewerVersion('2.0.0', '2.0.0-beta.1')).toBe(true)
     expect(isNewerVersion('2.0.0-beta.1', '1.9.0')).toBe(true)
+  })
+
+  it('reports the files outside the sections, with a lock and without', async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'bm-status-'))
+    const put = (file: string, text: string) => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+      fs.writeFileSync(path.join(root, file), text)
+    }
+    const names = ['src/a.astro', 'src/b.astro', 'src/c.astro', 'src/d.astro', 'src/pages/removed.ts']
+    for (const file of ['src/a.astro', 'src/b.astro', 'src/c.astro']) put(file, 'x')
+    const x = hashContent('x.astro', 'x')
+    const release = { hash: 'new', history: [] as string[] }
+    const registryFile = path.join(root, 'registry.json')
+    fs.writeFileSync(
+      registryFile,
+      JSON.stringify({
+        ...catalog,
+        files: {
+          'src/a.astro': { hash: x, history: [] },
+          'src/b.astro': { hash: 'new', history: [x] },
+          'src/c.astro': release,
+          'src/d.astro': release,
+          'src/pages/removed.ts': release,
+        },
+        groups: { site: { label: 'Site files', description: '', files: names, imports: { 'src/b.astro': ['src/d.astro'] } } },
+      }),
+    )
+    const context = { root, sections: {} } as unknown as EditorContext
+    const status = await localSiteStatus(context, registryFile)()
+    // The route nothing uses was removed on purpose; d.astro is new and the release's b.astro needs it.
+    expect(status.siteFiles).toEqual({
+      total: 4,
+      changed: [
+        { path: 'src/b.astro', state: 'update' },
+        { path: 'src/c.astro', state: 'conflict' },
+        { path: 'src/d.astro', state: 'update' },
+      ],
+    })
   })
 
   it('answers GET /status from a local project, comparing files with the registry', async () => {

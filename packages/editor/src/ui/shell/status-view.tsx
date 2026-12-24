@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import type { SectionState, SiteStatus, StatusSection } from '../../api-types.js'
+import type { SectionState, SiteFilesStatus, SiteStatus, StatusSection } from '../../api-types.js'
 import { isNewerVersion } from '../../site-status.js'
 import { getSiteStatus, latestVersion } from '../api-client.js'
 import { Icon } from '../icons.js'
@@ -179,6 +179,55 @@ function InstalledRow({ section }: { section: StatusSection }) {
   )
 }
 
+/** The starter's files outside the sections: the ones that are not this release's, and the command that updates them. */
+function SiteFiles({ files }: { files: SiteFilesStatus }) {
+  const behind = files.changed.filter((file) => file.state === 'update').length
+  const both = files.changed.filter((file) => file.state === 'conflict').length
+  const rank = (state: SectionState) => (state === 'update' ? 0 : state === 'conflict' ? 1 : 2)
+  const rows = [...files.changed].sort((a, b) => rank(a.state) - rank(b.state) || a.path.localeCompare(b.path))
+  const attention = behind + both
+  return (
+    <div class="bm-status-group" data-site-files>
+      <GroupHead title="Site files">
+        <span class={`bm-status-flag bm-status-flag-${attention > 0 ? 'amber' : 'green'}`}>
+          {attention > 0 ? `${files.total} · ${attention} need${attention === 1 ? 's' : ''} attention` : `${files.total} · all up to date`}
+        </span>
+      </GroupHead>
+      {behind > 0 && (
+        <div class="bm-status-note bm-status-note-amber">
+          <span>
+            {behind === 1 ? 'A newer version of one file ships' : `Newer versions of ${behind} files ship`} with this release. Files you
+            changed are left alone.
+          </span>
+          <Command command={`npx bearminion@latest add site-files${both > 0 ? ' --skip-changed' : ''}`} tone="outline" />
+        </div>
+      )}
+      {both > 0 && (
+        <div class="bm-status-note bm-status-note-grey">
+          <span>
+            {both === 1 ? 'One file was' : `${both} files were`} edited in this project and changed by this release. Merge the difference by
+            hand.
+          </span>
+          <Command command="npx bearminion add site-files --diff --dry-run" tone="outline" />
+        </div>
+      )}
+      {rows.length > 0 && (
+        <ul class="bm-status-list bm-status-list-files">
+          {rows.map((file) => {
+            const flag = FLAGS[file.state]
+            return (
+              <li key={file.path} class="bm-status-row">
+                <code class="bm-status-key">{file.path}</code>
+                <span class="bm-status-end">{flag && <span class={`bm-status-flag bm-status-flag-${flag.tone}`}>{flag.label}</span>}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 /** The newest release on npm, once asked: undefined while asking, null when npm could not be reached. */
 function useLatest(): string | null | undefined {
   const [latest, setLatest] = useState<string | null | undefined>(undefined)
@@ -198,15 +247,19 @@ function StatusCard({ status, installed, missing }: { status: SiteStatus; instal
   const latest = useLatest()
   const newer = latest && isNewerVersion(latest, status.version) ? latest : null
   const attention = installed.filter(needsAttention).length
+  const filesBehind = (status.siteFiles?.changed ?? []).filter((file) => file.state !== 'edited').length
+  const fileCount = `${filesBehind} site ${filesBehind === 1 ? 'file' : 'files'}`
   const hosted = status.mode === 'hosted'
-  const tone = hosted ? 'grey' : status.problem || attention > 0 ? 'amber' : 'green'
+  const tone = hosted ? 'grey' : status.problem || attention + filesBehind > 0 ? 'amber' : 'green'
   const line = hosted
     ? `${installed.length} ${installed.length === 1 ? 'section' : 'sections'} installed${missing > 0 ? ` · ${missing} not installed` : ''}`
     : status.problem
       ? `The site’s files could not be compared with the release. ${status.problem}`
       : attention > 0
-        ? `${attention} of ${installed.length} sections need attention${missing > 0 ? ` · ${missing} not installed` : ''}`
-        : `All ${installed.length} sections up to date`
+        ? `${attention} of ${installed.length} sections${filesBehind > 0 ? ` and ${fileCount}` : ''} need attention${missing > 0 ? ` · ${missing} not installed` : ''}`
+        : filesBehind > 0
+          ? `All ${installed.length} sections up to date · ${fileCount} need${filesBehind === 1 ? 's' : ''} attention`
+          : `All ${installed.length} sections up to date`
   return (
     <section class="bm-status-card" aria-label="Status">
       <div class="bm-status-running">
@@ -243,7 +296,7 @@ function StatusCard({ status, installed, missing }: { status: SiteStatus; instal
           <span>
             {hosted
               ? 'The online editor cannot compare the site’s files with the release. Run this in the project to see what is out of date or changed.'
-              : 'Compare the site with the release. Lists every section file that is out of date or changed, without writing anything.'}
+              : 'Compare the site with the release. Lists every file that is out of date or changed, without writing anything.'}
           </span>
           <Command command={newer ? 'npx bearminion@latest status' : 'npx bearminion status'} />
         </div>
@@ -327,6 +380,8 @@ export function StatusView() {
                 ))}
               </ul>
             </div>
+
+            {ready.siteFiles && <SiteFiles files={ready.siteFiles} />}
 
             <div class="bm-status-group">
               <GroupHead title="Not installed">

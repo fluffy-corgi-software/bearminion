@@ -29,6 +29,13 @@ export interface StatusSection {
   state?: SectionState
 }
 
+/** The starter's files outside the sections, as `add site-files` sees them. */
+export interface SiteFilesStatus {
+  total: number
+  /** Files that are not this release's: older ones, ones you changed, and ones the release and you both changed. */
+  changed: { path: string; state: Exclude<SectionState, 'current' | 'custom'> }[]
+}
+
 export interface SiteStatus {
   /** The installed bearminion. */
   version: string
@@ -38,6 +45,8 @@ export interface SiteStatus {
   releaseKnown: boolean
   /** Installed sections first, then the release's sections the site does not have (a hosted editor knows them when its build read the release's list). */
   sections: StatusSection[]
+  /** Absent in a hosted editor, which cannot read the project's files, and when the files could not be compared. */
+  siteFiles?: SiteFilesStatus
   /** Why the site's files could not be compared with the release, when they could not. */
   problem?: string
 }
@@ -96,6 +105,7 @@ export function buildSiteStatus(input: {
   /** The release's sections. A hosted editor has them without their files, so its sections have no file state. */
   catalog?: { items: Record<string, ReleaseSection> }
   files?: Record<string, FileCounts>
+  siteFiles?: SiteFilesStatus
   problem?: string
 }): SiteStatus {
   const items = Object.values(input.catalog?.items ?? {})
@@ -124,6 +134,7 @@ export function buildSiteStatus(input: {
     mode: input.mode,
     releaseKnown: input.catalog !== undefined,
     sections: [...installed, ...available],
+    ...(input.siteFiles ? { siteFiles: input.siteFiles } : {}),
     ...(input.problem === undefined ? {} : { problem: input.problem }),
   }
 }
