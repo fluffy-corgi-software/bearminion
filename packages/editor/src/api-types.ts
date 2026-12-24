@@ -204,8 +204,20 @@ export interface UploadedImage {
   /** Project-relative path, the value image fields store. */
   path: string
   bytes?: number
+  /** When the file last changed, as an ISO date. Local editor only: GitHub's list of files does not say. */
+  updatedAt?: string
   /** With `GET /images?usage=1`: where the saved content uses the image ("Home page › Hero"). */
   usages?: string[]
+}
+
+/** `POST /images/replace`: every place that showed `from` now shows `to`. */
+export interface ReplacedImage {
+  from: string
+  to: string
+  /** Where it was replaced, in the words of `usages`. */
+  usages: string[]
+  /** The content files written. */
+  files: string[]
 }
 
 /** `GET /videos` entries and the body of a successful `POST /videos`. */

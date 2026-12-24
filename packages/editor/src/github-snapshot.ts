@@ -10,6 +10,8 @@ interface TreeFile {
   sha: string
   /** A symbolic link: its blob holds a path, not the text it points at. */
   link: boolean
+  /** In bytes, when GitHub says it. */
+  size?: number
 }
 
 export interface RepoTree {
@@ -111,7 +113,7 @@ export function cacheFor(fetcher: typeof fetch | undefined): RepoCache {
 
 interface ApiTree {
   truncated?: boolean
-  tree: { path: string; mode?: string; type: string; sha: string }[]
+  tree: { path: string; mode?: string; type: string; sha: string; size?: number }[]
 }
 
 /** GitHub's recursive tree, indexed. Undefined when GitHub cut it short, which it does past 100,000 files. */
@@ -122,7 +124,7 @@ export function indexTree(answer: ApiTree): RepoTree | undefined {
   for (const entry of answer.tree) {
     if (entry.type !== 'blob') continue
     const link = entry.mode === '120000'
-    files.set(entry.path, { sha: entry.sha, link })
+    files.set(entry.path, { sha: entry.sha, link, ...(entry.size === undefined ? {} : { size: entry.size }) })
     if (link) continue
     const slash = entry.path.lastIndexOf('/')
     const folder = slash === -1 ? '' : entry.path.slice(0, slash)

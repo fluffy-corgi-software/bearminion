@@ -35,6 +35,32 @@ export function assetRefs(document: unknown): AssetRef[] {
   return found
 }
 
+/**
+ * A stored JSON file with every image path `from` replaced by `to`, and not one other byte changed: the layout, the key
+ * order and the content version stay as the file has them. A path takes no JSON escapes, so its literal is swapped
+ * where it stands; a file that escapes it anyway (`\\/`) is written out again.
+ */
+export function replaceAssetInJson(text: string, from: string, to: string): string {
+  const swapped = text.replaceAll(JSON.stringify(from), JSON.stringify(to))
+  if (!assetRefs(JSON.parse(swapped)).some((ref) => ref.src === from)) return swapped
+  return `${JSON.stringify(replaceAsset(JSON.parse(text), from, to), null, 2)}\n`
+}
+
+/** A copy of `document` in which every image path `from` is `to`. The same object when it holds none. */
+export function replaceAsset<TValue>(document: TValue, from: string, to: string): TValue {
+  const visit = (value: unknown): unknown => {
+    if (value === from) return to
+    if (Array.isArray(value)) {
+      const next = value.map(visit)
+      return next.some((item, index) => item !== value[index]) ? next : value
+    }
+    if (typeof value !== 'object' || value === null) return value
+    const entries = Object.entries(value).map(([key, item]) => [key, visit(item), item] as const)
+    return entries.some(([, next, item]) => next !== item) ? Object.fromEntries(entries.map(([key, next]) => [key, next])) : value
+  }
+  return visit(document) as TValue
+}
+
 /** Site fields people know by name. Anything else is shown by its path. */
 const SITE_FIELD_NAMES: Record<string, string> = {
   'brandLogo.src': 'brand logo',

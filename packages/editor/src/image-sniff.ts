@@ -29,6 +29,10 @@ export interface SavedImage {
 export interface ListedImage {
   filename: string
   path: string
+  /** The size of the file, where the store knows it. */
+  bytes?: number
+  /** When the file last changed, as an ISO date, where the store knows it. */
+  updatedAt?: string
 }
 
 export function imageTooLarge(size: number, maxBytes: number = DEFAULT_IMAGE_BYTE_LIMIT): boolean {

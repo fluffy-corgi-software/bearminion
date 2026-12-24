@@ -18,6 +18,7 @@ import type {
   SaveResponse,
   SitePreview,
   TranslationsInfo,
+  ReplacedImage,
   UploadedImage,
   UploadedVideo,
   VersionCommit,
@@ -136,6 +137,9 @@ export const getImages = (usage = false) =>
   request<{ images: UploadedImage[]; limits?: UploadRules }>(usage ? '/images?usage=1' : '/images')
 export const deleteImage = (filename: string) =>
   request<{ deleted: true; filename: string }>(`/images/${segment(filename)}`, { method: 'DELETE' })
+/** Points everything saved that shows `from` at `to`, in every language. Both are paths. */
+export const replaceImageEverywhere = (from: string, to: string) =>
+  request<ReplacedImage>('/images/replace', sendJson('POST', { from, to }))
 export function uploadImage(file: File) {
   const body = new FormData()
   body.set('file', file)
