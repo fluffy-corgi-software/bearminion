@@ -40,6 +40,13 @@ export interface RegistryGroup {
    * Filled in by the build.
    */
   needs?: string[]
+  /** npm packages the group's files import, with the range the template asks for. Filled in for the `site` group. */
+  npm?: Record<string, string>
+  /**
+   * For each of the group's files, the other files of the group it imports. Tells a file the site needs from one its
+   * owner removed: what nothing in the site uses is not brought back. Filled in for the `site` group.
+   */
+  imports?: Record<string, string[]>
 }
 
 /** `registry/<template>/registry.json`, built from `templates/<template>` when the package is built. */
