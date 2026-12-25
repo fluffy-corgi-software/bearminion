@@ -29,7 +29,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.11",
     "@storybook-astro/framework": "^1.13.0",
-    "@storybook/builder-vite": "^10.6.2",
+    "@storybook/builder-vite": "^11.0.7",
     "@types/node": "^22.19.0",
     "storybook": "^10.6.2",
     "typescript": "~5.9.3"
