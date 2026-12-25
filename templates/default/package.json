@@ -31,7 +31,7 @@
     "@storybook-astro/framework": "^1.13.0",
     "@storybook/builder-vite": "^10.6.2",
     "@types/node": "^22.19.0",
-    "storybook": "^10.6.2",
+    "storybook": "^11.0.7",
     "typescript": "~5.9.3"
   }
 }
