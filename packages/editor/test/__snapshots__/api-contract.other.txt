@@ -1,5 +1,5 @@
 GET /schema
-  faadec931fb3
+  8b9a7da97d6f
 GET /types
   200 {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":false,"delete":false,"taxonomies":[]}]}
 GET /taxonomies

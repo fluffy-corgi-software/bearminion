@@ -62,13 +62,33 @@ export function enumFields(schema: z.ZodType): FieldChoices {
  * The sidebar offers an image slot for these even while the prop is missing, whatever the prop is called.
  */
 export function imageFields(schema: z.ZodType): string[] {
-  const found: string[] = []
+  return imagesIn(schema).map((image) => image.key)
+}
+
+/** The images among them whose alt text a save demands: the schema of `alt` refuses an empty one. */
+export function altRequiredFields(schema: z.ZodType): string[] {
+  return imagesIn(schema)
+    .filter((image) => refusesEmpty(image.alt))
+    .map((image) => image.key)
+}
+
+function refusesEmpty(schema: z.ZodType): boolean {
+  try {
+    return !schema.safeParse('').success
+  } catch {
+    // An async check cannot be asked here. The save still runs it.
+    return false
+  }
+}
+
+function imagesIn(schema: z.ZodType): { key: string; alt: z.ZodType }[] {
+  const found: { key: string; alt: z.ZodType }[] = []
   const visit = (node: z.ZodType, path: string) => {
     const def = defOf(unwrap(node))
     if (def.type === 'array' && def.element) visit(def.element, `${path}.0`)
     else if (def.type === 'object' && def.shape) {
-      if (path !== '' && 'src' in def.shape && 'alt' in def.shape) {
-        found.push(fieldKey(path))
+      if (path !== '' && def.shape.src && def.shape.alt) {
+        found.push({ key: fieldKey(path), alt: def.shape.alt })
         return
       }
       for (const [key, child] of Object.entries(def.shape)) visit(child, path === '' ? key : `${path}.${key}`)

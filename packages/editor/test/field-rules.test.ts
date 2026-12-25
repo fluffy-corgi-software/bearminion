@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { fieldKey, isPropShown, sectionFieldKey } from '../src/field-rules.js'
 import { defineSection, defineWireframe, imageSchema, withEmphasis } from '../src/index.js'
-import { enumFields, imageFields, schemaProps } from '../src/section-fields.js'
+import { altRequiredFields, enumFields, imageFields, schemaProps } from '../src/section-fields.js'
 import { sectionRegistry } from './starter.js'
 
 describe('field keys', () => {
@@ -71,6 +71,16 @@ describe('enumFields', () => {
     const cards = z.object({ poster: imageSchema.optional(), items: z.array(z.object({ avatar: imageSchema }).strict()) }).strict()
     expect(imageFields(schema)).toEqual(['image'])
     expect(imageFields(cards)).toEqual(['poster', 'items[].avatar'])
+  })
+
+  it('finds the images that cannot be saved without an alt text, whatever way the schema says so', () => {
+    const strict = z.object({
+      photos: z.array(imageSchema.extend({ alt: z.string().min(1) })),
+      cover: imageSchema.extend({ alt: z.string().refine((alt) => alt.trim() !== '') }).optional(),
+      poster: imageSchema,
+      asked: imageSchema.extend({ alt: z.string().refine(async (alt) => alt !== '') }),
+    })
+    expect(altRequiredFields(strict)).toEqual(['photos[]', 'cover'])
   })
 
   it('lists the top-level props', () => {

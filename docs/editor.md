@@ -373,7 +373,7 @@ Desktop is the page itself, where you edit. **Tablet** (820px) and **Mobile** (3
 Every image field is the same control: sections, logo, OG images.
 
 - An empty slot, or a thumbnail with the file name.
-- Alt text, marked required (not on OG images). Picking an image fills in the one [Media](#media) keeps for it, and leaves the field empty when there is none. Changing the image keeps an alt text you wrote for this place.
+- Alt text (not on OG images), marked **required** where the page cannot be saved without one, as in a Gallery, and **recommended** elsewhere: leave it empty only for a picture that is pure decoration. A section or content type of your own decides with its schema (`alt: z.string().min(1)`). Picking an image fills in the one [Media](#media) keeps for it, and leaves the field empty when there is none. Changing the image keeps an alt text you wrote for this place.
 - A **Caption**, for pictures in a list that allows one, such as a Gallery. It shows under the picture in the lightbox, and an empty caption shows the alt text instead.
 - Fit (Cover, Contain, Auto) and Position (a 3×3 grid, disabled for Auto) for images that sit in a frame. Not for logos.
 - Change image and Remove.

@@ -32,6 +32,8 @@ export interface Catalog {
   fieldIcons?: Record<string, FieldIcons>
   /** Image fields per section type, by field key (`poster`, `items[].image`), from each section schema. */
   fieldImages?: Record<string, readonly string[]>
+  /** Those of them that cannot be saved without an alt text, by field key (`images[]`). */
+  altRequired?: Record<string, readonly string[]>
   /** Props hidden while the section's options make them unused, from each section's `showWhen`. */
   showWhen?: Record<string, ShowWhen>
   /** The form handler each section type posts to (`contact` is `src/forms/contact.ts`), from each section's `form`. */

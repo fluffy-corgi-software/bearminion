@@ -42,6 +42,12 @@ export function widgetFor(field: FieldInfo): FieldWidget {
   return 'none'
 }
 
+/** Whether an image field cannot be saved without an alt text: the type's schema gives it a shortest length. */
+export function needsAlt(field: FieldInfo): boolean {
+  const alt = field.schema === null ? undefined : (valueSchema(field.schema).properties as Record<string, Schema> | undefined)?.alt
+  return typeof alt?.minLength === 'number' && alt.minLength > 0
+}
+
 /** A type's own `draft` switch: a boolean field named `draft`, which the build reads as "not published". */
 export function isDraftField(field: FieldInfo): boolean {
   return field.name === 'draft' && widgetFor(field) === 'boolean'
@@ -155,6 +161,7 @@ export function TypeFieldsForm({
               value={current}
               images={images}
               withAlt={widget === 'image'}
+              altNeed={needsAlt(field) ? 'required' : 'recommended'}
               layout={false}
               onChange={(next) => set(widget === 'image' ? (next.src ? next : undefined) : next.src)}
               onUploaded={onUploaded}

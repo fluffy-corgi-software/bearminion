@@ -228,6 +228,7 @@ export function SectionForm({
             choices: catalog.fieldChoices?.[section.type],
             icons: catalog.fieldIcons?.[section.type],
             images: catalog.fieldImages?.[section.type],
+            altRequired: catalog.altRequired?.[section.type],
           }}
         >
           {orderContentKeys(

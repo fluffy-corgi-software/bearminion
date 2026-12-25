@@ -129,6 +129,7 @@ export function ImageField({
   layout = true,
   hideable = false,
   captionable = false,
+  altNeed = 'recommended',
   onChange,
   onUploaded,
   onDeleted,
@@ -145,6 +146,11 @@ export function ImageField({
   hideable?: boolean
   /** Adds a Caption input under the alt text, for images the section can caption. */
   captionable?: boolean
+  /**
+   * What an empty alt text means here. `required`: the save refuses it. `recommended`: it saves, and is right for
+   * decoration only. `optional`: nobody hears it, as with a favicon.
+   */
+  altNeed?: 'required' | 'recommended' | 'optional'
   onChange: (next: ImageValue) => void
   onUploaded: (image: LibraryImage) => void
   onDeleted: (image: LibraryImage) => void
@@ -160,6 +166,7 @@ export function ImageField({
   const fit: ImageFit = isImageFit(value?.fit) ? value.fit : DEFAULT_IMAGE_FIT
   const position: ImagePosition = isImagePosition(value?.position) ? value.position : DEFAULT_IMAGE_POSITION
   const showLayout = layout && withAlt
+  const asksForAlt = altNeed !== 'optional' && isBlankAlt(alt)
   const hidden = hideable && value?.hidden === true
   const caption = typeof value?.caption === 'string' ? value.caption : ''
   const current: ImageValue = { src, alt, ...(caption ? { caption } : {}), fit, position, ...(hidden ? { hidden } : {}) }
@@ -334,19 +341,21 @@ export function ImageField({
             <div class="bm-stack bm-stack-tight">
               <span class="bm-label bm-label-row" aria-hidden="true">
                 <span class="bm-label-text">Alt text</span>
-                <span class="bm-meta-tag">required</span>
+                <span class="bm-meta-tag">{altNeed}</span>
               </span>
               <input
                 class="bm-alt"
                 aria-label="Alt"
                 placeholder="Describe the image"
                 value={alt}
-                aria-describedby={isBlankAlt(alt) ? altHint : undefined}
+                aria-required={altNeed === 'required'}
+                aria-describedby={asksForAlt ? altHint : undefined}
                 onInput={(event) => emit({ alt: event.currentTarget.value })}
               />
-              {isBlankAlt(alt) && (
+              {asksForAlt && (
                 <p class="bm-alt-hint" id={altHint}>
                   Say what the picture shows, for people who cannot see it.
+                  {altNeed === 'recommended' && ' Leave it empty if it is only decoration.'}
                 </p>
               )}
               {captionable && (

@@ -2,7 +2,7 @@
 ## Reading
 GET /schema
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+  <30131 characters db7e14c0d076> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages altRequired showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
 GET /site
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
@@ -38,7 +38,7 @@ GET /videos
   {"videos":[],"maxBytes":1000}
 GET /schema?locale=de
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <28988 characters 4a76c6dada12> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+  <29027 characters 2fb906725064> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages altRequired showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
 GET /site?locale=de
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Demo","url":"https://demo.example","lang":"de","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
@@ -59,7 +59,7 @@ GET /images?locale=de
   {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"}],"limits":{"maxBytes":2000,"convert":null}}
 GET /schema?locale=en
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+  <30131 characters db7e14c0d076> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages altRequired showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
 GET /site?locale=en
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
@@ -80,7 +80,7 @@ GET /images?locale=en
   {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"}],"limits":{"maxBytes":2000,"convert":null}}
 GET /schema?locale=
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+  <30131 characters db7e14c0d076> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages altRequired showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
 GET /site?locale=
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
@@ -1790,7 +1790,7 @@ GET /site?locale=de
   {"error":"invalid_json","message":"Invalid JSON in site.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
 GET /schema
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+  <30131 characters db7e14c0d076> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages altRequired showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
 GET /site
   422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"validation","message":"Invalid content in site.json:\n  - name: Too small: expected string to have >=1 characters\n  - url: Invalid input: expected string, received undefined\n  - seo: Invalid input: expected object, received undefined\n  - header: Invalid input: expected object, received undefined\n  - footer: Invalid input: expected object, received undefined","issues":[{"path":"name","message":"Too small: expected string to have >=1 characters"},{"path":"url","message":"Invalid input: expected string, received undefined"},{"path":"seo","message":"Invalid input: expected object, received undefined"},{"path":"header","message":"Invalid input: expected object, received undefined"},{"path":"footer","message":"Invalid input: expected object, received undefined"}]}

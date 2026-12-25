@@ -542,6 +542,7 @@ describe('editor API', () => {
       fieldChoices: Record<string, Record<string, string[]>>
       fieldIcons: Record<string, Record<string, Record<string, string>>>
       fieldImages: Record<string, string[]>
+      altRequired: Record<string, string[]>
       showWhen: Record<string, Record<string, Record<string, unknown>>>
       projectId: string
     }
@@ -579,6 +580,8 @@ describe('editor API', () => {
     expect(catalog.showWhen.media?.poster).toEqual({ kind: 'video' })
     expect(catalog.fieldImages.media).toEqual(['poster', 'image'])
     expect(catalog.fieldImages.features).toEqual(['items[].image'])
+    // Every other section saves an image without an alt text.
+    expect(catalog.altRequired).toEqual({ gallery: ['images[]'] })
     expect(catalog.showWhen.hero?.command).toEqual({ code: ['action', 'chip', 'terminal'] })
     expect(catalog.projectId).toMatch(/^[0-9a-f]+-[0-9a-f]+$/)
 

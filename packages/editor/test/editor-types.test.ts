@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ContentTypeInfo } from '../src/api-types.js'
 import { linkWarning, type PageDraft } from '../src/draft.js'
-import { fieldLabel, setTypeField, widgetFor } from '../src/ui/forms/type-fields-form.js'
+import { fieldLabel, needsAlt, setTypeField, widgetFor } from '../src/ui/forms/type-fields-form.js'
 import { createEditor } from '../src/ui/state/editor.js'
 import { typeDocuments } from '../src/ui/state/session.js'
 import type { Catalog, SiteDraft } from '../src/ui/types.js'
@@ -351,6 +351,17 @@ describe('links to documents of declared types', () => {
 })
 
 describe('the form for a type’s own fields', () => {
+  it('knows an image field whose alt text the type demands', () => {
+    const image = (alt: object, wrap = false) => {
+      const schema = { type: 'object', properties: { src: { type: 'string' }, alt } }
+      return needsAlt(field('cover', wrap ? { anyOf: [schema, { type: 'null' }] } : schema))
+    }
+    expect(image({ type: 'string', minLength: 1 })).toBe(true)
+    expect(image({ type: 'string', minLength: 1 }, true)).toBe(true)
+    expect(image({ type: 'string' })).toBe(false)
+    expect(needsAlt(field('title', { type: 'string', minLength: 1 }))).toBe(false)
+  })
+
   it('picks a control from the field schema', () => {
     expect(widgetFor(field('date', { type: 'string', format: 'date' }))).toBe('date')
     expect(widgetFor(field('title', { type: 'string' }))).toBe('text')
