@@ -54,7 +54,6 @@ export default defineConfig({
       customCss: [
         // With the .css on: a bare package name looks like JavaScript to Vite, which then leaves it to Node in dev and fails.
         '@fontsource-variable/bricolage-grotesque/index.css',
-        '@fontsource/instrument-serif/400-italic.css',
         '@fontsource/jetbrains-mono/400.css',
         './src/styles/brand.css',
       ],

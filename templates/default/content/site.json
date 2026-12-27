@@ -88,14 +88,6 @@
     "variant": "floating"
   },
   "name": "BearMinion",
-  "nameMarks": [
-    {
-      "end": 10,
-      "font": "serif",
-      "italic": true,
-      "start": 4
-    }
-  ],
   "seo": {
     "description": "A site built with BearMinion. Replace this description in the Site settings.",
     "ogImage": "src/assets/uploads/og.png",
