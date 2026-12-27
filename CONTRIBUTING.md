@@ -37,6 +37,7 @@ bearminion.com runs the template's code, copied in before every `dev`, `build` a
 - `tests` holds the template's unit tests, and the editor's end-to-end suite.
 - `apps/web` is bearminion.com and `apps/docs` is docs.bearminion.com, each deployed by its own Vercel project.
 - `docs` is the reference documentation. A change to the content format, the editor, the API or the theme contract updates the matching page in the same pull request.
+- `brand` is the logo, the pattern and the brandbook. A new place that shows the logo takes the file from there.
 
 ## Before you open a pull request
 
