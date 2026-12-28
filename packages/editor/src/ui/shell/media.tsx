@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { UploadedImage } from '../../api-types.js'
 import {
   keptImagesLine,
+  libraryTexts,
   type MediaDeletePlan,
   type MediaLayout,
   mediaDeletePlan,
   mediaUsages,
   readMediaLayout,
   readOpenImage,
+  undescribedUses,
   writeMediaLayout,
   writeOpenImage,
 } from '../../media-ui.js'
@@ -346,6 +348,14 @@ export function MediaView() {
       })
   }
 
+  const locales = doc.catalog.value?.locales
+  const codes = locales && locales.list.length > 1 ? locales.list : null
+  /** The places Replace everywhere would leave without an alt text. An image just uploaded in the picker has none yet. */
+  const undescribedBy = (from: UploadedImage, to: string) => {
+    const next = images?.find((image) => image.path === to)
+    return undescribedUses(from.uses ?? [], libraryTexts(from, codes), next ? libraryTexts(next, codes) : {}).length
+  }
+
   /** In pull request mode the change waits in a pull request, so nothing the editor shows has moved yet. */
   const pullRequests = doc.catalog.value?.separateDrafts === true
 
@@ -368,6 +378,11 @@ export function MediaView() {
         edits.followReplacedImage(from.path, to)
         ui.toasts.info(`Replaced ${from.filename} in ${where}.`)
       }
+      const stale = result.value.staleAlts
+      if (stale.length > 0)
+        ui.toasts.warning(`${stale.length === 1 ? 'One place needs' : `${stale.length} places need`} a new alt text.`, {
+          lines: ['It still describes the old image, and cannot be left empty there:', ...stale],
+        })
       await refresh()
     })
   }
@@ -607,6 +622,7 @@ export function MediaView() {
             <ReplaceDialog
               image={replacing.image}
               to={replacing.with}
+              undescribed={undescribedBy(replacing.image, replacing.with)}
               pullRequests={pullRequests}
               busy={working}
               onReplace={() => void replace(replacing.image, replacing.with ?? '')}
@@ -672,6 +688,7 @@ function BulkDeleteDialog({
 function ReplaceDialog({
   image,
   to,
+  undescribed,
   pullRequests,
   busy,
   onReplace,
@@ -679,6 +696,8 @@ function ReplaceDialog({
 }: {
   image: UploadedImage
   to: string
+  /** How many places lose the library's words about the old image, as it has none for the new one. */
+  undescribed: number
   pullRequests: boolean
   busy: boolean
   onReplace: () => void
@@ -715,6 +734,12 @@ function ReplaceDialog({
         pullRequests
           ? 'Opens one pull request. Pages that are only in another open pull request are not changed.'
           : 'Saved now, not on the next save.',
+        ...(undescribed > 0
+          ? [
+              `The library has no alt text for the new image, so ${undescribed === 1 ? 'one place loses' : `${undescribed} places lose`} the old image's.`,
+              "Write one in the new image's window to fill it in there.",
+            ]
+          : []),
         'Alt texts written for a place stay, so check that they fit the new image. The old file stays in the library.',
       ].join(' ')}
       confirmLabel={busy ? 'Replacing…' : 'Replace'}

@@ -3,8 +3,19 @@ import type { ImageUse } from '../api-types.js'
 import { type AssetRef, assetRefs, describePageRef, describeSiteRef, isAssetPath, replaceAssetInJson } from '../asset-paths.js'
 import { entryPath, HOME_SLUG, listingPath, PAGES_TYPE } from '../content-types.js'
 import type { EditorContext } from '../editor-context.js'
-import { altBeside, cleanAlt, followAlt, followsLibrary, MAX_ALT_LENGTH } from '../image-alts.js'
+import {
+  type AltDemands,
+  altBeside,
+  cleanAlt,
+  demandsAlt,
+  followAlt,
+  followsLibrary,
+  isBlankAlt,
+  MAX_ALT_LENGTH,
+  replaceAlts,
+} from '../image-alts.js'
 import { imageBodyLimit, imageTooLarge, kindFromMime, sniffImage } from '../image-sniff.js'
+import { altRequiredFields } from '../section-fields.js'
 import { SITE_KEY, type StoreOperation } from '../store-core.js'
 import { StoreError } from '../store-error.js'
 import { ARCHIVE_MIGRATION_TYPE, archiveKey } from '../taxonomies.js'
@@ -57,6 +68,8 @@ interface StoredShown {
   document: Record<string, unknown>
   /** The address, for a document that is a page of its own. */
   path?: string
+  /** The images in its `fields` that its type refuses without an alt text. */
+  altFields: readonly string[]
 }
 
 /**
@@ -65,24 +78,33 @@ interface StoredShown {
  */
 async function storedDocuments(context: EditorContext, unreadable?: string[]): Promise<StoredShown[]> {
   const types = typesOf(context)
-  const keys: [key: string, name: string, pathOf: (slug: string) => string | null][] = []
+  const keys: [key: string, name: string, pathOf: (slug: string) => string | null, altFields: readonly string[]][] = []
+  const altFieldsOf = (type: { fields: z.ZodObject | null }) => (type.fields ? altRequiredFields(type.fields) : [])
   for (const type of types.multi) {
     const listing = type.listing ? listingPath(type) : null
+    const altFields = altFieldsOf(type)
     const pathOf = (slug: string) => (type.id === PAGES_TYPE && slug === HOME_SLUG ? '/' : entryPath(type, slug))
     for (const file of (await context.store.list(type.dir)) ?? []) {
       if (file.endsWith('.json') && !file.startsWith('.'))
-        keys.push([`${type.dir}/${file}`, file.replace(/\.json$/, ''), file.startsWith('_') ? () => listing : pathOf])
+        keys.push([`${type.dir}/${file}`, file.replace(/\.json$/, ''), file.startsWith('_') ? () => listing : pathOf, altFields])
     }
   }
-  for (const type of types.singles) if (!type.builtIn) keys.push([type.key, type.label, () => type.path])
+  for (const type of types.singles) if (!type.builtIn) keys.push([type.key, type.label, () => type.path, altFieldsOf(type)])
   const found: StoredShown[] = []
-  const keep = (key: string, name: string, document: unknown, pathOf: (slug: string) => string | null = () => null) => {
+  const keep = (
+    key: string,
+    name: string,
+    document: unknown,
+    pathOf: (slug: string) => string | null = () => null,
+    altFields: readonly string[] = [],
+  ) => {
     if (typeof document !== 'object' || document === null) return
     const page = document as Record<string, unknown>
     const path = pathOf(typeof page.slug === 'string' ? page.slug : name)
-    found.push({ key, name, document: page, ...(path === null ? {} : { path: at(context, path) }) })
+    found.push({ key, name, document: page, altFields, ...(path === null ? {} : { path: at(context, path) }) })
   }
-  for (const [key, name, pathOf] of keys) keep(key, name, await readStoredJson(context, key, 'page', unreadable), pathOf)
+  for (const [key, name, pathOf, altFields] of keys)
+    keep(key, name, await readStoredJson(context, key, 'page', unreadable), pathOf, altFields)
   // A taxonomy's archive template and its terms have sections and SEO images of their own.
   for (const taxonomy of taxonomiesOf(context).list) {
     // Named after the taxonomy: the template's own title is a pattern, such as "{term} articles".
@@ -100,11 +122,20 @@ async function storedDocuments(context: EditorContext, unreadable?: string[]): P
   return found
 }
 
+/** A file that uses an image. */
+interface UsingFile {
+  /** Its language, on a site that has several. */
+  locale: string | undefined
+  demands: AltDemands
+}
+
 interface ImageUsages {
   /** Where each image is used, by its path. */
   bySrc: Map<string, ImageUse[]>
-  /** The files that use each image, by its path: full store keys, each with its language on a site that has several. */
-  files: Map<string, Map<string, string | undefined>>
+  /** The uses among them that a save refuses without an alt text. */
+  demanded: ReadonlySet<ImageUse>
+  /** The files that use each image, by its path, then by their full store keys. */
+  files: Map<string, Map<string, UsingFile>>
   /** Files that could not be read, so what they use is unknown. Full store keys. */
   unreadable: string[]
   /** The store's own error, when that is why. */
@@ -122,22 +153,32 @@ async function imageUsages(context: EditorContext): Promise<ImageUsages> {
   const bySrc = new Map<string, ImageUse[]>()
   const unreadable: string[] = []
   let failure: StoreError | undefined
-  const files = new Map<string, Map<string, string | undefined>>()
+  const files = new Map<string, Map<string, UsingFile>>()
+  const demanded = new Set<ImageUse>()
   const locales = root.locales ?? null
+  const altSections = Object.fromEntries(
+    Object.values(root.sections).map((definition) => [definition.type, altRequiredFields(definition.schema)]),
+  )
   /** Notes every image of the document at `key`. */
-  const collect = (document: unknown, key: string, locale: string | undefined, describe: (ref: AssetRef) => string, path?: string) => {
+  const collect = (
+    document: unknown,
+    key: string,
+    locale: string | undefined,
+    describe: (ref: AssetRef) => string,
+    { path, altFields = [] }: { path?: string | undefined; altFields?: readonly string[] } = {},
+  ) => {
+    const demands: AltDemands = { sections: altSections, fields: altFields }
     for (const ref of assetRefs(document)) {
       const alt = altBeside(document, ref.path)
-      bySrc.set(ref.src, [
-        ...(bySrc.get(ref.src) ?? []),
-        {
-          where: describe(ref),
-          ...(path === undefined ? {} : { path }),
-          ...(locale === undefined ? {} : { locale }),
-          ...(alt === undefined ? {} : { alt }),
-        },
-      ])
-      files.set(ref.src, (files.get(ref.src) ?? new Map<string, string | undefined>()).set(key, locale))
+      const use: ImageUse = {
+        where: describe(ref),
+        ...(path === undefined ? {} : { path }),
+        ...(locale === undefined ? {} : { locale }),
+        ...(alt === undefined ? {} : { alt }),
+      }
+      bySrc.set(ref.src, [...(bySrc.get(ref.src) ?? []), use])
+      if (alt !== undefined && demandsAlt(document, ref.path.replace(/\.src$/, ''), demands)) demanded.add(use)
+      files.set(ref.src, (files.get(ref.src) ?? new Map<string, UsingFile>()).set(key, { locale, demands }))
     }
   }
   collect(await readStoredJson(root, SITE_KEY, 'site', unreadable), SITE_KEY, locales?.default, describeSiteRef)
@@ -160,14 +201,14 @@ async function imageUsages(context: EditorContext): Promise<ImageUsages> {
     }
     const fullKey = (key: string) => (tag === '' ? key : `${code}/${key}`)
     const unreadableHere: string[] = []
-    for (const { key, name, document: page, path } of await storedDocuments(scope, unreadableHere)) {
+    for (const { key, name, document: page, path, altFields } of await storedDocuments(scope, unreadableHere)) {
       const title = 'title' in page && typeof page.title === 'string' ? page.title : name
       const sections = 'sections' in page && Array.isArray(page.sections) ? (page.sections as { type: string }[]) : []
-      collect(page, fullKey(key), code, (ref) => `${describePageRef(ref, { title, sections }, labels)}${tag}`, path)
+      collect(page, fullKey(key), code, (ref) => `${describePageRef(ref, { title, sections }, labels)}${tag}`, { path, altFields })
     }
     unreadable.push(...unreadableHere.map(fullKey))
   }
-  return { bySrc, files, unreadable, ...(failure ? { failure } : {}) }
+  return { bySrc, demanded, files, unreadable, ...(failure ? { failure } : {}) }
 }
 
 export async function removeImage(context: EditorContext, filename: string): Promise<Response> {
@@ -206,11 +247,10 @@ async function rewritten(context: EditorContext, key: string, change: (text: str
   return next === text ? null : { type: 'write' as const, key, text: next }
 }
 
-/** `text` with the alt text of every use of `src` that has none of its own set to `after`. The same text when none is. */
-function followAltInJson(text: string, src: string, before: string | undefined, after: string | undefined): string {
-  if (after === undefined) return text
+/** The JSON in `text` with `change` made to its document. The same text when nothing changes. */
+function changedJson(text: string, change: (document: unknown) => unknown): string {
   const document = JSON.parse(text) as unknown
-  const next = followAlt(document, src, before, after)
+  const next = change(document)
   return next === document ? text : `${JSON.stringify(next, null, 2)}\n`
 }
 
@@ -223,8 +263,8 @@ const unreadableFiles = (what: string, unreadable: string[]): Response =>
 
 /**
  * Points everything that shows the image `from` at `to`, in one write: the same places `imageUsages` counts, in every
- * language. Where the library has an alt text for the new image, places without one of their own get it; every other
- * alt text stays. So does the old file, unused, until someone deletes it.
+ * language. Places without an alt text of their own get the library's for the new image, or none when it has none
+ * (`replaceAlts`). The old file stays, unused, until someone deletes it.
  */
 export async function replaceImage(request: Request, context: EditorContext): Promise<Response> {
   const body = await readJsonBody(request)
@@ -240,21 +280,37 @@ export async function replaceImage(request: Request, context: EditorContext): Pr
   const present = store.assetExists ? await store.assetExists(to) : (await store.uploads.list()).some((image) => image.path === to)
   if (!present) return problem(404, 'not_found', `Image file not found: ${to}.`)
 
-  const { bySrc, files, unreadable, failure } = await imageUsages(context)
+  const { bySrc, demanded, files, unreadable, failure } = await imageUsages(context)
   // A file nobody can read may show the image too. "Everywhere" has to be true.
   if (failure) throw failure
   if (unreadable.length > 0) return unreadableFiles('Nothing was replaced', unreadable)
   const keys = [...(files.get(from) ?? [])].sort(([a], [b]) => (a < b ? -1 : 1))
   if (keys.length === 0) return problem(409, 'not_used', 'Nothing uses that image, so there is nothing to replace.')
   const alts = await libraryAlts(context)
+  const textsIn = (locale: string | undefined) => ({ before: alts.get(locale)?.get(from), after: alts.get(locale)?.get(to) })
   const operations = await Promise.all(
-    keys.map(([key, locale]) => {
-      const texts = alts.get(locale)
-      return rewritten(context, key, (text) => replaceAssetInJson(followAltInJson(text, from, texts?.get(from), texts?.get(to)), from, to))
-    }),
+    keys.map(([key, { locale, demands }]) =>
+      rewritten(context, key, (text) =>
+        replaceAssetInJson(
+          changedJson(text, (document) => replaceAlts(document, from, textsIn(locale), demands)),
+          from,
+          to,
+        ),
+      ),
+    ),
   )
   await store.apply(operations.filter((operation) => operation !== null))
-  return json(200, { from, to, usages: (bySrc.get(from) ?? []).map((use) => use.where), files: keys.map(([key]) => key) })
+  const uses = bySrc.get(from) ?? []
+  /** Still about the picture that was there: nobody has described the new one, and a save needs some text. */
+  const stale = ({ alt, locale }: ImageUse) =>
+    alt !== undefined && !isBlankAlt(alt) && followsLibrary(alt, textsIn(locale).before) && textsIn(locale).after === undefined
+  return json(200, {
+    from,
+    to,
+    usages: uses.map((use) => use.where),
+    files: keys.map(([key]) => key),
+    staleAlts: uses.filter((use) => demanded.has(use) && stale(use)).map((use) => use.where),
+  })
 }
 
 const altSchema = z.string().max(MAX_ALT_LENGTH, `Keep it to ${MAX_ALT_LENGTH} characters or fewer.`).transform(cleanAlt)
@@ -301,9 +357,11 @@ export async function putImageAlt(request: Request, context: EditorContext, file
     // Clearing the library's text takes nothing away from the places that show it: a page may need one.
     const after = new Map(localesOf(library).map((code) => [code, before.get(code)?.get(image.path)]))
     for (const [code, text] of wanted) after.set(code, text === '' ? undefined : text)
-    for (const [key, locale] of [...(files.get(image.path) ?? [])].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    for (const [key, { locale }] of [...(files.get(image.path) ?? [])].sort(([a], [b]) => (a < b ? -1 : 1))) {
+      const next = after.get(locale)
+      if (next === undefined) continue
       const operation = await rewritten(library, key, (text) =>
-        followAltInJson(text, image.path, before.get(locale)?.get(image.path), after.get(locale)),
+        changedJson(text, (document) => followAlt(document, image.path, before.get(locale)?.get(image.path), next)),
       )
       if (operation) operations.push(operation)
     }

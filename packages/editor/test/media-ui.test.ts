@@ -9,6 +9,7 @@ import {
   mediaUsages,
   readMediaLayout,
   textsChanged,
+  undescribedUses,
   writeMediaLayout,
 } from '../src/media-ui.js'
 
@@ -97,6 +98,21 @@ describe('the window of one image', () => {
     expect(where({ de: 'Ein Bär' })).toEqual(['Home', 'Start'])
     expect(where({ en: ' ' })).toEqual([])
     expect(fillableUses([{ where: 'Home', alt: '' }], { '': '' }, { '': 'A bear' })).toHaveLength(1)
+  })
+
+  it('counts the places Replace everywhere leaves without a text, by language', () => {
+    const shown = [
+      { where: 'Home', alt: 'A bear', locale: 'en' },
+      { where: 'Start', alt: 'Ein Bär', locale: 'de' },
+      { where: 'About', alt: 'Our mascot', locale: 'en' },
+      { where: 'Team', alt: 'Image', locale: 'en' },
+      { where: 'Site settings › social preview image', locale: 'en' },
+    ]
+    const before = { en: 'A bear', de: 'Ein Bär' }
+    const lost = (to: Record<string, string>) => undescribedUses(shown, before, to).map((use) => use.where)
+    expect(lost({})).toEqual(['Home', 'Start'])
+    expect(lost({ en: 'A fox', de: '' })).toEqual(['Start'])
+    expect(lost({ en: 'A fox', de: 'Ein Fuchs' })).toEqual([])
   })
 
   it('knows a changed text from one with a space too many', () => {

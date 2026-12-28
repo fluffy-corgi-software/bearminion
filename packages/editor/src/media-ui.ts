@@ -1,7 +1,7 @@
 import type { ImageUse, UploadedImage } from './api-types.js'
 import { draftImageUsages } from './asset-paths.js'
 import type { KeyValueStorage } from './draft-store.js'
-import { cleanAlt, followsLibrary } from './image-alts.js'
+import { cleanAlt, followsLibrary, isBlankAlt } from './image-alts.js'
 
 /* What the Media screen works out without a browser: which view it opens in, where an image is used, what may go. */
 
@@ -59,13 +59,22 @@ export function textsChanged(saved: LibraryTexts, texts: LibraryTexts): boolean 
   return Object.entries(texts).some(([code, text]) => cleanAlt(text) !== (saved[code] ?? ''))
 }
 
+const textFor = (library: LibraryTexts, use: ImageUse) => cleanAlt(library[use.locale ?? ''] ?? library[''] ?? '')
+
 /** The places that would get another alt text if `texts` were saved over `saved` and written where the image is used. */
 export function fillableUses(uses: readonly ImageUse[], saved: LibraryTexts, texts: LibraryTexts): ImageUse[] {
-  const of = (library: LibraryTexts, locale = '') => cleanAlt(library[locale] ?? library[''] ?? '')
   return uses.filter((use) => {
-    const next = of(texts, use.locale)
-    return use.alt !== undefined && next !== '' && use.alt !== next && followsLibrary(use.alt, of(saved, use.locale) || undefined)
+    const next = textFor(texts, use)
+    return use.alt !== undefined && next !== '' && use.alt !== next && followsLibrary(use.alt, textFor(saved, use) || undefined)
   })
+}
+
+/** The places Replace everywhere leaves without an alt text: theirs is the library's for the old image, and it has none for the new one. */
+export function undescribedUses(uses: readonly ImageUse[], from: LibraryTexts, to: LibraryTexts): ImageUse[] {
+  return uses.filter(
+    (use) =>
+      use.alt !== undefined && !isBlankAlt(use.alt) && followsLibrary(use.alt, textFor(from, use) || undefined) && textFor(to, use) === '',
+  )
 }
 
 /** "PNG", "JPEG". */

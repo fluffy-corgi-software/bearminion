@@ -523,7 +523,9 @@ export function ImagePickerModal({
       <ScrollLock />
       <div class="bm-modal" role="dialog" aria-modal="true" aria-label={title} ref={dialog}>
         <div class="bm-modal-head">
-          <h2 class="bm-dialog-title">{title}</h2>
+          <h2 class="bm-dialog-title" title={title}>
+            {title}
+          </h2>
           <span class="bm-meta-tag">src/assets/uploads</span>
           <button type="button" class="bm-icon-btn" aria-label="Close" title="Close (Esc)" onClick={onClose}>
             <Icon name="x" size={14} />

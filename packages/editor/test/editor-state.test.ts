@@ -284,4 +284,27 @@ describe('an image replaced everywhere', () => {
     expect(editor.doc.siteDirty.peek()).toBe(false)
     vi.unstubAllGlobals()
   })
+
+  it.each([
+    ['goes with it', {}, ''],
+    ['stays where a save needs one, as in the file', { altRequired: { hero: ['image'] } }, 'The old one'],
+  ])('and the library’s alt text for the old one %s', (_name, demands, alt) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 503 })),
+    )
+    const editor = createEditor()
+    editor.doc.catalog.value = { ...catalog, ...demands }
+    editor.doc.images.value = [
+      { filename: 'old.png', path: from, alt: 'The old one' },
+      { filename: 'new.png', path: to },
+    ]
+    const opened = page()
+    if (opened.sections[0]) opened.sections[0].props.image = { src: from, alt: 'The old one' }
+    editor.doc.markSaved(opened, site())
+    editor.edits.followReplacedImage(from, to)
+    expect(getAt(editor.doc.page.peek(), 'sections.0.props.image')).toEqual({ src: to, alt })
+    expect(editor.doc.dirty.peek()).toBe(false)
+    vi.unstubAllGlobals()
+  })
 })

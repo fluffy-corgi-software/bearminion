@@ -252,6 +252,11 @@ export interface ReplacedImage {
   usages: string[]
   /** The content files written. */
   files: string[]
+  /**
+   * The places among them whose alt text still says what `from` showed: the library has none for `to`, and a save
+   * refuses these without one. Everywhere else such a text is gone.
+   */
+  staleAlts: string[]
 }
 
 /** `GET /videos` entries and the body of a successful `POST /videos`. */

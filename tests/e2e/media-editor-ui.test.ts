@@ -44,7 +44,13 @@ function pixel(grey: number): Buffer {
 
 const upload = (name: string) => path.join(site.root, 'src/assets/uploads', name)
 const srcOf = (name: string) => `src/assets/uploads/${name}`
-const IMAGES = ['photo-old-1a2b3c4d.png', 'photo-new-1a2b3c4d.png', 'spare-one-1a2b3c4d.png', 'spare-two-1a2b3c4d.png'] as const
+/** The first has a name as long as a screenshot's, which no title has room for. */
+const IMAGES = [
+  'photo-old-screenshot-2026-11-10-at-20-29-30-1a2b3c4d.png',
+  'photo-new-1a2b3c4d.png',
+  'spare-one-1a2b3c4d.png',
+  'spare-two-1a2b3c4d.png',
+] as const
 const [OLD, NEW, SPARE_ONE, SPARE_TWO] = IMAGES
 let home: Record<string, unknown>
 
@@ -89,6 +95,22 @@ async function openMedia(page: Page) {
   const media = page.getByRole('main', { name: 'Media' })
   await media.locator(`[data-image="${OLD}"]`).waitFor()
   return media
+}
+
+/** What the browser asks ("Reload site?"), and how often the dev server has told the page to reload. Call before opening it. */
+function watchReloads(page: Page) {
+  const asked: string[] = []
+  let count = 0
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.type())
+    void dialog.dismiss().catch(() => {})
+  })
+  page.on('websocket', (socket) =>
+    socket.on('framereceived', ({ payload }) => {
+      if (String(payload).includes('"full-reload"')) count += 1
+    }),
+  )
+  return { asked, reloads: () => count }
 }
 
 describe('the Media screen', () => {
@@ -155,27 +177,67 @@ describe('the Media screen', () => {
     await page.close()
   }, 90_000)
 
-  it('keeps unsaved edits of the open page through a replace', async () => {
+  it('keeps unsaved edits of the open page through a replace, and the browser asks nothing', async () => {
     site.writeJson('content/pages/index.json', homeWith(OLD))
+    // The hero's alt text is the library's. Nobody has described the new image, so the text goes with the old one.
+    site.writeJson('content/media.json', { images: { [srcOf(OLD)]: { alt: 'A picture' } } })
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    const { asked, reloads } = watchReloads(page)
     await openClean(page, origin, '/')
     await expect.poll(() => page.locator('[data-section-id="hero"] img').getAttribute('src'), { timeout: 20_000 }).toContain('photo-old')
     await page.getByRole('tab', { name: 'Page', exact: true }).click()
     await page.getByRole('textbox', { name: 'Title', exact: true }).first().fill('Unsaved title')
     const media = await openMedia(page)
-    await media.getByRole('button', { name: `Replace ${OLD} everywhere` }).click()
+    const replace = media.getByRole('button', { name: `Replace ${OLD} everywhere` })
+    await replace.click()
     const picker = page.getByRole('dialog', { name: `Replace ${OLD}` })
+    // The long name leaves the close button in the dialog. A click alone would scroll it into view.
+    const close = picker.getByRole('button', { name: 'Close' })
+    const [frame, button] = [await picker.boundingBox(), await close.boundingBox()]
+    if (!frame || !button) throw new Error('The picker has no close button on screen.')
+    expect(button.x + button.width).toBeLessThanOrEqual(frame.x + frame.width)
+    await close.click()
+    await picker.waitFor({ state: 'detached' })
+    await replace.click()
     await picker.getByRole('tab', { name: /Library/ }).click()
     await picker.locator(`button[title="${srcOf(NEW)}"]`).click()
-    await page.getByRole('alertdialog', { name: 'Replace everywhere' }).getByRole('button', { name: 'Replace', exact: true }).click()
+    const question = page.getByRole('alertdialog', { name: 'Replace everywhere' })
+    expect(await question.innerText()).toContain("so one place loses the old image's.")
+    const before = reloads()
+    await question.getByRole('button', { name: 'Replace', exact: true }).click()
     await expect.poll(() => media.locator(`[data-image="${OLD}"]`).textContent()).toContain('Not used')
+    await expect.poll(reloads, { timeout: 20_000 }).toBeGreaterThan(before)
+    // Longer than Vite waits before it reloads.
+    await page.waitForTimeout(500)
+    expect(asked).toEqual([])
     await page.keyboard.press('Control+s')
     await expect.poll(() => site.readJson('content/pages/index.json').title, { timeout: 20_000 }).toBe('Unsaved title')
     // The save took the new image along, not the one the draft had when it was opened.
     expect(JSON.stringify(site.readJson('content/pages/index.json'))).toContain(srcOf(NEW))
     expect(JSON.stringify(site.readJson('content/pages/index.json'))).not.toContain(srcOf(OLD))
+    const { sections } = site.readJson('content/pages/index.json') as { sections: { type: string; props: { image?: { alt: string } } }[] }
+    expect(sections.find((section) => section.type === 'hero')?.props.image?.alt).toBe('')
+    fs.rmSync(path.join(site.root, 'content/media.json'), { force: true })
     await page.close()
   }, 90_000)
+
+  it('asks in its own dialog when a file changes outside the editor while edits are unsaved', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    const { asked } = watchReloads(page)
+    await openClean(page, origin, '/')
+    await page.getByRole('tab', { name: 'Page', exact: true }).click()
+    const title = page.getByRole('textbox', { name: 'Title', exact: true }).first()
+    await title.fill('Still unsaved')
+    const about = site.readJson('content/pages/about.json')
+    site.writeJson('content/pages/about.json', { ...about, title: 'Changed in another program' })
+    const dialog = page.getByRole('alertdialog', { name: 'Unsaved changes' })
+    await dialog.waitFor({ timeout: 20_000 })
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    expect(await title.inputValue()).toBe('Still unsaved')
+    expect(asked).toEqual([])
+    site.writeJson('content/pages/about.json', about)
+    await page.close({ runBeforeUnload: false })
+  }, 60_000)
 
   it('opens an image large, with what is known of it, and goes through the library with the arrows', async () => {
     site.writeJson('content/pages/index.json', homeWith(OLD))

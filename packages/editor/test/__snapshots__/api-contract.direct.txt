@@ -957,7 +957,7 @@ POST /images/replace {"from":"src/assets/uploads/photo-1a2b3c4d.png"}
   {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"to","message":"Invalid input: expected string, received undefined"}]}
 POST /images/replace {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/assets/uploads/spare-1a2b3c4d.png"}
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/assets/uploads/spare-1a2b3c4d.png","usages":["Home again page › Hero"],"files":["pages/index.json"]}
+  {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/assets/uploads/spare-1a2b3c4d.png","usages":["Home again page › Hero"],"files":["pages/index.json"],"staleAlts":[]}
 GET /images?usage=1
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"images":[{"filename":"new-photo-<random>.png","path":"src/assets/uploads/new-photo-<random>.png","usages":[],"uses":[]},{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","usages":[],"uses":[]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","usages":["Home again page › Hero"],"uses":[{"where":"Home again page › Hero","path":"/","locale":"en","alt":"Photo"}]}],"limits":{"maxBytes":2000,"convert":null}}

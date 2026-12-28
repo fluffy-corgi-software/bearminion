@@ -2313,7 +2313,15 @@ details[open] > summary .bm-chevron {
   gap: 10px;
   padding: 0 20px 12px;
 }
+/* The title may name a file. It gives way before the close button does. */
 .bm-modal-head .bm-dialog-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bm-modal-head .bm-icon-btn {
   flex: none;
 }
 .bm-modal-head .bm-meta-tag {

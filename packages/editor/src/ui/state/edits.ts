@@ -1,10 +1,11 @@
 import { batch } from '@preact/signals'
 import { replaceAsset } from '../../asset-paths.js'
 import { clearField, editField, editMarks, getAt, isImageField, type PageDraft, type PendingEdit } from '../../draft.js'
-import { altForPick, followAlt } from '../../image-alts.js'
+import { altForPick, followAlt, replaceAlts } from '../../image-alts.js'
 import { type MarkPatch, renderMarkedHtml } from '../../marks.js'
 import { isEditingText, marksAt } from '../dom.js'
 import { isRecord } from '../shared.js'
+import { needsAlt } from '../type-fields.js'
 import { type DocumentStore, isPagePath } from './document.js'
 import { affectsSitePreview, type LivePreview } from './live-preview.js'
 
@@ -114,8 +115,12 @@ export function createEdits(doc: DocumentStore, preview: LivePreview) {
 
   /** `POST /images/replace`: every use of the image `from` is `to` now. */
   function followReplacedImage(from: string, to: string) {
-    const [before, after] = [libraryAlt(from), libraryAlt(to)]
-    follow((document) => replaceAsset(after === undefined ? document : followAlt(document, from, before, after), from, to))
+    const texts = { before: libraryAlt(from), after: libraryAlt(to) }
+    const demands = {
+      sections: doc.catalog.peek()?.altRequired ?? {},
+      fields: (doc.typeInfo.peek()?.fields ?? []).filter(needsAlt).map((field) => field.name),
+    }
+    follow((document) => replaceAsset(replaceAlts(document, from, texts, demands), from, to))
   }
 
   /** `PUT /images/:filename` with `apply`: uses of the image without an alt text of their own have `after` now. */

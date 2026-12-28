@@ -4,6 +4,8 @@
  * for when that copy is ours to write, and when it is someone's own words.
  */
 
+import { fieldKey } from './field-rules.js'
+
 /** What the editor stored for an image nobody had described, until 1.32. It says nothing, so it counts as no text. */
 const FILLER = 'Image'
 
@@ -56,28 +58,70 @@ export function altBeside(document: unknown, path: string): string | undefined {
   return isRecord(at) && typeof at.alt === 'string' ? at.alt : undefined
 }
 
-/** A copy of `document` with the alt text of every use of `src` (null: of any image) run through `next`. The same object when none changes. */
-export function mapAlts<TValue>(document: TValue, src: string | null, next: (alt: string) => string): TValue {
-  const visit = (value: unknown, root: boolean): unknown => {
+/**
+ * A copy of `document` with the alt text of every use of `src` (null: of any image) run through `next`, which also gets
+ * the path of the image (`sections.0.props.image`). The same object when none changes.
+ */
+export function mapAlts<TValue>(document: TValue, src: string | null, next: (alt: string, path: string) => string): TValue {
+  const visit = (value: unknown, path: string): unknown => {
+    const inside = (key: string | number) => (path === '' ? String(key) : `${path}.${key}`)
     if (Array.isArray(value)) {
-      const items = value.map((item) => visit(item, false))
+      const items = value.map((item, index) => visit(item, inside(index)))
       return items.some((item, index) => item !== value[index]) ? items : value
     }
     if (!isRecord(value)) return value
     const own =
-      typeof value.src === 'string' && (src === null || value.src === src) && typeof value.alt === 'string' ? next(value.alt) : undefined
+      typeof value.src === 'string' && (src === null || value.src === src) && typeof value.alt === 'string'
+        ? next(value.alt, path)
+        : undefined
     let changed = false
     const entries = Object.entries(value).map(([key, item]) => {
-      const to = key === 'alt' && own !== undefined ? own : root && UNREAD.has(key) ? item : visit(item, false)
+      const to = key === 'alt' && own !== undefined ? own : path === '' && UNREAD.has(key) ? item : visit(item, inside(key))
       changed ||= to !== item
       return [key, to] as const
     })
     return changed ? Object.fromEntries(entries) : value
   }
-  return visit(document, true) as TValue
+  return visit(document, '') as TValue
 }
 
 /** Gives every use of `src` the text `after`, unless it has one of its own. */
 export function followAlt<TValue>(document: TValue, src: string, before: string | undefined, after: string): TValue {
   return mapAlts(document, src, (alt) => (followsLibrary(alt, before) ? after : alt))
+}
+
+/** The images a save refuses without an alt text, by field key: in the props of each section type, and in the document's own `fields`. */
+export interface AltDemands {
+  sections: Readonly<Record<string, readonly string[]>>
+  fields: readonly string[]
+}
+
+/** Whether the image at `path` of `document` (`sections.0.props.images.1`) is one of them. */
+export function demandsAlt(document: unknown, path: string, demands: AltDemands): boolean {
+  const [top, index, , ...prop] = path.split('.')
+  if (top === 'fields') return demands.fields.includes(fieldKey(path.slice('fields.'.length)))
+  const sections = isRecord(document) && top === 'sections' ? document.sections : undefined
+  const section: unknown = Array.isArray(sections) ? sections[Number(index)] : undefined
+  return (
+    isRecord(section) && typeof section.type === 'string' && demands.sections[section.type]?.includes(fieldKey(prop.join('.'))) === true
+  )
+}
+
+/**
+ * The alt texts of a document in which another image takes the place of `src`. `before` and `after` are what the library
+ * has for the two. Words written for a place stay. The others were about the picture that goes, so they become the new
+ * one's, or none when nobody has described it: as when one picture is chosen by hand (`altForPick`). Only where a save
+ * needs an alt text the old one stays, and `staleAlts` names the place.
+ */
+export function replaceAlts<TValue>(
+  document: TValue,
+  src: string,
+  { before, after }: { before: string | undefined; after: string | undefined },
+  demands: AltDemands,
+): TValue {
+  return mapAlts(document, src, (alt, path) => {
+    if (!followsLibrary(alt, before)) return alt
+    if (after !== undefined) return after
+    return isBlankAlt(alt) || demandsAlt(document, path, demands) ? alt : ''
+  })
 }

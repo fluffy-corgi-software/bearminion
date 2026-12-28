@@ -7,7 +7,7 @@ import { handleEditorRequest } from '../src/api.js'
 import type { UploadedImage } from '../src/api-types.js'
 import { multi, resolveTypes } from '../src/content-types.js'
 import { imageSchema } from '../src/fields.js'
-import { altBeside, altForPick, followAlt } from '../src/image-alts.js'
+import { altBeside, altForPick, demandsAlt, followAlt, replaceAlts } from '../src/image-alts.js'
 import { defineLocales, resolveLocales } from '../src/locales.js'
 import { createMigrator } from '../src/migrate.js'
 import { API_PREFIX, type EditorContext } from '../src/options.js'
@@ -61,6 +61,33 @@ describe('alt texts in a document', () => {
     expect(followAlt(page, BEAR, undefined, 'A bear')).toEqual(next)
     expect(followAlt(next, BEAR, 'A bear', 'A brown bear').sections[0]?.props.image.alt).toBe('A brown bear')
     expect(followAlt(next, BEAR, undefined, 'A brown bear')).toBe(next)
+  })
+
+  it('changes with the picture: the new one’s text, or none where a save can do without', () => {
+    const shown = (alt: string) => ({ src: BEAR, alt })
+    const post = {
+      fields: { cover: shown('A bear'), portrait: shown('A bear') },
+      sections: [
+        { type: 'hero', props: { image: shown('A bear') } },
+        { type: 'gallery', props: { images: [shown('A bear'), shown('Ours'), shown('Image'), { src: FOX, alt: 'A bear' }] } },
+      ],
+    }
+    const demands = { sections: { gallery: ['images[]'] }, fields: ['portrait'] }
+    const alts = (after: string | undefined) => {
+      const next = replaceAlts(post, BEAR, { before: 'A bear', after }, demands)
+      return [
+        next.fields.cover.alt,
+        next.fields.portrait.alt,
+        next.sections[0]?.props.image?.alt,
+        ...(next.sections[1]?.props.images ?? []).map((image) => image.alt),
+      ]
+    }
+    expect(alts('A fox')).toEqual(['A fox', 'A fox', 'A fox', 'A fox', 'Ours', 'A fox', 'A bear'])
+    // The filler of older versions says nothing wrong, and a gallery cannot be saved without some text.
+    expect(alts(undefined)).toEqual(['', 'A bear', '', 'A bear', 'Ours', 'Image', 'A bear'])
+    expect(demandsAlt(post, 'sections.1.props.images.0', demands)).toBe(true)
+    expect(demandsAlt(post, 'sections.0.props.image', demands)).toBe(false)
+    expect(demandsAlt({ brandLogo: shown('') }, 'brandLogo', demands)).toBe(false)
   })
 
   it('knows which places have one', () => {
@@ -273,6 +300,51 @@ describe('Replace everywhere, with alt texts in the library', () => {
       'Ein Fuchs',
     ])
     expect(JSON.stringify(read(context, 'pages/index.json'))).not.toContain(BEAR)
+  })
+
+  it('takes the old image’s text away where nobody has described the new one, and names the places that must keep it', async () => {
+    const context = seed()
+    fs.writeFileSync(file(context, 'media.json'), JSON.stringify({ images: { [BEAR]: { alt: 'A bear' } } }))
+    fs.writeFileSync(
+      file(context, 'media.de.json'),
+      JSON.stringify({ images: { [BEAR]: { alt: 'Ein Bär' }, [FOX]: { alt: 'Ein Fuchs' } } }),
+    )
+    const gallery = sectionRegistry.gallery
+    const write = (key: string, value: unknown) => fs.writeFileSync(file(context, key), `${JSON.stringify(value, null, 2)}\n`)
+    write('pages/index.json', withHero('index', BEAR, 'A bear'))
+    write('de/pages/index.json', withHero('index', BEAR, 'Ein Bär'))
+    write('pages/team.json', {
+      ...withHero('team', BEAR, 'A bear'),
+      sections: [
+        { id: 'gallery', type: 'gallery', props: { ...gallery.defaults, images: [BEAR, FOX].map((src) => ({ src, alt: 'A bear' })) } },
+      ],
+    })
+    const replaced = await call(context, 'POST', '/images/replace', { from: BEAR, to: FOX })
+    expect(replaced.status).toBe(200)
+    expect(['pages/index.json', 'pages/about.json', 'de/pages/index.json'].map((key) => heroAlt(context, key))).toEqual([
+      '',
+      'Our mascot waving',
+      'Ein Fuchs',
+    ])
+    const { images } = (read(context, 'pages/team.json') as { sections: { props: { images: { src: string; alt: string }[] } }[] })
+      .sections[0]!.props
+    expect(images).toEqual([
+      { src: FOX, alt: 'A bear' },
+      { src: FOX, alt: 'A bear' },
+    ])
+    expect(replaced.body.staleAlts).toEqual(['team page › Gallery'])
+  })
+
+  it('keeps it in a field its content type refuses without one', async () => {
+    const context = seed(false)
+    const covered = { cover: imageSchema.extend({ alt: z.string().min(1) }).optional() }
+    context.types = resolveTypes({ types: { blog: multi({ fields: z.object(covered), listing: {} }) } }, context.pageRules)
+    fs.writeFileSync(file(context, 'media.json'), JSON.stringify({ images: { [BEAR]: { alt: 'A bear' } } }))
+    const post = read(context, 'blog/post.json')
+    fs.writeFileSync(file(context, 'blog/post.json'), JSON.stringify({ ...post, fields: { cover: { src: BEAR, alt: 'A bear' } } }))
+    const { body } = await call(context, 'POST', '/images/replace', { from: BEAR, to: FOX })
+    expect(read(context, 'blog/post.json').fields).toEqual({ cover: { src: FOX, alt: 'A bear' } })
+    expect(body.staleAlts).toEqual([expect.stringMatching(/^Post/)])
   })
 })
 

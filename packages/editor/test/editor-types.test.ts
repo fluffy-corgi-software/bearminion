@@ -2,9 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ContentTypeInfo } from '../src/api-types.js'
 import { linkWarning, type PageDraft } from '../src/draft.js'
-import { fieldLabel, needsAlt, setTypeField, widgetFor } from '../src/ui/forms/type-fields-form.js'
+import { fieldLabel, setTypeField, widgetFor } from '../src/ui/forms/type-fields-form.js'
 import { createEditor } from '../src/ui/state/editor.js'
 import { typeDocuments } from '../src/ui/state/session.js'
+import { needsAlt } from '../src/ui/type-fields.js'
 import type { Catalog, SiteDraft } from '../src/ui/types.js'
 
 const catalog: Catalog = {
