@@ -418,6 +418,47 @@ describe('editor overlay', () => {
     }
   }, 90_000)
 
+  it('opens the section picker on the canvas, whole, wherever it is asked for', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await openClean(page, origin)
+    const picker = page.getByRole('listbox', { name: 'Add section' })
+    const onCanvas = async () => {
+      await picker.waitFor()
+      const canvas = await page.evaluate(() => {
+        const { left, top, bottom } = document.body.getBoundingClientRect()
+        return { left, top, bottom, right: left + document.body.clientWidth }
+      })
+      const box = () =>
+        picker.evaluate((node) => node.getBoundingClientRect().toJSON() as Record<'left' | 'top' | 'right' | 'bottom', number>)
+      // It is measured once it is there, and then moved.
+      await expect.poll(async () => (await box()).bottom).toBeLessThanOrEqual(canvas.bottom)
+      const { left, top, right } = await box()
+      expect(left).toBeGreaterThanOrEqual(canvas.left)
+      expect(top).toBeGreaterThanOrEqual(canvas.top)
+      expect(right).toBeLessThanOrEqual(canvas.right)
+      // A click checks that nothing lies over the button.
+      await picker.getByRole('button', { name: 'Close' }).click({ timeout: 5_000 })
+      await picker.waitFor({ state: 'detached' })
+    }
+    const fromInspector = async () => {
+      await page.getByRole('tab', { name: 'Page', exact: true }).click()
+      await page.getByRole('tabpanel').getByRole('button', { name: 'Add section' }).click()
+      await onCanvas()
+    }
+    await fromInspector()
+    // Under the bar of a section low on the screen.
+    await page.locator('[data-section-id="hero"]').click({ position: { x: 24, y: 80 } })
+    await page.locator('[data-section-id="features"]').scrollIntoViewIfNeeded()
+    await page.locator('[data-section-id="features"]').click({ position: { x: 5, y: 5 } })
+    await page.getByRole('toolbar', { name: 'Section' }).first().getByRole('button', { name: 'Add', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Add below' }).click()
+    await onCanvas()
+    // A window it does not fit in: the cards scroll.
+    await page.setViewportSize({ width: 1100, height: 480 })
+    await fromInspector()
+    await page.close()
+  }, 60_000)
+
   it('discards a dirty draft when opening another page', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     await openClean(page, origin)

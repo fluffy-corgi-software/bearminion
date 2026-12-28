@@ -59,6 +59,25 @@ export function placeBar(rect: DOMRect, size: Size, metrics: OverlayMetrics, con
   })
 }
 
+/** The Add section picker with room to spare: its width in editor.css, and about its height with the starter's sections. */
+export const PICKER_SIZE: Size = { width: 640, height: 512 }
+
+/**
+ * Moves a box that wants to open at `at` until all of it is inside `area`, `gap` from the edges. A box larger than the
+ * area gets the area's size as its limit, and scrolls inside.
+ */
+export function fitInArea(at: { top: number; left: number }, size: Size, area: OverlayMetrics['area'], gap = 8) {
+  const maxWidth = Math.max(area.right - area.left - 2 * gap, 0)
+  const maxHeight = Math.max(area.bottom - area.top - 2 * gap, 0)
+  const place = (wanted: number, length: number, from: number, to: number) => Math.max(from + gap, Math.min(wanted, to - gap - length))
+  return {
+    top: place(at.top, Math.min(size.height, maxHeight), area.top, area.bottom),
+    left: place(at.left, Math.min(size.width, maxWidth), area.left, area.right),
+    maxWidth,
+    maxHeight,
+  }
+}
+
 /** Every seam that is on screen. Between two sections the seam sits halfway across the gap. */
 export function findSeams(sections: readonly SectionDraft[], metrics: OverlayMetrics, contentRight: number): Seam[] {
   const found: Seam[] = []

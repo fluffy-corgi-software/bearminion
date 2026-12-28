@@ -19,7 +19,7 @@ export interface SectionPicker {
   /** The section the new one goes next to. */
   id: string
   where: InsertWhere
-  /** Fixed position. Without it the picker hangs under the section's toolbar. */
+  /** Where it would open, before it is moved onto the canvas. Without it the picker hangs under the section's toolbar. */
   at?: { top: number; left: number }
   /** Opened from the seam between sections, so the seam stays drawn while it is up. */
   fromGap?: boolean
