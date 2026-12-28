@@ -217,7 +217,15 @@ A term that pages or entries use is not deleted, and its key does not change: th
 
 ![The Media screen: a grid of uploaded images, each with where it is used.](images/editor-media.webp)
 
-Every uploaded image in `src/assets/uploads`, with where the saved content uses it (“Used on Home page › Hero”) or “Not used”. Pages and site settings of every language count, and so do taxonomy archive pages and terms. **Upload**, or images dropped anywhere on the screen, adds them; an image nothing uses can be deleted from its card. The same rules as the [image picker](#images) apply.
+Every uploaded image in `src/assets/uploads`, with where the saved content uses it ("Used on Home page › Hero") or "Not used". Pages and site settings of every language count, and so do taxonomy archive pages and terms; a use that is only in your unsaved edits is marked "not saved yet". **Upload**, or images dropped anywhere on the screen, adds them. The same rules as the [image picker](#images) apply.
+
+**Grid** or **List**: the list adds each file's size and when it changed (online, GitHub does not say when). The choice is kept in `localStorage` as `bearminion:media-view`.
+
+**Deleting.** An image nothing uses can be deleted from its card. To delete several, tick them (or **Select all**) and press **Delete selected**: one question for all of them, which also names the ones that are used. Those stay.
+
+**Replace everywhere**, on an image that is used, is the way to retire it. Pick or upload another image, check the list of places, and every one of them shows the new image: pages, entries, singles, listings, taxonomy archive pages and terms, and the site settings, in every language. It is saved at once, not on the next Save, and your unsaved edits to the open page stay. Alt texts, fit and position are not touched, so check that the alt texts fit the new image. The old file stays in the library as "Not used", and can then be deleted.
+
+Online, a replace is one commit. In pull request mode it is one pull request (branch `bearminion/media`), and Media goes on showing the old image as used until it is merged. Pages that exist only in another open pull request are not changed.
 
 #### Site status
 
@@ -225,10 +233,11 @@ For the developer: what the site runs and what can be added, with each command n
 
 - **The status card**: the installed `bearminion` and whether it is the **Latest release** (the screen asks npm, `registry.npmjs.org/bearminion/latest`; with a newer one it says **Update available** and offers `npm install bearminion@latest`), then the verdict, such as "All 17 sections up to date" or "2 of 15 sections need attention · 2 not installed", with `npx bearminion status`.
 - **Installed sections**, compared with the release the way [`bearminion status`](cli.md#see-what-is-out-of-date) does. Healthy sections carry no badge. Those that need attention come first, with a note and a command: **Out of date** (`npx bearminion@latest add <name>`) and **Changed** where you and the release both changed files (`npx bearminion add <name> --diff`). A section you changed that the release did not is marked **Changed** with nothing to do; a section the site defines itself is **Your own**.
+- **Site files**: the starter's files outside the sections (layouts, header, footer, page routes, `src/lib`), compared the same way. Those that are not this release's are listed, with [`npx bearminion@latest add site-files`](cli.md#update-the-site-files) when some are out of date.
 - **Not installed**: the release's sections the site does not have, with `npx bearminion add <name>`. The group is always there: with every section installed it says so.
 - **More to add**, beside them: the hosted editor (`add hosted --install`), a blog, a content type, a taxonomy (`add taxonomy <id> … --to <type>`, for the site's first type with a listing, with the taxonomies the site has listed), a form handler and another language (`add locale <code>`, with the languages the site has listed). Each has a **Docs** link to the page that sets it up. The editor does not tell whether these are set up already.
 
-In the hosted editor there are no files to compare, so the installed sections have no badges (except **Your own**) and the card points to `npx bearminion status`. **Not installed** lists the release's other sections, read from the package when the editor was built.
+In the hosted editor there are no files to compare, so **Site files** is left out, the installed sections have no badges (except **Your own**) and the card points to `npx bearminion status`. **Not installed** lists the release's other sections, read from the package when the editor was built.
 
 #### Settings screens
 

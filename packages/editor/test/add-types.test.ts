@@ -167,7 +167,8 @@ const MODEL = [
 
 describe('bearminion add blog', () => {
   it('updates the files, writes the blog type and the index, and passes them in a content model shaped like the starter’s', async () => {
-    const root = site({ ...OLD, [CONTENT_MODEL_PATH]: MODEL })
+    const sections = { [`${SECTIONS}/hero/definition.ts`]: '', [`${SECTIONS}/text/definition.ts`]: '' }
+    const root = site({ ...OLD, [CONTENT_MODEL_PATH]: MODEL, ...sections })
     const { code, text } = await exec(['add', 'blog', '--cwd', root, '--yes'], registryDir())
     expect(code, text).toBe(0)
     expect(text).toContain(`create    ${TYPES_DIR}/blog.ts`)
@@ -189,6 +190,18 @@ describe('bearminion add blog', () => {
     expect(again.code).toBe(1)
     expect(again.text).toContain(`${TYPES_DIR}/blog.ts already exists`)
     expect(read(root, CONTENT_MODEL_PATH)).toBe(model)
+  })
+
+  it('starts a post with a Text, when the site has that section', async () => {
+    const blogFile = async (...have: string[]) => {
+      const root = site({ ...OLD, ...Object.fromEntries(have.map((dir) => [`${SECTIONS}/${dir}/definition.ts`, ''])) })
+      expect((await exec(['add', 'blog', '--cwd', root, '--yes'], registryDir())).code).toBe(0)
+      return read(root, `${TYPES_DIR}/blog.ts`)
+    }
+    // No Hero, though the site has one: the entry's header is the h1 already.
+    expect(await blogFile('hero', 'text')).toContain("  template: ['text'],\n")
+    // A type that names a section the site lacks would stop it from loading.
+    expect(await blogFile('hero')).not.toContain('template')
   })
 
   it('leaves a content model of another shape alone and prints the lines to add', async () => {

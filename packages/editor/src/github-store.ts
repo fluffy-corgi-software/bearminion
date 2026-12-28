@@ -699,9 +699,14 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     const uploads: UploadStore = {
       async list(): Promise<ListedImage[]> {
         const names = await listAcross(inRepo(uploadsDir))
+        // The tree the names came from has the sizes too. When a file changed would take a request per file.
+        const trees = options.perRequest ? await Promise.all((await target.refs()).map(async (ref) => (await snapshot(ref))?.tree)) : []
         return names
           .filter((name) => !name.startsWith('.') && hasImageExtension(name))
-          .map((filename) => ({ filename, path: `${uploadsDir}/${filename}` }))
+          .map((filename) => {
+            const bytes = trees.map((tree) => tree?.files.get(inRepo(uploadsDir, filename))?.size).find((size) => size !== undefined)
+            return { filename, path: `${uploadsDir}/${filename}`, ...(bytes === undefined ? {} : { bytes }) }
+          })
       },
 
       async save({ originalName, bytes, kind }): Promise<SavedImage> {
@@ -841,14 +846,17 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
             : collectionId !== undefined && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(collectionId) && LOCALIZED_SCOPES.has(head ?? '')
               ? `${head} (${collectionId})`
               : scope.replace(':', ': ')
-    const title = head === 'edits' ? editsTitle(change, collectionId) : `Edit ${kind}`
+    const title =
+      head === 'edits' ? editsTitle(change, collectionId) : head === 'media' && !collectionId ? 'Replace images' : `Edit ${kind}`
     const files = [...change.written.map((path) => `- ${path}`), ...change.removed.map((path) => `- ${path} (removed)`)].join('\n')
     const text = options.pullRequest?.({ scope, ...change }) ?? {
       title,
       body: `Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n${files}\n\n${
         head === 'edits'
           ? 'Later saves from the editor are added to this pull request.'
-          : 'Later saves of the same entry are added to this pull request.'
+          : head === 'media' && !collectionId
+            ? 'Images replaced later are added to this pull request.'
+            : 'Later saves of the same entry are added to this pull request.'
       }`,
     }
     const reply = await send('POST', `/repos/${repo}/pulls`, {

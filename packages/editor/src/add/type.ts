@@ -56,6 +56,8 @@ export interface TypeSpec {
   path: string
   label?: string
   fields: FieldSpec[]
+  /** Entries only: the section types a new entry starts with. Absent: the package's default. */
+  template?: string[]
   /** Entries only. Absent: by title, A to Z. */
   sort?: { by: string; order: 'asc' | 'desc' }
   /** Entries only: the listing page, or false for none. */
@@ -74,9 +76,18 @@ export const PRESETS: Record<string, TypeSpec> = {
       { name: 'cover', kind: 'image', required: false },
       { name: 'draft', kind: 'switch', required: true },
     ],
+    // No Hero: the starter's EntryHeader already draws the title as the page's h1.
+    template: ['text'],
     sort: { by: 'date', order: 'desc' },
     listing: { perPage: 10 },
   },
+}
+
+/** `spec` with a template of the sections the site has: a type that names another stops the site from loading. */
+export function withSiteSections(spec: TypeSpec, has: (type: string) => boolean): TypeSpec {
+  const { template, ...rest } = spec
+  const present = template?.filter(has) ?? []
+  return present.length > 0 ? { ...rest, template: present } : rest
 }
 
 const FIELD_NAME = /^[a-z][a-zA-Z0-9]*$/
@@ -166,6 +177,7 @@ function options(spec: TypeSpec): TypeOptions | SingleOptions {
   return multi({
     path: spec.path,
     ...shared,
+    ...(spec.template ? { template: spec.template } : {}),
     ...(spec.sort ? { sort: spec.sort } : {}),
     ...(spec.listing ? { listing: { perPage: spec.listing.perPage } } : {}),
   })
@@ -242,6 +254,7 @@ export function typeFileSource(spec: TypeSpec): string {
     lines.push('  }),')
   }
   if (spec.kind === 'multi') {
+    if (spec.template) lines.push(`  template: [${spec.template.map(quote).join(', ')}],`)
     if (spec.sort) lines.push(`  sort: { by: ${quote(spec.sort.by)}, order: ${quote(spec.sort.order)} },`)
     if (spec.listing) lines.push(`  listing: { perPage: ${spec.listing.perPage} },`)
   }

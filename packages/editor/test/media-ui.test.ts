@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import type { UploadedImage } from '../src/api-types.js'
+import { keptImagesLine, mediaDeletePlan, mediaUsages, readMediaLayout, writeMediaLayout } from '../src/media-ui.js'
+
+const image = (name: string, usages: string[] = []): UploadedImage => ({
+  filename: `${name}.png`,
+  path: `src/assets/uploads/${name}.png`,
+  usages,
+})
+const nothing = { page: null, site: null }
+
+describe('the Media view', () => {
+  it('is a grid until someone chooses, and the choice is kept in the browser', () => {
+    const kept = new Map<string, string>()
+    const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) }
+    expect(readMediaLayout(storage)).toBe('grid')
+    writeMediaLayout(storage, 'list')
+    expect(kept.get('bearminion:media-view')).toBe('list')
+    expect(readMediaLayout(storage)).toBe('list')
+  })
+
+  it('is a grid where storage is blocked or holds something else', () => {
+    const blocked = {
+      getItem: () => {
+        throw new Error('blocked')
+      },
+      setItem: () => {
+        throw new Error('full')
+      },
+    }
+    expect(readMediaLayout(blocked)).toBe('grid')
+    expect(() => writeMediaLayout(blocked, 'list')).not.toThrow()
+    expect(readMediaLayout(null)).toBe('grid')
+    expect(readMediaLayout({ getItem: () => 'rows' })).toBe('grid')
+  })
+})
+
+describe('where an image is used', () => {
+  const labels = { hero: 'Hero' }
+  const draft = (src: string) => ({ page: { title: 'Home', sections: [{ type: 'hero', props: { image: { src } } }] }, site: null })
+
+  it('adds what only the unsaved draft uses, once', () => {
+    const photo = image('photo')
+    expect(mediaUsages(photo, draft(photo.path), labels)).toEqual(['Home page › Hero (not saved yet)'])
+    const saved = image('photo', ['Home page › Hero'])
+    expect(mediaUsages(saved, draft(photo.path), labels)).toEqual(['Home page › Hero'])
+    // The server names the language of the open page, the draft does not know it.
+    const german = image('photo', ['Home page › Hero (de)'])
+    expect(mediaUsages(german, draft(photo.path), labels)).toEqual(['Home page › Hero (de)'])
+    expect(mediaUsages(photo, nothing, labels)).toEqual([])
+  })
+})
+
+describe('deleting the selected images', () => {
+  const images = [image('a'), image('b', ['Home page › Hero']), image('c'), image('d')]
+  const plan = (...names: string[]) =>
+    mediaDeletePlan(images, new Set(names.map((name) => image(name).path)), (item) => mediaUsages(item, nothing, {}))
+
+  it('takes the unused ones and keeps the used, saying which', () => {
+    const chosen = plan('a', 'b', 'c')
+    expect(chosen.delete.map((item) => item.filename)).toEqual(['a.png', 'c.png'])
+    expect(chosen.keep).toEqual([{ image: images[1], usages: ['Home page › Hero'] }])
+    expect(keptImagesLine(chosen)).toBe('1 is used and stays: b.png.')
+    expect(keptImagesLine(plan('a'))).toBe('')
+  })
+
+  it('ignores a ticked image that is gone', () => {
+    expect(plan('a', 'gone').delete.map((item) => item.filename)).toEqual(['a.png'])
+  })
+})

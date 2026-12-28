@@ -1,11 +1,13 @@
 import type { ComponentChildren } from 'preact'
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
+import { useLayoutEffect, useRef } from 'preact/hooks'
 import { type IconName, Icon } from '../icons.js'
 import { ScrollLock } from '../scroll-lock.js'
 
 /** Focus stays on the primary action; Tab cycles inside the dialog. Shared by the alert dialogs. */
 export function useDialogFocus(root: { current: HTMLDivElement | null }) {
-  useEffect(() => {
+  // Layout effect: focus is inside before the dialog is painted, so an Escape pressed the moment it appears is the
+  // dialog's, not the screen's behind it.
+  useLayoutEffect(() => {
     const dialog = root.current
     dialog?.querySelector<HTMLButtonElement>('.bm-primary')?.focus()
     const onKey = (event: KeyboardEvent) => {

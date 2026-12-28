@@ -53,6 +53,15 @@ function resolveRelative(templateDir: string, from: string, specifier: string): 
   throw new Error(`${from} imports "${specifier}", which is not a file in the template.`)
 }
 
+/** The template files `file` imports directly, the site's own files left out. */
+export function localImportsOf(templateDir: string, file: string): string[] {
+  if (!PARSED.test(file)) return []
+  return importsOf(fs.readFileSync(path.join(templateDir, file), 'utf8'))
+    .filter((specifier) => specifier.startsWith('.'))
+    .map((specifier) => resolveRelative(templateDir, file, specifier))
+    .filter((resolved) => !SITE_FILES.includes(resolved))
+}
+
 /** Story files and Storybook's helpers: they are not part of a site unless it asks for Storybook. */
 export const isStoryPath = (file: string) => file.endsWith('.stories.ts') || file.startsWith('src/stories/')
 

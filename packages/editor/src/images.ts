@@ -52,7 +52,13 @@ export async function listImages(root: string, uploadsDir: string): Promise<List
     if (!Object.values(EXTENSION).includes(extension)) continue
     const filePath = resolveInside(uploadsDir, entry.name)
     if (filePath === null || !isInside(uploadsDir, filePath)) continue
-    images.push({ filename: entry.name, path: projectRelative(root, filePath) })
+    // Gone since the folder was read, or unreadable: listed without its size and date.
+    const info = await stat(filePath).catch(() => undefined)
+    images.push({
+      filename: entry.name,
+      path: projectRelative(root, filePath),
+      ...(info ? { bytes: info.size, updatedAt: info.mtime.toISOString() } : {}),
+    })
   }
   images.sort((a, b) => a.filename.localeCompare(b.filename))
   return images

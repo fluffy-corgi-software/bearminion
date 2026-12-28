@@ -234,3 +234,32 @@ describe('editor state', () => {
     expect(ui.status.value).toBe('Link updated in the draft.')
   })
 })
+
+describe('an image replaced everywhere', () => {
+  const from = 'src/assets/uploads/old.png'
+  const to = 'src/assets/uploads/new.png'
+
+  it('is followed by the open drafts, without losing an unsaved edit or making one', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 503 })),
+    )
+    const editor = createEditor()
+    editor.doc.catalog.value = catalog
+    const opened = page()
+    if (opened.sections[0]) opened.sections[0].props.image = { src: from, alt: 'Old' }
+    editor.doc.markSaved(opened, { ...site(), favicon: { src: from, alt: '' } })
+    editor.edits.followReplacedImage(from, to)
+    expect(getAt(editor.doc.page.peek(), 'sections.0.props.image.src')).toBe(to)
+    expect(getAt(editor.doc.site.peek(), 'favicon.src')).toBe(to)
+    expect(editor.doc.dirty.peek()).toBe(false)
+
+    editor.edits.writeField(HEADING, 'Unsaved')
+    editor.edits.followReplacedImage(to, from)
+    expect(getAt(editor.doc.page.peek(), HEADING)).toBe('Unsaved')
+    expect(getAt(editor.doc.page.peek(), 'sections.0.props.image.src')).toBe(from)
+    expect(editor.doc.pageDirty.peek()).toBe(true)
+    expect(editor.doc.siteDirty.peek()).toBe(false)
+    vi.unstubAllGlobals()
+  })
+})

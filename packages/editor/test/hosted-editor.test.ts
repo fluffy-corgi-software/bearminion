@@ -937,3 +937,73 @@ describe('the overlay', () => {
     expect(await (await editor.inject(new Request(`${ORIGIN}/`), html)).text()).toBe('<body></body>')
   })
 })
+
+describe('a content type with a template', () => {
+  it.each([['direct'], ['pr']] as const)('starts a new entry with its sections in %s mode', async (mode) => {
+    const { call, signIn, github, same } = world({
+      model: { types: { blog: multi({ template: ['hero', 'text'] }) } },
+      store: { mode },
+    })
+    const { session } = await signIn('tok-ann')
+    const created = await call('POST', `${API_PREFIX}/types/blog/entries`, {
+      cookie: session ?? '',
+      headers: same,
+      body: { slug: 'opening', title: 'Opening' },
+    })
+    expect(created.status).toBe(201)
+    const file = github.text('content/blog/opening.json', mode === 'pr' ? 'bearminion/blog-opening' : undefined)
+    const types = (JSON.parse(file ?? '{}') as { sections: { type: string }[] }).sections.map((section) => section.type)
+    expect(types).toEqual(['hero', 'text'])
+  })
+})
+
+describe('replacing an image everywhere', () => {
+  const from = 'src/assets/uploads/old-1a2b3c4d.png'
+  const to = 'src/assets/uploads/new-1a2b3c4d.png'
+  const pageWith = (slug: string) =>
+    JSON.stringify({
+      slug,
+      title: slug,
+      seo: { title: slug, description: '', noindex: false, nofollow: false, ogImage: from },
+      sections: [],
+    })
+
+  async function replace(mode: 'direct' | 'pr') {
+    const setup = world({ store: { mode }, model: { locales: defineLocales({ default: 'en', list: ['en', 'de'] }) } })
+    setup.github.push({
+      [from]: 'old',
+      [to]: 'new',
+      'content/pages/about.json': pageWith('about'),
+      'content/de/pages/kontakt.json': pageWith('kontakt'),
+    })
+    const { session } = await setup.signIn('tok-ann')
+    const call = async (method: string, route: string, body?: unknown) =>
+      setup.call(method, `${API_PREFIX}${route}`, { cookie: session ?? '', headers: setup.same, ...(body ? { body } : {}) })
+    const commits = setup.github.commits.length
+    const response = await call('POST', '/images/replace', { from, to })
+    expect(response.status, await response.clone().text()).toBe(200)
+    expect(((await response.json()) as { files: string[] }).files).toEqual(['de/pages/kontakt.json', 'pages/about.json'])
+    return { ...setup, api: call, made: setup.github.commits.length - commits }
+  }
+  const swapped = (slug: string) => pageWith(slug).replace(from, to)
+
+  it('is one commit in direct mode', async () => {
+    const { github, made } = await replace('direct')
+    expect(made).toBe(1)
+    expect(github.text('content/pages/about.json')).toBe(swapped('about'))
+    expect(github.text('content/de/pages/kontakt.json')).toBe(swapped('kontakt'))
+  })
+
+  it('is one pull request in pr mode, which a second replace adds to', async () => {
+    const { github, made, api } = await replace('pr')
+    expect(made).toBe(1)
+    expect(github.text('content/pages/about.json')).toBe(pageWith('about'))
+    expect(github.text('content/pages/about.json', 'bearminion/media')).toBe(swapped('about'))
+    expect(github.text('content/de/pages/kontakt.json', 'bearminion/media')).toBe(swapped('kontakt'))
+    expect(github.pulls.map((pull) => [pull.head, pull.title])).toEqual([['bearminion/media', 'Replace images']])
+    // The branch already shows the new image, so the way back reads from there and lands in the same pull request.
+    expect((await api('POST', '/images/replace', { from: to, to: from })).status).toBe(200)
+    expect(github.pulls).toHaveLength(1)
+    expect(github.text('content/pages/about.json', 'bearminion/media')).toBe(pageWith('about'))
+  })
+})

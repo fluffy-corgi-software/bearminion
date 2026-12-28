@@ -401,17 +401,21 @@ export async function deleteFile(image: LibraryImage): Promise<string | null> {
 export function ImagePickerModal({
   src,
   images,
+  title = 'Choose image',
   onPick,
   onUploaded,
   onDeleted,
   onClose,
 }: {
+  /** The dialog's name and heading. */
+  title?: string
   /** The image currently in use, marked as pressed in the library. */
   src: string
   images: LibraryImage[]
   onPick: (path: string) => void
   onUploaded: (image: LibraryImage) => void
-  onDeleted: (image: LibraryImage) => void
+  /** Without it the library only offers images to pick. */
+  onDeleted?: (image: LibraryImage) => void
   onClose: () => void
 }) {
   const [tab, setTab] = useState<ModalTab>(lastTab ?? (images.length > 0 ? 'library' : 'upload'))
@@ -492,7 +496,7 @@ export function ImagePickerModal({
       setError(failure)
       return
     }
-    onDeleted(image)
+    onDeleted?.(image)
     setPendingDelete(null)
   }
 
@@ -504,9 +508,9 @@ export function ImagePickerModal({
       }}
     >
       <ScrollLock />
-      <div class="bm-modal" role="dialog" aria-modal="true" aria-label="Choose image" ref={dialog}>
+      <div class="bm-modal" role="dialog" aria-modal="true" aria-label={title} ref={dialog}>
         <div class="bm-modal-head">
-          <h2 class="bm-dialog-title">Choose image</h2>
+          <h2 class="bm-dialog-title">{title}</h2>
           <span class="bm-meta-tag">src/assets/uploads</span>
           <button type="button" class="bm-icon-btn" aria-label="Close" title="Close (Esc)" onClick={onClose}>
             <Icon name="x" size={14} />
@@ -608,15 +612,17 @@ export function ImagePickerModal({
                     <img src={previewSrc(image.path)} alt="" />
                     <span>{image.filename}</span>
                   </button>
-                  <button
-                    type="button"
-                    class="bm-icon-btn bm-library-delete"
-                    aria-label={`Delete ${image.filename}`}
-                    title="Delete file"
-                    onClick={() => setPendingDelete(image)}
-                  >
-                    <Icon name="trash" size={13} />
-                  </button>
+                  {onDeleted && (
+                    <button
+                      type="button"
+                      class="bm-icon-btn bm-library-delete"
+                      aria-label={`Delete ${image.filename}`}
+                      title="Delete file"
+                      onClick={() => setPendingDelete(image)}
+                    >
+                      <Icon name="trash" size={13} />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

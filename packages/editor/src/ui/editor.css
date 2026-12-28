@@ -4693,7 +4693,7 @@ tbody .bm-tr-on:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bm-panel .bm-media-delete {
+.bm-panel .bm-media-action {
   position: absolute;
   top: 14px;
   right: 14px;
@@ -4701,9 +4701,105 @@ tbody .bm-tr-on:hover {
   box-shadow: var(--bm-shadow-pop);
   opacity: 0;
 }
-.bm-media-card:hover .bm-media-delete,
-.bm-media-delete:focus-visible {
+.bm-media-card:hover .bm-media-action,
+.bm-media-action:focus-visible {
   opacity: 1;
+}
+/* The tick shows on the card under the pointer, and on every card once one is ticked. */
+.bm-media-check {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--bm-shadow-pop);
+  opacity: 0;
+}
+.bm-media-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.bm-media-card:hover .bm-media-check,
+.bm-media-check:focus-within,
+.bm-media-selecting .bm-media-check {
+  opacity: 1;
+}
+/* Nothing hovers on a touch screen. */
+@media (hover: none) {
+  .bm-media-check,
+  .bm-panel .bm-media-action {
+    opacity: 1;
+  }
+}
+.bm-media-card-on {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.bm-media-all {
+  min-height: 42px;
+  font-size: 13px;
+}
+.bm-media-layout {
+  margin-left: auto;
+}
+.bm-panel .bm-media-layout button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 12px;
+}
+.bm-table-media {
+  min-width: 720px;
+}
+.bm-col-thumb {
+  width: 80px;
+}
+.bm-col-size {
+  width: 104px;
+}
+.bm-td-thumb .bm-media-thumb {
+  width: 64px;
+  margin: 8px 0;
+}
+.bm-td-title .bm-media-name {
+  display: block;
+  padding: 0;
+  font-size: 13px;
+}
+.bm-td-usage {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Replace everywhere: the two pictures, then where the first is used. */
+.bm-media-replace {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bm-media-replace .bm-term-uses {
+  max-height: 180px;
+  overflow-y: auto;
+}
+.bm-media-swap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bm-media-swap img {
+  width: 112px;
+  height: 84px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: oklch(0.95 0.004 250);
 }
 /* The whole screen takes dropped images: an outline and a note while files are over it. */
 .bm-media {
@@ -5803,6 +5899,13 @@ tbody .bm-tr-on:hover {
 }
 .bm-status-row + .bm-status-row {
   border-top: 1px solid var(--bm-divider);
+}
+/* A file is named by its path alone, which needs the room the name and the description share in a section's row. */
+.bm-status-list-files .bm-status-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.bm-status-list-files .bm-status-key {
+  overflow-wrap: anywhere;
 }
 .bm-status-name {
   font-size: 14px;

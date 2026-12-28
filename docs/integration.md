@@ -102,7 +102,7 @@ Needs "Pull requests: Read and write" besides "Contents: Read and write". Nothin
 - Each entry being edited (`page:about`, `site`) gets a branch of its own, `bearminion/page-about`, and a pull request opened on its first save, titled `Edit page: about` and labelled `bearminion`. Later saves of the same entry add commits to that pull request. Change the text with `pullRequest({ scope, written, removed })`, or drop the label with `label: false`.
 - The editor reads each entry from its pending edits, so a reload shows what was saved, not what is merged.
 - Once a pull request is merged or closed, the next save starts a new branch (`bearminion/page-about`, then `-2`, `-3` if the host keeps merged branches) and a new pull request. A closed, unmerged branch is not read from any more.
-- Batch saves go to `bearminion/edits`, titled after the entry the first save changed (`Edit blog: opening-night`, `Edit categories archive`), or `Edit content` when it changed several. Images go to `bearminion/uploads`. A page that uses an uploaded image saves fine, but its pull request builds only once the uploads pull request is merged first. Merge them in that order until uploads travel with the page (planned).
+- Batch saves go to `bearminion/edits`, titled after the entry the first save changed (`Edit blog: opening-night`, `Edit categories archive`), or `Edit content` when it changed several. Images go to `bearminion/uploads`, and an image replaced everywhere to `bearminion/media`. A page that uses an uploaded image saves fine, but its pull request builds only once the uploads pull request is merged first. Merge them in that order until uploads travel with the page (planned).
 - The page list shows the base branch, so a page that exists only in an open pull request is not listed until it is merged.
 - The store does not rebase or merge a branch that fell behind the base. GitHub shows that on the pull request.
 - Several API calls per read: finding an entry's branch costs a few GETs, answered from the ETag cache when nothing changed.
@@ -267,7 +267,7 @@ To bring them up to date, the shortest way is `npx bearminion@latest add hosted`
 
 1. Commit first, so git is the undo.
 2. `npx bearminion@latest status` lists the section files that differ. Sections that are only older (not edited by you) update with `npx bearminion@latest add media logo-strip`. A site with no `bearminion.lock.json` cannot tell old from edited and reports `differs`; look at `add <name> --diff`, and when the release only adds to your file, `--overwrite` replaces it and writes the lock file.
-3. Copy the files that belong to no section (`Seo.astro`, `env.d.ts`, the two page routes) from the starter, `templates/default/src` in the repository, or merge their changes by hand if you edited them.
+3. Run `npx bearminion@latest add site-files` for the files that belong to no section (`Seo.astro`, `env.d.ts`, the two page routes), and merge the changes by hand in the ones you edited (`--diff` shows them).
 4. `npx astro check`, then build.
 
 The editor build warns when `src/lib/editing.ts` is missing from a starter site, or when a page route never reads `Astro.locals.bearminion`. It does not fail the build, because a site with its own theme may do both differently.

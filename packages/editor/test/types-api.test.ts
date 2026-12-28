@@ -541,3 +541,51 @@ describe('POST /save for a single and a listing page', () => {
     expect(exists(context, 'singles/about.json')).toBe(false)
   })
 })
+
+describe('a type with a template', () => {
+  const types = (): ContentTypes => ({
+    blog: multi({ template: ['hero', 'text', 'text'] }),
+    blank: multi({ template: [] }),
+    notes: multi(),
+  })
+  type Entry = { sections: { id: string; type: string; variant?: string; tone?: string; props: Record<string, unknown> }[] }
+  const create = async (context: EditorContext, type: string, body: Record<string, unknown>) => {
+    const response = await call(context, 'POST', `/types/${type}/entries`, body)
+    expect(response.status).toBe(201)
+    return data<Entry & Record<string, unknown>>(response)
+  }
+
+  it('starts a new entry with its sections, each with its defaults and an id of its own', async () => {
+    const context = seed(types())
+    const entry = await create(context, 'blog', { slug: 'first', title: 'First', status: 'draft' })
+    expect(entry.sections.map((section) => [section.id, section.type])).toEqual([
+      ['hero', 'hero'],
+      ['text', 'text'],
+      ['text-2', 'text'],
+    ])
+    expect(entry.sections[0]).toMatchObject({
+      variant: sectionRegistry.hero.defaultVariant,
+      props: { heading: sectionRegistry.hero.defaults.heading },
+    })
+    expect(entry.status).toBe('draft')
+    expect(stored(context, 'blog/first.json').sections).toEqual(entry.sections)
+  })
+
+  it('starts with none for an empty template, and with one Hero for a type without a template, as before', async () => {
+    const context = seed(types())
+    expect((await create(context, 'blank', { slug: 'a', title: 'A' })).sections).toEqual([])
+    expect((await create(context, 'notes', { slug: 'b', title: 'B' })).sections.map((section) => section.type)).toEqual(['hero'])
+  })
+
+  it('gives way to a section type or an entry the request names, so Duplicate copies the original', async () => {
+    const context = seed(types())
+    expect((await create(context, 'blog', { slug: 'one', title: 'One', template: 'cta' })).sections.map((s) => s.type)).toEqual(['cta'])
+    expect((await create(context, 'blog', { slug: 'two', title: 'Two', template: 'one' })).sections.map((s) => s.type)).toEqual(['cta'])
+  })
+
+  it('is told to the editor, for the types that have one only', async () => {
+    const listed = await data<{ types: { id: string; template?: string[] }[] }>(await call(seed(types()), 'GET', '/types'))
+    expect(listed.types.find((type) => type.id === 'blog')?.template).toEqual(['hero', 'text', 'text'])
+    expect(listed.types.find((type) => type.id === 'notes')).not.toHaveProperty('template')
+  })
+})

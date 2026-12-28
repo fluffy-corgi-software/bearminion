@@ -63,9 +63,10 @@ import { imageFields } from './section-fields.js'
 import type { Wireframe } from './wireframe.js'
 import { JSON_BODY_LIMIT, isLocalRequest, isSameOriginRequest, readSlug } from './request-guards.js'
 import { formatBytes, type UploadRules } from './upload-rules.js'
+import { nextSectionId, type SectionDraft } from './draft.js'
 import { projectId } from './draft-store.js'
 import { fieldIssues, validateEditorPage, validateSite, type FieldIssue } from './validate.js'
-import { assetRefs, describePageRef, describeSiteRef, missingAssetIssues } from './asset-paths.js'
+import { assetRefs, describePageRef, describeSiteRef, isAssetPath, missingAssetIssues, replaceAssetInJson } from './asset-paths.js'
 import { COMMIT_MESSAGE_LIMIT, GitError, NO_GIT } from './git-types.js'
 import { isProjectPath, isSha, VersionError, type VersionsPort } from './versions-types.js'
 import { buildSiteStatus, builtRedirectDelivery, releaseCatalog } from './site-status.js'
@@ -295,6 +296,12 @@ async function route(request: Request, baseContext: EditorContext, meta: HandleM
     if (method === 'GET') return getImages(scoped(context, 'uploads'), new URL(request.url).searchParams.get('usage') === '1')
     if (method === 'POST') return postImage(request, scoped(context, 'uploads'))
     return methodNotAllowed(['GET', 'POST'])
+  }
+
+  // Not a file name: those have an extension. References in every language change together, so the default's context.
+  if (parts.length === 2 && parts[0] === 'images' && parts[1] === 'replace') {
+    if (method === 'POST') return replaceImage(request, scoped(rootOf(context), MEDIA_SCOPE))
+    return methodNotAllowed(['POST'])
   }
 
   if (parts.length === 2 && parts[0] === 'images') {
@@ -1464,6 +1471,7 @@ function describeTypes(context: EditorContext) {
       ...shared(type),
       path: at(context, entryPath(type, '{slug}')),
       builtIn: isPages(type),
+      ...(type.template ? { template: type.template } : {}),
       sort: type.sort,
       listing: type.listing ? { ...type.listing, path: at(context, listingPath(type)) } : null,
       rename: entryRules(context, type).rename,
@@ -2700,7 +2708,7 @@ async function missingAssets(context: EditorContext, document: unknown): Promise
 async function storedDocuments(
   context: EditorContext,
   unreadable?: string[],
-): Promise<{ name: string; document: Record<string, unknown> }[]> {
+): Promise<{ key: string; name: string; document: Record<string, unknown> }[]> {
   const types = typesOf(context)
   const keys: [key: string, name: string][] = []
   for (const type of types.multi) {
@@ -2709,23 +2717,23 @@ async function storedDocuments(
     }
   }
   for (const type of types.singles) if (!type.builtIn) keys.push([type.key, type.label])
-  const found: { name: string; document: Record<string, unknown> }[] = []
-  const keep = (name: string, document: unknown) => {
-    if (typeof document === 'object' && document !== null) found.push({ name, document: document as Record<string, unknown> })
+  const found: { key: string; name: string; document: Record<string, unknown> }[] = []
+  const keep = (key: string, name: string, document: unknown) => {
+    if (typeof document === 'object' && document !== null) found.push({ key, name, document: document as Record<string, unknown> })
   }
-  for (const [key, name] of keys) keep(name, await readStoredJson(context, key, 'page', unreadable))
+  for (const [key, name] of keys) keep(key, name, await readStoredJson(context, key, 'page', unreadable))
   // A taxonomy's archive template and its terms have sections and SEO images of their own.
   for (const taxonomy of taxonomiesOf(context).list) {
     // Named after the taxonomy: the template's own title is a pattern, such as "{term} articles".
     const archive = await readStoredJson(context, archiveKey(taxonomy), 'page', unreadable, ARCHIVE_MIGRATION_TYPE)
     if (typeof archive === 'object' && archive !== null)
-      keep(`${taxonomy.label} archive`, { ...archive, title: `${taxonomy.label} archive` })
+      keep(archiveKey(taxonomy), `${taxonomy.label} archive`, { ...archive, title: `${taxonomy.label} archive` })
     for (const file of (await context.store.list(taxonomy.dir)) ?? []) {
       if (!file.endsWith('.json') || /^[._]/.test(file)) continue
       const term = await readStoredJson(context, `${taxonomy.dir}/${file}`, 'term', unreadable, taxonomy.id)
       const title = typeof term === 'object' && term !== null && 'title' in term && typeof term.title === 'string' ? term.title : file
       if (typeof term === 'object' && term !== null)
-        keep(`${taxonomy.label} › ${title}`, { ...term, title: `${taxonomy.label} › ${title}` })
+        keep(`${taxonomy.dir}/${file}`, `${taxonomy.label} › ${title}`, { ...term, title: `${taxonomy.label} › ${title}` })
     }
   }
   return found
@@ -2734,6 +2742,8 @@ async function storedDocuments(
 interface ImageUsages {
   /** Where each image is used, by its path. */
   bySrc: Map<string, string[]>
+  /** The files that use each image, by its path. Full store keys. */
+  files: Map<string, Set<string>>
   /** Files that could not be read, so what they use is unknown. Full store keys. */
   unreadable: string[]
   /** The store's own error, when that is why. */
@@ -2751,9 +2761,13 @@ async function imageUsages(context: EditorContext): Promise<ImageUsages> {
   const bySrc = new Map<string, string[]>()
   const unreadable: string[] = []
   let failure: StoreError | undefined
-  const add = (src: string, where: string) => bySrc.set(src, [...(bySrc.get(src) ?? []), where])
+  const files = new Map<string, Set<string>>()
+  const add = (src: string, where: string, key: string) => {
+    bySrc.set(src, [...(bySrc.get(src) ?? []), where])
+    files.set(src, (files.get(src) ?? new Set()).add(key))
+  }
   const site = await readStoredJson(root, SITE_KEY, 'site', unreadable)
-  for (const ref of assetRefs(site)) add(ref.src, describeSiteRef(ref))
+  for (const ref of assetRefs(site)) add(ref.src, describeSiteRef(ref), SITE_KEY)
   // Every language uses the one image library, so an image a German page shows is in use too.
   const locales = root.locales ?? null
   for (const code of locales?.list ?? [undefined]) {
@@ -2770,17 +2784,18 @@ async function imageUsages(context: EditorContext): Promise<ImageUsages> {
         if (error instanceof StoreError) failure ??= error
         unreadable.push(key)
       }
-      for (const ref of assetRefs(overlay)) add(ref.src, `${describeSiteRef(ref)}${tag}`)
+      for (const ref of assetRefs(overlay)) add(ref.src, `${describeSiteRef(ref)}${tag}`, key)
     }
+    const fullKey = (key: string) => (tag === '' ? key : `${code}/${key}`)
     const unreadableHere: string[] = []
-    for (const { name, document: page } of await storedDocuments(scope, unreadableHere)) {
+    for (const { key, name, document: page } of await storedDocuments(scope, unreadableHere)) {
       const title = 'title' in page && typeof page.title === 'string' ? page.title : name
       const sections = 'sections' in page && Array.isArray(page.sections) ? (page.sections as { type: string }[]) : []
-      for (const ref of assetRefs(page)) add(ref.src, `${describePageRef(ref, { title, sections }, labels)}${tag}`)
+      for (const ref of assetRefs(page)) add(ref.src, `${describePageRef(ref, { title, sections }, labels)}${tag}`, fullKey(key))
     }
-    unreadable.push(...unreadableHere.map((key) => (tag === '' ? key : `${code}/${key}`)))
+    unreadable.push(...unreadableHere.map(fullKey))
   }
-  return { bySrc, unreadable, ...(failure ? { failure } : {}) }
+  return { bySrc, files, unreadable, ...(failure ? { failure } : {}) }
 }
 
 async function removeImage(context: EditorContext, filename: string): Promise<Response> {
@@ -2808,6 +2823,48 @@ async function removeImage(context: EditorContext, filename: string): Promise<Re
     return problem(404, 'not_found', 'No uploaded image has that name.')
   }
   return json(200, { deleted: true, filename })
+}
+
+/** The pull-request scope of a replaced image: it touches many documents at once, so no single entry's fits. */
+const MEDIA_SCOPE = 'media'
+
+const replaceImageSchema = z.object({ from: z.string(), to: z.string() }).strict()
+
+/**
+ * Points everything that shows the image `from` at `to`, in one write: the same places `imageUsages` counts, in every
+ * language. Only the paths change. The old file stays, unused, until someone deletes it.
+ */
+async function replaceImage(request: Request, context: EditorContext): Promise<Response> {
+  const body = await readJsonBody(request)
+  if (body.response) return body.response
+  const parsed = replaceImageSchema.safeParse(body.value)
+  if (!parsed.success) return validation(fieldIssues(parsed.error))
+  const { from, to } = parsed.data
+  const malformed = Object.entries(parsed.data).filter(([, src]) => !isAssetPath(src))
+  if (malformed.length > 0)
+    return validation(malformed.map(([path]) => ({ path, message: 'Give the path of an image, like src/assets/uploads/photo.png.' })))
+  if (from === to) return problem(400, 'same_image', 'That is the image being replaced. Choose another one.')
+  const { store } = context
+  const present = store.assetExists ? await store.assetExists(to) : (await store.uploads.list()).some((image) => image.path === to)
+  if (!present) return problem(404, 'not_found', `Image file not found: ${to}.`)
+
+  const { bySrc, files, unreadable, failure } = await imageUsages(context)
+  // A file nobody can read may show the image too. "Everywhere" has to be true.
+  if (failure) throw failure
+  if (unreadable.length > 0) {
+    return json(409, {
+      error: 'usage_unknown',
+      message: `Nothing was replaced: ${unreadable.join(', ')} cannot be read, so the image may be used there too. Fix ${unreadable.length === 1 ? 'that file' : 'those files'} first.`,
+      unreadable,
+    })
+  }
+  const keys = [...(files.get(from) ?? [])].sort()
+  if (keys.length === 0) return problem(409, 'not_used', 'Nothing uses that image, so there is nothing to replace.')
+  const operations = await Promise.all(
+    keys.map(async (key) => ({ type: 'write' as const, key, text: replaceAssetInJson((await store.read(key)) ?? '{}', from, to) })),
+  )
+  await store.apply(operations)
+  return json(200, { from, to, usages: bySrc.get(from) ?? [], files: keys })
 }
 
 const NO_VIDEOS = 'This content store does not take video uploads.'
@@ -2970,27 +3027,21 @@ const renameSchema = z
     }
   })
 
-function pageFromSection(
-  slug: string,
-  title: string,
-  seo: { title: string; description: string; noindex: boolean; nofollow: boolean },
-  definition: SectionRegistry[string],
-): unknown {
-  const section: Record<string, unknown> = {
-    id: sectionId(definition.type),
-    type: definition.type,
-    props: structuredClone(definition.defaults),
+/** New sections of these types, each with its catalogue defaults and an id of its own. */
+function startingSections(definitions: readonly SectionRegistry[string][]): SectionDraft[] {
+  const sections: SectionDraft[] = []
+  for (const definition of definitions) {
+    const variant = definition.options.find((option) => option.name === 'variant')
+    const tone = definition.options.find((option) => option.name === 'tone')
+    sections.push({
+      id: nextSectionId(sections, definition.type),
+      type: definition.type,
+      props: structuredClone(definition.defaults) as Record<string, unknown>,
+      ...(variant?.type === 'enum' ? { variant: variant.default } : {}),
+      ...(tone?.type === 'enum' ? { tone: tone.default } : {}),
+    })
   }
-  const variant = definition.options.find((option) => option.name === 'variant')
-  const tone = definition.options.find((option) => option.name === 'tone')
-  if (variant?.type === 'enum') section.variant = variant.default
-  if (tone?.type === 'enum') section.tone = tone.default
-  return {
-    slug,
-    title,
-    seo,
-    sections: [section],
-  }
+  return sections
 }
 
 function draftPage(
@@ -3007,13 +3058,18 @@ function draftPage(
   // afterwards. What the body sends wins; the type's schema still has the last word.
   const fields = type.fields || input.fields ? { fields: { ...(type.fields ? starterFields(type.fields) : {}), ...input.fields } } : {}
   const allowed = (name: string): boolean => type.sections === null || type.sections.includes(name)
-  const drafted = (definition: SectionRegistry[string]) => ({
-    ...(pageFromSection(slug, input.title, seo, definition) as object),
+  const drafted = (...definitions: SectionRegistry[string][]) => ({
+    slug,
+    title: input.title,
+    seo,
+    sections: startingSections(definitions),
     ...status,
     ...fields,
   })
 
   if (input.template === undefined) {
+    // The names were checked against the registry when the content model loaded.
+    if (type.template) return { page: drafted(...type.template.flatMap((name) => registry[name] ?? [])) }
     const definition =
       (registry.hero && allowed('hero') ? registry.hero : undefined) ?? Object.values(registry).find((item) => allowed(item.type))
     if (!definition) {
@@ -3077,11 +3133,6 @@ function starterFields(schema: z.ZodObject): Record<string, unknown> {
     else if (described.type === 'array') starter[field.name] = []
   }
   return starter
-}
-
-function sectionId(type: string): string {
-  const cleaned = type.replace(/[^A-Za-z0-9_-]+/g, '')
-  return cleaned || 'section'
 }
 
 async function loadStoredPages(

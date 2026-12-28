@@ -273,6 +273,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
             noun={noun}
             taken={taken}
             labels={templates}
+            template={info?.template}
             draftField={draftField}
             onNavigate={open}
           />

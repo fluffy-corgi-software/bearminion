@@ -8,7 +8,7 @@ import { Field } from './fields.js'
 export const documentHref = (item: PageSummary): string => item.path ?? pageHref(item.slug)
 
 /**
- * Title, slug and the section a new document starts from. The slug follows the title until it is typed by hand, and
+ * Title, slug and the sections a new document starts from: the type's template when it declares one, or one section. The slug follows the title until it is typed by hand, and
  * the title never changes it afterwards.
  */
 export function NewDocumentForm({
@@ -17,6 +17,7 @@ export function NewDocumentForm({
   noun = 'page',
   taken,
   labels,
+  template: typeTemplate,
   canDraft = true,
   draftField = false,
   onNavigate,
@@ -31,6 +32,8 @@ export function NewDocumentForm({
   /** Slugs already used in the type's folder. */
   taken: ReadonlySet<string>
   labels: Record<string, string>
+  /** The section types the content type starts an entry with, when it declares them. */
+  template?: readonly string[]
   onNavigate: (href: string) => void
 }) {
   const start = noun === 'page' ? 'Notes' : 'Untitled'
@@ -41,7 +44,8 @@ export function NewDocumentForm({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const templates = Object.entries(labels)
-  const [template, setTemplate] = useState(() => (labels.hero !== undefined ? 'hero' : (templates[0]?.[0] ?? '')))
+  // Empty sends no template, which is the type's own.
+  const [template, setTemplate] = useState(() => (typeTemplate ? '' : labels.hero !== undefined ? 'hero' : (templates[0]?.[0] ?? '')))
   const [draft, setDraft] = useState(true)
   return (
     <div class="bm-new-document-form">
@@ -66,6 +70,11 @@ export function NewDocumentForm({
       <label class="bm-label">
         Template
         <select value={template} onChange={(event) => setTemplate(event.currentTarget.value)}>
+          {typeTemplate && (
+            <option value="">
+              {typeTemplate.length === 0 ? 'No sections' : typeTemplate.map((sectionType) => labels[sectionType] ?? sectionType).join(', ')}
+            </option>
+          )}
           {templates.map(([sectionType, label]) => (
             <option key={sectionType} value={sectionType}>
               {label}
