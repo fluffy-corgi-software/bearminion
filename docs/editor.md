@@ -227,7 +227,7 @@ Every uploaded image in `src/assets/uploads`, with where the saved content uses 
 
 **Deleting.** An image nothing uses can be deleted from its card. To delete several, tick them (or **Select all**) and press **Delete selected**: one question for all of them, which also names the ones that are used. Those stay.
 
-**Replace everywhere**, on an image that is used, is the way to retire it. Pick or upload another image, check the list of places, and every one of them shows the new image: pages, entries, singles, listings, taxonomy archive pages and terms, and the site settings, in every language. It is saved at once, not on the next Save, and your unsaved edits to the open page stay. Fit and position are not touched. Where the library has an alt text for the new image, places without one of their own get it; the others stay, so check that they fit the new image. The old file stays in the library as "Not used", and can then be deleted.
+**Replace everywhere**, on an image that is used, is the way to retire it. Pick or upload another image, check the list of places, and every one of them shows the new image: pages, entries, singles, listings, taxonomy archive pages and terms, and the site settings, in every language. It is saved at once, not on the next Save, and your unsaved edits to the open page stay. Fit and position are not touched. The alt text goes with the picture: where a place had none of its own, or the library's for the old image, it gets the library's for the new one. When the library has none, the old image's text is removed there, and the dialog says in how many places; write one in the new image's window to fill them in. Words written for a place stay, so check that they fit the new image. A place that cannot be saved without an alt text, such as a Gallery picture, keeps the old one, and a message names it. The old file stays in the library as "Not used", and can then be deleted.
 
 Online, a replace or a saved alt text is one commit. In pull request mode both go to one pull request (branch `bearminion/media`), and Media goes on showing the pages as they were until it is merged. Pages that exist only in another open pull request are not changed.
 
@@ -423,7 +423,7 @@ Save in the top bar, or Ctrl or Cmd+S, is the only way to write the draft to dis
 
 - The server validates both, including a rename, before it writes anything. Then it writes them together. The page reloads only after that succeeds, and comes back at the same scroll position, view and inspector. Opening the address anew (typed, a bookmark, after signing in) starts on the page instead.
 - A validation error stays on the page. The inspector and the open full-screen view list the field errors, repeated next to the matching control.
-- Closing or reloading the tab with unsaved edits triggers the browser's beforeunload warning.
+- Closing or reloading the tab with unsaved edits triggers the browser's beforeunload warning. When `astro dev` wants to reload the page, because a file changed outside the editor, the editor asks itself: Save, Cancel or Discard. What you do in a list or in Media (Duplicate, Publish, Delete, Replace everywhere) asks nothing and keeps the edits.
 - Save does not create a git commit. Use **Commit changes** in the top bar ([git](#git)).
 
 The number beside Save opens the list of what differs from the files, field by field, with Save and **Discard**. Discard asks first, then reloads the page and the site from disk.
