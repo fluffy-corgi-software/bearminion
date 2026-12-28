@@ -25,6 +25,7 @@ Update every starter file with two commands, start new entries from a template, 
 - **A picked image no longer gets the alt text "Image".** Without one in the library the field stays empty and asks for it. The field now says "required" only where the page cannot be saved without an alt text, which is the Gallery, and "recommended" elsewhere. Changing an image no longer leaves the old one's library text behind.
 - **Replace everywhere:** pick another image, and every page, entry, listing, archive, term and site setting that shows the old one shows the new one, in every language. The library's alt text for the old one goes with it. It is one commit online, or one pull request. The old file stays until you delete it.
 - **A list view** with sizes and dates, beside the grid. The choice is kept in your browser.
+- **A large library loads in parts.** The list has pages of ten, and the grid and the image picker have Load more, with the number left. The picker used to load every file in the library at once.
 - **Select several images and delete them at once.** The ones in use stay, and are named.
 - An image that only your unsaved edits use is no longer offered for deletion.
 - Escape in a delete dialog closes the dialog, not the whole screen behind it.

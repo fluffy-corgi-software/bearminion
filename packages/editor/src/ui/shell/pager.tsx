@@ -31,3 +31,13 @@ export function Pager({ page, pages, onPage }: { page: number; pages: number; on
     </span>
   )
 }
+
+/** Under a grid that shows its first images only: adds the next ones, and says how many are left. Nothing when all are there. */
+export function LoadMore({ left, onMore }: { left: number; onMore: () => void }) {
+  if (left <= 0) return null
+  return (
+    <button type="button" class="bm-load-more" onClick={onMore}>
+      Load more <span>({left} left)</span>
+    </button>
+  )
+}

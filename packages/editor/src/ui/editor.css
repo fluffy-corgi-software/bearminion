@@ -4651,6 +4651,29 @@ tbody .bm-tr-on:hover {
   color: #fff;
 }
 
+/* Under a grid that shows its first images only: the media library and the image picker. */
+.bm-load-more {
+  align-self: center;
+  flex: none;
+}
+.bm-load-more span {
+  color: var(--bm-help);
+  font-weight: 400;
+}
+.bm-library + .bm-load-more {
+  display: block;
+  margin: 14px auto 0;
+}
+.bm-panel .bm-listing .bm-load-more {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.bm-panel .bm-listing .bm-load-more:hover {
+  background: var(--bm-fill);
+}
+
 /* ---------- media ---------- */
 .bm-media-grid {
   display: grid;

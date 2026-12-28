@@ -13,11 +13,13 @@ import {
 import { Icon } from './icons.js'
 import { ASSETS_ROUTE, draftImageUsages } from '../asset-paths.js'
 import { altForPick, isBlankAlt } from '../image-alts.js'
+import { PICKER_BATCH } from '../media-ui.js'
 import { IMAGE_MIME } from '../upload-names.js'
 import { deleteImage, isFileMissing, uploadImage } from './api-client.js'
 import { getUploadRules, prepareImage } from './prepare-image.js'
 import { formatBytes } from '../upload-rules.js'
 import { ScrollLock } from './scroll-lock.js'
+import { LoadMore } from './shell/pager.js'
 import { useEditor } from './state/editor.js'
 
 export interface LibraryImage {
@@ -436,8 +438,17 @@ export function ImagePickerModal({
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<LibraryImage | null>(null)
+  /** How many of the library's images are shown. */
+  const [count, setCount] = useState(PICKER_BATCH)
   const dialog = useRef<HTMLDivElement>(null)
   const { doc } = useEditor()
+
+  function loadMore() {
+    const from = count
+    setCount(from + PICKER_BATCH)
+    // The button is gone after the last ones, and a dialog without focus does not hear Escape.
+    requestAnimationFrame(() => dialog.current?.querySelectorAll<HTMLElement>('.bm-library-pick')[from]?.focus({ preventScroll: true }))
+  }
 
   function switchTab(next: ModalTab) {
     lastTab = next
@@ -611,36 +622,39 @@ export function ImagePickerModal({
               </button>
             </div>
           ) : (
-            <div class="bm-library" role="list">
-              {images.map((image) => (
-                <div class="bm-library-item" role="listitem" key={image.path}>
-                  <button
-                    type="button"
-                    class="bm-library-pick"
-                    aria-pressed={image.path === src}
-                    title={image.path}
-                    onClick={() => {
-                      onPick(image.path)
-                      onClose()
-                    }}
-                  >
-                    <img src={previewSrc(image.path)} alt="" />
-                    <span>{image.filename}</span>
-                  </button>
-                  {onDeleted && (
+            <>
+              <div class="bm-library" role="list">
+                {images.slice(0, count).map((image) => (
+                  <div class="bm-library-item" role="listitem" key={image.path}>
                     <button
                       type="button"
-                      class="bm-icon-btn bm-library-delete"
-                      aria-label={`Delete ${image.filename}`}
-                      title="Delete file"
-                      onClick={() => setPendingDelete(image)}
+                      class="bm-library-pick"
+                      aria-pressed={image.path === src}
+                      title={image.path}
+                      onClick={() => {
+                        onPick(image.path)
+                        onClose()
+                      }}
                     >
-                      <Icon name="trash" size={13} />
+                      <img src={previewSrc(image.path)} alt="" loading="lazy" decoding="async" />
+                      <span>{image.filename}</span>
                     </button>
-                  )}
-                </div>
-              ))}
-            </div>
+                    {onDeleted && (
+                      <button
+                        type="button"
+                        class="bm-icon-btn bm-library-delete"
+                        aria-label={`Delete ${image.filename}`}
+                        title="Delete file"
+                        onClick={() => setPendingDelete(image)}
+                      >
+                        <Icon name="trash" size={13} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <LoadMore left={images.length - count} onMore={loadMore} />
+            </>
           )}
           {error && <p class="bm-error">{error}</p>}
         </div>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { UploadedImage } from '../src/api-types.js'
 import {
+  batchesTo,
   fileTypeOf,
   fillableUses,
   keptImagesLine,
@@ -119,6 +120,10 @@ describe('the window of one image', () => {
     expect(libraryTexts(bear, null)).toEqual({ '': 'A bear' })
     expect(textsChanged({ '': 'A bear' }, { '': 'A bear ' })).toBe(false)
     expect(textsChanged({ '': 'A bear' }, { '': '' })).toBe(true)
+  })
+
+  it('shows whole batches up to an image', () => {
+    expect([0, 39, 40, 95].map((index) => batchesTo(index, 40))).toEqual([40, 40, 80, 120])
   })
 
   it('names the kind of file', () => {

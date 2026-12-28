@@ -45,7 +45,7 @@ export function MediaDetails({
   /** Goes to a page that shows the image. */
   onOpen: (path: string) => void
   /** The library's file is written: reads the list again. */
-  onSaved: () => Promise<void>
+  onSaved: () => Promise<unknown>
   /** Absent when no saved content uses it. */
   onReplace?: () => void
   /** Absent while something uses it. */

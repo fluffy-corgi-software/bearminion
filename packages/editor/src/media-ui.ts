@@ -26,6 +26,16 @@ export function writeMediaLayout(storage: Pick<KeyValueStorage, 'setItem'> | nul
   }
 }
 
+/** Images the grid shows at first, and adds with Load more: whole rows at four and at five in a row. */
+export const GRID_BATCH = 40
+/** The same for the library in the image picker, which has four in a row. */
+export const PICKER_BATCH = 24
+
+/** How many to show so that the one at `index` is among them, in whole batches. */
+export function batchesTo(index: number, size: number): number {
+  return (Math.floor(index / size) + 1) * size
+}
+
 const MEDIA_OPEN_KEY = 'bearminion:media-open'
 
 /** The path of the image whose window is open in this tab. A saved page reloads the editor, and the window comes back. */

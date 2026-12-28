@@ -129,6 +129,64 @@ describe('the Media screen', () => {
     await page.close()
   }, 60_000)
 
+  it('shows a large library in parts: pages in the list, Load more in the grid and the picker', async () => {
+    const extra = Array.from({ length: 50 }, (_, index) => `m-${String(index).padStart(2, '0')}-1a2b3c4d.png`)
+    for (const [index, name] of extra.entries()) fs.writeFileSync(upload(name), pixel(index))
+    const total = fs.readdirSync(path.dirname(upload(OLD))).filter((name) => name.endsWith('.png')).length
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    try {
+      await openClean(page, origin, '/')
+      await page.getByRole('navigation', { name: 'Editor' }).getByRole('button', { name: 'Media', exact: true }).click()
+      const media = page.getByRole('main', { name: 'Media' })
+      const cards = media.locator('[data-image]')
+      const more = media.getByRole('button', { name: /^Load more/ })
+      await more.waitFor()
+      expect(await cards.count()).toBe(40)
+      expect(await more.innerText()).toBe(`Load more (${total - 40} left)`)
+      // Select all never ticks what is not on screen, since the next step may be Delete.
+      await media.getByRole('checkbox', { name: 'Select the 40 shown' }).click()
+      expect(await media.getByRole('region', { name: 'Selection' }).innerText()).toContain('40 selected')
+      await media.getByRole('button', { name: 'Clear' }).click()
+      await more.click()
+      await expect.poll(() => cards.count()).toBe(total)
+      expect(await more.count()).toBe(0)
+
+      await media.getByRole('radio', { name: 'List' }).click()
+      const range = media.getByText(/^\d+–\d+ of \d+ images$/)
+      expect(await range.innerText()).toBe(`1–10 of ${total} images`)
+      expect(await cards.count()).toBe(10)
+      await media.getByRole('button', { name: 'Next page' }).click()
+      expect(await range.innerText()).toBe(`11–20 of ${total} images`)
+      // The window goes on into the next page, and closes on the image it showed.
+      await cards
+        .last()
+        .getByRole('button', { name: /^Details of/ })
+        .click()
+      await page.getByRole('button', { name: 'Next image' }).click()
+      await page.keyboard.press('Escape')
+      expect(await range.innerText()).toBe(`21–30 of ${total} images`)
+      // An upload is shown where its name puts it.
+      await media.locator('input[type="file"]').setInputFiles({ name: 'zebra.png', mimeType: 'image/png', buffer: pixel(200) })
+      await media.locator('[data-image^="zebra-"]').waitFor({ timeout: 20_000 })
+      fs.rmSync(upload((await media.locator('[data-image^="zebra-"]').getAttribute('data-image')) as string))
+      await media.getByRole('radio', { name: 'Grid' }).click()
+
+      await media.getByRole('button', { name: `Replace ${OLD} everywhere` }).click()
+      const picker = page.getByRole('dialog', { name: `Replace ${OLD}` })
+      await picker.getByRole('tab', { name: /Library/ }).click()
+      expect(await picker.getByRole('listitem').count()).toBe(24)
+      const rest = picker.getByRole('button', { name: /^Load more/ })
+      while ((await rest.count()) > 0) await rest.click()
+      // Every other image, the one uploaded above included. The dialog still hears the keyboard without its button.
+      expect(await picker.getByRole('listitem').count()).toBe(total)
+      await page.keyboard.press('Escape')
+      await picker.waitFor({ state: 'detached' })
+    } finally {
+      for (const name of extra) fs.rmSync(upload(name), { force: true })
+      await page.close()
+    }
+  }, 90_000)
+
   it('deletes the selected images nothing uses, after one question, and names the one that stays', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     await openClean(page, origin, '/')
