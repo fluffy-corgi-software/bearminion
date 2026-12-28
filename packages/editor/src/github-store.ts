@@ -1,4 +1,5 @@
 import { isAssetPath } from './asset-paths.js'
+import { branchFor, scopeKey } from './pr-scope.js'
 import { cacheFor, indexTree, limiter, type RepoTree } from './github-snapshot.js'
 import type { ListedImage, SavedImage } from './images.js'
 import { StoreError } from './store-error.js'
@@ -130,30 +131,6 @@ function termTitle(scope: string): string {
   const parts = scope.split(':').slice(1)
   const [locale, taxonomy, slug] = parts.length === 3 ? parts : [undefined, ...parts]
   return `term: ${taxonomy}/${slug}${locale === undefined ? '' : ` (${locale})`}`
-}
-
-function branchStem(scope: string): string {
-  // `collection:<id>:<slug>` keeps its parts apart: `blog-en` + `x` and `blog` + `en-x` must not share a branch. So does
-  // an entry of another language, `page:de:about`, which must not meet the default's page `de-about`.
-  if (scope.startsWith('collection:') || scope.split(':').length >= 3) {
-    const parts = scope
-      .split(':')
-      .map((piece) =>
-        piece
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-+|-+$/g, '')
-          .slice(0, 40),
-      )
-      .filter((piece) => piece !== '')
-    return `bearminion/${parts.join('/')}`
-  }
-  const part = scope
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-  return `bearminion/${part === '' ? 'edit' : part}`
 }
 
 const MAX_BRANCHES_PER_SCOPE = 20
@@ -566,7 +543,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
           if (file.key === 'site.json') return 'site'
           if (file.key === 'redirects.json') return 'redirects'
           const page = file.key ? /^pages\/([^/]+)\.json$/.exec(file.key) : null
-          return page ? `page:${page[1]}` : 'edits'
+          return page?.[1] ? scopeKey({ kind: 'page', slug: page[1] }) : 'edits'
         }),
     )
     const [only] = scopes
@@ -796,7 +773,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
 
   /** The branch of one entry's pull request: `bearminion/<scope>`, then `-2`, `-3` once earlier pull requests are closed. */
   async function activeBranch(scope: string): Promise<{ name: string; exists: boolean }> {
-    const stem = branchStem(scope)
+    const stem = branchFor(scope)
     for (let index = 1; index <= MAX_BRANCHES_PER_SCOPE; index += 1) {
       const name = index === 1 ? stem : `${stem}-${index}`
       if ((await branchHead(name)) === undefined) return { name, exists: false }

@@ -294,10 +294,9 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
   if (names[0] === 'redirects') return runAddRedirects(root, names.slice(1), values, io)
   if (names[0] === 'site-files') return runAddSiteFiles(root, names.slice(1), values, io)
   if (names[0] === 'hosted') return runAddHosted(root, names.slice(1), values, io)
-  if (names[0] === 'type') return runAddTypes(root, names.slice(1), values, io, values['files-only'] ? 'files' : 'type')
-  if (names[0] === 'blog') return runAddTypes(root, names.slice(1), values, io, 'blog')
-  if (names[0] === 'locale') return runAddTypes(root, names.slice(1), values, io, values['files-only'] ? 'locale-files' : 'locale')
-  if (names[0] === 'taxonomy') return runAddTypes(root, names.slice(1), values, io, values['files-only'] ? 'taxonomy-files' : 'taxonomy')
+  const declare = names[0] === undefined || !Object.hasOwn(DECLARATIONS, names[0]) ? undefined : DECLARATIONS[names[0]]
+  if (declare?.files && values['files-only']) return runFilesOnly(root, names.slice(1), values, io, declare.files)
+  if (declare) return declare.run(root, names.slice(1), values, io)
   const { log } = io
   const json = values.json === true
   const fail = (message: string, code = 1, extra: Record<string, unknown> = {}) => {
@@ -767,7 +766,51 @@ async function runAddHosted(root: string, names: string[], values: Values, io: I
   return installed === 'failed' ? 1 : 0
 }
 
-type TypesMode = 'files' | 'type' | 'blog' | 'locale' | 'locale-files' | 'taxonomy' | 'taxonomy-files'
+/** What a declaring command brings up to date before it declares anything, and how it speaks of it. */
+interface Feature {
+  /** The registry group of the starter's files that publish it. */
+  group: 'types' | 'locales' | 'taxonomies'
+  /** What the files alone are for: "content types". */
+  label: string
+  /** What one declaration is called: "the blog type". */
+  name: (id: string) => string
+  /** What `--files-only` leaves no room for. */
+  leaveOut: string
+  /** What to do once the files alone are in place. */
+  next: () => string[]
+}
+
+const TYPES_FEATURE: Feature = {
+  group: 'types',
+  label: 'content types',
+  name: (id) => `the ${id} type`,
+  leaveOut: 'the id and the type options',
+  next: nextSteps,
+}
+const LOCALES_FEATURE: Feature = {
+  group: 'locales',
+  label: 'locales',
+  name: languageLabel,
+  leaveOut: 'the language code',
+  next: localeFilesNextSteps,
+}
+const TAXONOMIES_FEATURE: Feature = {
+  group: 'taxonomies',
+  label: 'taxonomies',
+  name: (id) => `the ${id} taxonomy`,
+  leaveOut: 'the id and the taxonomy options',
+  next: taxonomyFilesNextSteps,
+}
+
+type AddCommand = (root: string, names: string[], values: Values, io: Io) => Promise<number>
+
+/** The commands that declare something in the site's content model. With `files`, `--files-only` brings those alone. */
+const DECLARATIONS: Record<string, { run: AddCommand; files?: Feature }> = {
+  type: { run: runAddType, files: TYPES_FEATURE },
+  blog: { run: runAddBlog },
+  locale: { run: runAddLocale, files: LOCALES_FEATURE },
+  taxonomy: { run: runAddTaxonomy, files: TAXONOMIES_FEATURE },
+}
 
 /** The files `add type` (or `add locale`) writes, in the order they are written, what is left to do by hand, and next. */
 interface Declaration {
@@ -805,22 +848,8 @@ function planDeclaration(root: string, spec: TypeSpec): Declaration | string {
   return { id: spec.id, writes, manual: manualSteps(indexAction, model.action, spec.id), next: typeNextSteps(spec) }
 }
 
-/** The type `add type` or `add blog` declares: the preset, the flags, the answers in a terminal, or a reason why not. */
-async function resolveSpec(
-  root: string,
-  names: string[],
-  values: Values,
-  io: Io,
-  mode: 'type' | 'blog',
-): Promise<TypeSpec | { error: string; code: number }> {
-  if (mode === 'blog') {
-    if (names.length > 0 || hasShapeFlags(values)) {
-      return { error: '`add blog` takes no names or type options. For a blog of another shape: npx bearminion add type blog', code: 2 }
-    }
-    const registered = (type: string) =>
-      fs.existsSync(path.join(root, SECTIONS_PATH, type.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase(), 'definition.ts'))
-    return withSiteSections(PRESETS.blog as TypeSpec, registered)
-  }
+/** The type `add type` declares: from the flags, from the answers in a terminal, or a reason why not. */
+async function resolveSpec(root: string, names: string[], values: Values, io: Io): Promise<TypeSpec | { error: string; code: number }> {
   if (names.length > 1) return { error: '`add type` declares one type at a time: npx bearminion add type news', code: 2 }
   const id = names[0]
   if (id !== undefined) {
@@ -843,71 +872,94 @@ async function resolveSpec(
   return problem ? { error: problem, code: 2 } : spec
 }
 
-/**
- * `add type --files-only` brings the site's own files up to the ones that publish content types. `add type` does that, then
- * declares one type: its file in src/lib/types, a line in the index, and `types: siteTypes` in the content model when
- * that file is shaped like the starter's. `add blog` is `add type` with the blog preset.
- */
-async function runAddTypes(root: string, names: string[], values: Values, io: Io, mode: TypesMode): Promise<number> {
-  const { log } = io
-  const json = values.json === true
-  const fail = (message: string, code = 1, extra: Record<string, unknown> = {}) => {
-    log(json ? JSON.stringify({ ok: false, error: message, ...extra }, null, 2) : message)
+/** Says why a command stops, as text or JSON, and gives its exit code. */
+const failWith =
+  (values: Values, io: Io) =>
+  (message: string, code = 1, extra: Record<string, unknown> = {}): number => {
+    io.log(values.json === true ? JSON.stringify({ ok: false, error: message, ...extra }, null, 2) : message)
     return code
   }
-  let declaration: Declaration | undefined
-  const locales = mode === 'locale' || mode === 'locale-files'
-  const taxonomies = mode === 'taxonomy' || mode === 'taxonomy-files'
-  if (mode === 'blog' && values['files-only'])
-    return fail('`add blog` declares the blog. For the files alone: npx bearminion add type --files-only', 2)
-  if (mode === 'files' || mode === 'locale-files' || mode === 'taxonomy-files') {
-    if (names.length > 0 || hasShapeFlags(values) || hasTaxonomyFlags(values)) {
-      return fail(
-        mode === 'files'
-          ? '--files-only updates the files and declares nothing: leave out the id and the type options.'
-          : mode === 'taxonomy-files'
-            ? '--files-only updates the files and declares nothing: leave out the id and the taxonomy options.'
-            : '--files-only updates the files and declares nothing: leave out the language code.',
-        2,
-      )
-    }
-  } else if (mode === 'taxonomy') {
-    const spec = await resolveTaxonomySpec(root, names, values, io)
-    if ('error' in spec) return fail(spec.error, spec.code)
-    const planned = planTaxonomy(root, spec)
-    if (typeof planned === 'string') return fail(planned, 2)
-    declaration = { id: planned.id, writes: planned.writes, manual: planned.manual, next: planned.next }
-  } else if (mode === 'locale') {
-    if (names.length !== 1 || hasShapeFlags(values)) {
-      return fail('Give one language code and nothing else: npx bearminion add locale de', 2)
-    }
-    let releaseTexts: string | undefined
-    try {
-      releaseTexts = fs.readFileSync(path.join(loadRegistry(io.registryDir).dir, 'files', 'src/i18n/en.json'), 'utf8')
-    } catch {
-      releaseTexts = undefined
-    }
-    const planned = planLocale(root, names[0] as string, releaseTexts, values.force === true)
-    if (typeof planned === 'string') return fail(planned, 2)
-    declaration = { id: planned.code, writes: planned.writes, manual: planned.manual, next: planned.next }
-  } else {
-    const spec = await resolveSpec(root, names, values, io, mode)
-    if ('error' in spec) return fail(spec.error, spec.code)
-    const planned = planDeclaration(root, spec)
-    if (typeof planned === 'string') return fail(planned)
-    // `--taxonomy categories`: the new type's file binds taxonomies the site already declares, with their defaults.
-    for (const taxonomy of values.taxonomy ?? []) {
-      if (!fs.existsSync(path.join(root, TAXONOMIES_DIR, `${taxonomy}.ts`))) {
-        return fail(`There is no taxonomy "${taxonomy}" in ${TAXONOMIES_DIR}. Add it first: npx bearminion add taxonomy ${taxonomy}`, 2)
-      }
-      if (spec.kind === 'single')
-        return fail('A single is one document, so it has nothing to file under a taxonomy. Leave out --taxonomy.', 2)
-      const file = planned.writes[0]
-      const bound = file && bindInTypeFile(file.source, taxonomy, { type: spec.id, required: false, multiple: false, noindex: false })
-      if (file && bound?.action === 'update') file.source = bound.source
-    }
-    declaration = planned
+
+/** `--files-only`: brings the site's own files up to the ones that publish the feature, and declares nothing. */
+async function runFilesOnly(root: string, names: string[], values: Values, io: Io, feature: Feature): Promise<number> {
+  if (names.length > 0 || hasShapeFlags(values) || hasTaxonomyFlags(values)) {
+    return failWith(values, io)(`--files-only updates the files and declares nothing: leave out ${feature.leaveOut}.`, 2)
   }
+  return writeDeclaration(root, values, io, feature)
+}
+
+/**
+ * `add type`: one type, as its file in src/lib/types, a line in the index, and `types: siteTypes` in the content model
+ * when that file is shaped like the starter's.
+ */
+async function runAddType(root: string, names: string[], values: Values, io: Io): Promise<number> {
+  const spec = await resolveSpec(root, names, values, io)
+  return 'error' in spec ? failWith(values, io)(spec.error, spec.code) : declareType(root, spec, values, io)
+}
+
+/** `add blog`: `add type` with the blog preset, and the sections of its template that the site has. */
+async function runAddBlog(root: string, names: string[], values: Values, io: Io): Promise<number> {
+  const fail = failWith(values, io)
+  if (values['files-only']) return fail('`add blog` declares the blog. For the files alone: npx bearminion add type --files-only', 2)
+  if (names.length > 0 || hasShapeFlags(values)) {
+    return fail('`add blog` takes no names or type options. For a blog of another shape: npx bearminion add type blog', 2)
+  }
+  const registered = (type: string) =>
+    fs.existsSync(path.join(root, SECTIONS_PATH, type.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase(), 'definition.ts'))
+  return declareType(root, withSiteSections(PRESETS.blog as TypeSpec, registered), values, io)
+}
+
+async function declareType(root: string, spec: TypeSpec, values: Values, io: Io): Promise<number> {
+  const fail = failWith(values, io)
+  const planned = planDeclaration(root, spec)
+  if (typeof planned === 'string') return fail(planned)
+  // `--taxonomy categories`: the new type's file binds taxonomies the site already declares, with their defaults.
+  for (const taxonomy of values.taxonomy ?? []) {
+    if (!fs.existsSync(path.join(root, TAXONOMIES_DIR, `${taxonomy}.ts`))) {
+      return fail(`There is no taxonomy "${taxonomy}" in ${TAXONOMIES_DIR}. Add it first: npx bearminion add taxonomy ${taxonomy}`, 2)
+    }
+    if (spec.kind === 'single')
+      return fail('A single is one document, so it has nothing to file under a taxonomy. Leave out --taxonomy.', 2)
+    const file = planned.writes[0]
+    const bound = file && bindInTypeFile(file.source, taxonomy, { type: spec.id, required: false, multiple: false, noindex: false })
+    if (file && bound?.action === 'update') file.source = bound.source
+  }
+  return writeDeclaration(root, values, io, TYPES_FEATURE, planned)
+}
+
+async function runAddLocale(root: string, names: string[], values: Values, io: Io): Promise<number> {
+  const fail = failWith(values, io)
+  if (names.length !== 1 || hasShapeFlags(values)) return fail('Give one language code and nothing else: npx bearminion add locale de', 2)
+  let releaseTexts: string | undefined
+  try {
+    releaseTexts = fs.readFileSync(path.join(loadRegistry(io.registryDir).dir, 'files', 'src/i18n/en.json'), 'utf8')
+  } catch {
+    releaseTexts = undefined
+  }
+  const planned = planLocale(root, names[0] as string, releaseTexts, values.force === true)
+  if (typeof planned === 'string') return fail(planned, 2)
+  const { code, writes, manual, next } = planned
+  return writeDeclaration(root, values, io, LOCALES_FEATURE, { id: code, writes, manual, next })
+}
+
+async function runAddTaxonomy(root: string, names: string[], values: Values, io: Io): Promise<number> {
+  const fail = failWith(values, io)
+  const spec = await resolveTaxonomySpec(root, names, values, io)
+  if ('error' in spec) return fail(spec.error, spec.code)
+  const planned = planTaxonomy(root, spec)
+  if (typeof planned === 'string') return fail(planned, 2)
+  const { id, writes, manual, next } = planned
+  return writeDeclaration(root, values, io, TAXONOMIES_FEATURE, { id, writes, manual, next })
+}
+
+/**
+ * The part every declaring command shares: brings the feature's files up to this release, then writes what is declared.
+ * It shows the plan, stops on a file the person changed, and asks before writing.
+ */
+async function writeDeclaration(root: string, values: Values, io: Io, feature: Feature, declaration?: Declaration): Promise<number> {
+  const { log } = io
+  const json = values.json === true
+  const fail = failWith(values, io)
 
   let loaded: ReturnType<typeof loadRegistry>
   let plan: ReturnType<typeof planTypes>
@@ -915,7 +967,7 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
   try {
     loaded = loadRegistry(io.registryDir)
     lock = readLock(root, loaded.registry.template)
-    plan = planTypes(root, loaded.registry, lock, values.overwrite === true, locales ? 'locales' : taxonomies ? 'taxonomies' : 'types')
+    plan = planTypes(root, loaded.registry, lock, values.overwrite === true, feature.group)
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
@@ -952,7 +1004,7 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
     for (const note of plan.notes) log(note)
     log('')
     if (!declaration) {
-      for (const line of locales ? localeFilesNextSteps() : taxonomies ? taxonomyFilesNextSteps() : nextSteps()) log(line)
+      for (const line of feature.next()) log(line)
       return
     }
     for (const line of declaration.manual) log(line)
@@ -960,17 +1012,7 @@ async function runAddTypes(root: string, names: string[], values: Values, io: Io
   }
 
   if (!json) {
-    const what = declaration
-      ? locales
-        ? languageLabel(declaration.id)
-        : taxonomies
-          ? `the ${declaration.id} taxonomy`
-          : `the ${declaration.id} type`
-      : locales
-        ? 'locales'
-        : taxonomies
-          ? 'taxonomies'
-          : 'content types'
+    const what = declaration ? feature.name(declaration.id) : feature.label
     log(`${values['dry-run'] ? 'Would add' : 'Adding'} ${what} (bearminion ${registry.version})`)
     log('')
     for (const file of changes) {
