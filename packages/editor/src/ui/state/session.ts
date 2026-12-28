@@ -156,7 +156,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
   /** A content reload arrived during a save. It runs once the save settles. */
   let reloadQueued = false
   let reloadArrived: (() => void) | null = null
-  /** The browser's own `location.reload`. The reload guard replaces the global one and hands the original here. */
+  /** `location.reload`, unless a test hands in its own. */
   let nativeReload: () => void = () => location.reload()
 
   /** Set once the editor has worked out which language the address is in. */
