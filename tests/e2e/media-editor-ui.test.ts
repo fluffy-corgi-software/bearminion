@@ -352,6 +352,7 @@ describe('the Media screen', () => {
     // Typed and not saved: leaving asks first.
     await spare.getByRole('button', { name: 'Next image' }).click()
     await page.getByRole('alertdialog', { name: 'Unsaved alt text' }).getByRole('button', { name: 'Cancel' }).click()
+    await page.evaluate(() => document.documentElement.setAttribute('data-before-library', ''))
     await spare.getByRole('button', { name: 'Save alt text' }).click()
     await expect.poll(() => fs.existsSync(path.join(site.root, 'content/media.json'))).toBe(true)
     expect(site.readJson('content/media.json')).toEqual({ images: { [srcOf(NEW)]: { alt: 'A new picture' } } })
@@ -361,6 +362,8 @@ describe('the Media screen', () => {
     const window = page.getByRole('dialog', { name: OLD })
     expect(await window.innerText()).toContain('No alt text')
     await window.getByRole('textbox', { name: 'Alt text' }).fill('An old picture')
+    // No page shows the library's file, so writing it for the first time reloaded nothing.
+    expect(await page.locator('html[data-before-library]').count()).toBe(1)
     expect(await window.getByRole('checkbox', { name: /Also use it in the 1 place/ }).isChecked()).toBe(true)
     await page.evaluate(() => document.documentElement.setAttribute('data-before-reload', ''))
     await page.keyboard.press('Enter')

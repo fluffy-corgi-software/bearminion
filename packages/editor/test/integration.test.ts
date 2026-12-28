@@ -157,7 +157,7 @@ describe('content reload', () => {
     vi.useFakeTimers()
     const sent: unknown[] = []
     const server = { ws: { send: (payload: unknown) => sent.push(payload) } }
-    const reloads = dropEarlyReloadAfterSave(server as never)
+    const reloads = dropEarlyReloadAfterSave(server as never, '/tmp/site/content')
     server.ws.send({ type: 'full-reload' })
     reloads.saving()
     server.ws.send({ type: 'full-reload' })
@@ -167,6 +167,25 @@ describe('content reload', () => {
     vi.advanceTimersByTime(3500)
     server.ws.send({ type: 'full-reload' })
     expect(sent).toHaveLength(4)
+  })
+
+  it('drops Vite’s own reload for a content file the editor just wrote, which comes before the new content', () => {
+    vi.useFakeTimers()
+    const sent: unknown[] = []
+    const server = { ws: { send: (payload: unknown) => sent.push(payload) } }
+    const reloads = dropEarlyReloadAfterSave(server as never, '/tmp/site/content')
+    const written = { type: 'full-reload', triggeredBy: '/tmp/site/content/media.json', path: '*' }
+    const component = { type: 'full-reload', triggeredBy: '/tmp/site/src/components/Hero.astro', path: '*' }
+    const fresh = { type: 'full-reload', path: '*' }
+    reloads.saving()
+    server.ws.send(written)
+    server.ws.send(component)
+    server.ws.send(fresh)
+    expect(sent).toEqual([component, fresh])
+    // Later, the file was changed by something else than the editor.
+    vi.advanceTimersByTime(3500)
+    server.ws.send(written)
+    expect(sent).toHaveLength(3)
   })
 
   it('full-reloads when content JSON changes and ignores temp files', async () => {
