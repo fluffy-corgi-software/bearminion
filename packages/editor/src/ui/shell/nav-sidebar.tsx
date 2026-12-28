@@ -117,7 +117,7 @@ export function NavSidebar({ groups }: { groups: NavGroup[] }) {
     <nav class={open ? 'bm-nav bm-chrome' : 'bm-nav bm-nav-rail bm-chrome'} aria-label="Editor">
       <div class="bm-nav-brand">
         <BearMark class="bm-nav-mark" />
-        {open && <span class="bm-nav-name">BearMinion CMS</span>}
+        {open && <span class="bm-nav-name">BearMinion</span>}
       </div>
       <ThinScroll onScroll={() => tip && tipAt(tip.label, tip.item)}>
         {groups.map((group) => (
