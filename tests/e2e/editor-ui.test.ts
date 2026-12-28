@@ -1092,8 +1092,9 @@ describe('editor overlay', () => {
     await steps.click()
     const list = page.getByRole('dialog', { name: 'Undo history' })
     await list.getByRole('button', { name: 'Go back to step 0' }).click()
-    expect(await title.textContent()).toBe(original)
-    expect(await steps.textContent()).toBe('0/1')
+    // The page is redrawn a moment after the step.
+    await expect.poll(() => title.textContent()).toBe(original)
+    await expect.poll(() => steps.textContent()).toBe('0/1')
     // It opens under the arrows, not at the right edge like the list of changes.
     const [from, under] = await Promise.all([list.boundingBox(), bar.locator('[data-undo]').boundingBox()])
     expect(Math.abs((from?.x ?? 0) - (under?.x ?? 0))).toBeLessThan(2)
@@ -1108,7 +1109,7 @@ describe('editor overlay', () => {
     await settingsPanel(page, 'Navigation').waitFor()
     expect(await bar.locator('.bm-topbar-title').textContent()).toBe('Home')
     await bar.getByRole('button', { name: 'Redo', exact: true }).click()
-    expect(await title.textContent()).toBe('Steps and all')
+    await expect.poll(() => title.textContent()).toBe('Steps and all')
 
     // The heading, and what styled a word of the old one. Unsaved edits keep Save in reach on every screen, and the
     // open page comes back from its listing with them.
@@ -1117,7 +1118,7 @@ describe('editor overlay', () => {
     expect(await bar.getByRole('button', { name: /^Unsaved · \d+ changes$/ }).isVisible()).toBe(true)
     await openScreen(page, 'Pages')
     await page.getByRole('main', { name: 'Pages' }).getByRole('button', { name: 'Home', exact: true }).click()
-    expect(await title.textContent()).toBe('Steps and all')
+    await expect.poll(() => title.textContent()).toBe('Steps and all')
     await page.close()
   }, 90_000)
 
