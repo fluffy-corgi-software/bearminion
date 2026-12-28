@@ -133,10 +133,10 @@ function MediaCard({ image, usages, replaceable, selected, onOpen, onSelect, onR
         <span class="bm-media-name" title={image.path}>
           {image.filename}
         </span>
+        <span class="bm-media-use" title={usages.join('\n')}>
+          {usedLine(usages)}
+        </span>
       </button>
-      <span class="bm-media-use" title={usages.join('\n')}>
-        {usedLine(usages)}
-      </span>
       {replaceable && (
         <button
           type="button"

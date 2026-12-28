@@ -4457,7 +4457,7 @@ details[open] > summary .bm-chevron {
   color: var(--ink);
 }
 tbody .bm-tr:hover {
-  background: oklch(0.985 0.002 250);
+  background: oklch(0.97 0.003 250);
 }
 tbody .bm-tr-on,
 tbody .bm-tr-on:hover {
@@ -4687,12 +4687,26 @@ tbody .bm-tr-on:hover {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 8px 12px;
   border-radius: 12px;
   background: #fff;
   box-shadow: 0 0 0 1px var(--bm-shell-line);
   min-width: 0;
+}
+/* The button is the card, so the card answers the pointer as one piece: nothing in it gets a background of its own. */
+.bm-media-pending,
+.bm-panel .bm-media-card > button.bm-media-open {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 4px;
+  padding: 8px 8px 12px;
+  border-radius: 12px;
+}
+.bm-media-card:not(.bm-media-pending):hover {
+  background: var(--bm-fill);
+}
+.bm-media-card:hover .bm-media-thumb:not([data-loading]) {
+  background: transparent;
 }
 .bm-media-thumb {
   display: grid;
@@ -4773,9 +4787,18 @@ tbody .bm-tr-on:hover {
 .bm-media-card-on {
   box-shadow: 0 0 0 2px var(--accent);
 }
+/* As tall as the Grid and List switch across from it. The bar that takes its place is taller: the margin makes up for it. */
 .bm-media-all {
-  min-height: 42px;
+  height: 36px;
+  margin: 3px 0;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--bm-shell-line);
   font-size: 13px;
+}
+.bm-media-all:hover {
+  background: var(--bm-fill);
 }
 .bm-media-layout {
   margin-left: auto;
@@ -4849,12 +4872,11 @@ tbody .bm-tr-on:hover {
   text-align: left;
   cursor: pointer;
 }
+.bm-panel button.bm-media-open:hover:not(:disabled) {
+  background: none;
+}
 .bm-panel button.bm-media-open .bm-media-name {
   display: block;
-}
-.bm-panel button.bm-media-open:hover .bm-media-name {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .bm-panel button.bm-media-open:focus-visible {
   outline: 2px solid var(--accent);

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { deflateSync } from 'node:zlib'
-import type { Browser, Page } from 'playwright'
+import type { Browser, Locator, Page } from 'playwright'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { launchBrowser, openClean, startDevServer, type DevServer } from './dev-server'
 import { copyStarter, type StarterCopy } from './site-copy'
@@ -303,7 +303,14 @@ describe('the Media screen', () => {
     await openClean(page, origin, '/')
     const media = await openMedia(page)
     const opener = media.getByRole('button', { name: `Details of ${OLD}` })
-    await opener.click()
+    // The card answers the pointer as one piece, down to its last line, and nothing in it gets a box of its own.
+    const card = media.locator(`[data-image="${OLD}"]`)
+    const background = (locator: Locator) => locator.evaluate((node) => getComputedStyle(node).backgroundColor)
+    const resting = await background(card)
+    await card.getByText('Used on Home page › Hero').hover()
+    expect(await background(card)).not.toBe(resting)
+    expect(await background(opener)).toBe('rgba(0, 0, 0, 0)')
+    await card.getByText('Used on Home page › Hero').click()
     const window = page.getByRole('dialog', { name: OLD })
     await expect.poll(() => window.innerText()).toContain('1 × 1 px')
     const text = await window.innerText()
