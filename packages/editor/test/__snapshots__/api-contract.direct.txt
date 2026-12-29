@@ -1851,6 +1851,11 @@ GET /site
   404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"not_found","message":"Content file not found: site.json"}
 
+## The undo of a page set to draft
+GET /versions/c000141/undo
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"commit":{"sha":"c000141","short":"c000141","message":"Someone else","author":"Bot","at":"2026-01-01T01:22:00Z","parent":"c000140"},"fingerprint":"85f74023c10e3fe9fa4875c0fdf0ccfb","files":[{"path":"content/pages/shown.json","key":"pages/shown.json","title":"Shown","changes":[{"id":"content/pages/shown.json#field/status","kind":"field","label":"Status","path":"status","state":"ready","now":"draft","after":"published","publishes":true}]}]}
+
 ## Left behind
 {
  "commits": [
@@ -2204,6 +2209,18 @@ GET /site
   [
    "Someone else",
    "content/site.json"
+  ],
+  [
+   "Someone else",
+   "content/site.json"
+  ],
+  [
+   "Someone else",
+   "content/pages/shown.json"
+  ],
+  [
+   "Someone else",
+   "content/pages/shown.json"
   ]
  ],
  "branches": [
@@ -2227,10 +2244,12 @@ GET /site
    "content/pages/contact.json fd4f6e0464fe",
    "content/pages/copied.json fdbb8530ad58",
    "content/pages/index.json ee47119a3629",
+   "content/pages/shown.json fbed5daf70c1",
    "content/pages/team-copy.json c8c6052e77d7",
    "content/pages/team.json 6879c9b2ece4",
    "content/redirects.json 0bed4ff75fb4",
    "content/singles/about.json 7e444c0b88df",
+   "content/site.json 5ee0b481e5bd",
    "content/taxonomies/categories/culture.json 03c793ecd5a7",
    "content/taxonomies/categories/opera.json e288b806113a",
    "content/taxonomies/categories/theatre.json 6cceebc7e57f",

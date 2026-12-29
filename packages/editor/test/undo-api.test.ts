@@ -18,6 +18,7 @@ import { stableStringify } from '../src/stable-json.js'
 import { createFileStore } from '../src/store.js'
 import { defineTaxonomies, resolveTaxonomies, taxonomy } from '../src/taxonomies.js'
 import { defaultTheme } from '../src/theme.js'
+import { initialPicks } from '../src/ui/history/undo-picks.js'
 import { FakeGithub } from './fake-github.js'
 import { sectionRegistry, siteDefinition } from './starter.js'
 
@@ -75,8 +76,7 @@ function client(api: (method: string, route: string, body?: unknown) => Promise<
   const states = (from: UndoPlan) => Object.fromEntries(all(from.files).map((change) => [change.id, change.state]))
   const undo = async (sha: string, ids?: string[] | ((from: UndoPlan) => string[]), query = '') => {
     const from = await plan(sha, query)
-    const ready = all(from.files).filter((change) => change.state === 'ready' && !change.deletes)
-    const changes = typeof ids === 'function' ? ids(from) : (ids ?? ready.map((change) => change.id))
+    const changes = typeof ids === 'function' ? ids(from) : (ids ?? [...initialPicks(from.files)])
     return api('POST', `/versions/${sha}/undo${query}`, { changes, fingerprint: from.fingerprint })
   }
   return { plan, states, undo }
@@ -587,6 +587,26 @@ describe('undoing a commit in the hosted editor', () => {
     expect((await api('GET', '/pages/about')).status).toBe(200)
     const branch = mode === 'pr' ? 'bearminion/page-about' : undefined
     expect(github.text(PHOTO, branch)).toBe('png')
+  })
+
+  it.each(['direct', 'pr'] as const)('publishes a page that was set to draft only when that is picked, in %s mode', async (mode) => {
+    const { github, undo, plan, push, api, pulls } = await world(mode)
+    const sha = push({ [ABOUT]: about({ title: 'New', status: 'draft' }) })
+    const status = `${ABOUT}#field/status`
+    expect((await plan(sha)).files.flatMap((file) => file.changes).filter((change) => change.publishes)).toMatchObject([
+      { id: status, label: 'Status', state: 'ready', now: 'draft', after: 'published' },
+    ])
+    // As the window has it at first: the title goes back, and the page stays a draft.
+    expect((await undo(sha)).body).toMatchObject({ changes: 1, written: [ABOUT] })
+    expect((await api('GET', '/pages/about')).body).toMatchObject({ title: 'about', status: 'draft' })
+    const branch = mode === 'pr' ? 'bearminion/page-about' : 'main'
+    const there = (name?: string) => JSON.parse(github.text(ABOUT, name) ?? '{}') as Doc
+    expect(there(branch)).toMatchObject({ title: 'about', status: 'draft' })
+    expect((await undo(sha, [status])).status).toBe(201)
+    expect(there(branch)).toEqual(JSON.parse(FILES[ABOUT] ?? '{}'))
+    // In a pull request nothing is published before the merge.
+    expect(pulls()).toEqual(mode === 'pr' ? ['bearminion/page-about'] : [])
+    if (mode === 'pr') expect(there()).toMatchObject({ title: 'New', status: 'draft' })
   })
 
   it('in pull request mode, goes where the page is edited and adds to what waits there', async () => {

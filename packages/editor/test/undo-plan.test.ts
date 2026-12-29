@@ -73,7 +73,7 @@ describe('undoing the fields of a page', () => {
   it('says "published" for a page whose file has no status, in both directions', () => {
     const row = { id: 'field/status', kind: 'field', label: 'Status', path: 'status' }
     const drafted = source(page(), page({ status: 'draft' }))
-    expect(undoChanges(drafted)).toEqual([{ ...row, state: 'ready', now: 'draft', after: 'published' }])
+    expect(undoChanges(drafted)).toEqual([{ ...row, state: 'ready', now: 'draft', after: 'published', publishes: true }])
     expect(written(drafted)).toEqual(page())
     const published = source(page({ status: 'draft' }), page())
     expect(undoChanges(published)).toEqual([{ ...row, state: 'ready', now: 'published', after: 'draft' }])
@@ -89,12 +89,29 @@ describe('undoing the fields of a page', () => {
   it('says the same for a type with a draft switch of its own', () => {
     const post = (draft?: boolean) => page({ fields: { excerpt: 'Short', ...(draft === undefined ? {} : { draft }) } })
     const row = { id: 'field/fields.draft', kind: 'field', label: 'Status', path: 'fields › draft', state: 'ready' }
-    expect(undoChanges(source(post(false), post(true)))).toEqual([{ ...row, now: 'draft', after: 'published' }])
+    expect(undoChanges(source(post(false), post(true)))).toEqual([{ ...row, now: 'draft', after: 'published', publishes: true }])
     expect(undoChanges(source(post(true), post()))).toEqual([{ ...row, now: 'published', after: 'draft' }])
     expect(written(source(post(), post(true)))).toEqual(post())
     // A text that is only called so.
     const text = (draft: string) => page({ fields: { draft } })
     expect(undoChanges(source(text('One'), text('Two')))).toEqual([{ ...row, label: 'Fields › draft', now: 'Two', after: 'One' }])
+  })
+
+  it('says which change publishes the page: the one that takes its last draft mark', () => {
+    const publishing = (from: UndoSource) => undoChanges(from).flatMap((change) => (change.publishes ? [change.id] : []))
+    const post = (status: string | undefined, draft: boolean) => page({ ...(status ? { status } : {}), fields: { draft } })
+    // Set to draft in one commit, by one mark or by both. With both, the undo of the second one is what publishes it.
+    expect(publishing(source(page(), page({ status: 'draft', title: 'New' })))).toEqual(['field/status'])
+    const both = source(post(undefined, false), post('draft', true))
+    expect(publishing(both).sort()).toEqual(['field/fields.draft', 'field/status'])
+    expect(written(both, 'field/status')).toEqual(post(undefined, true))
+    // The other mark was there before the commit, or came after it: the page stays a draft.
+    expect(publishing(source(post('draft', false), post('draft', true)))).toEqual([])
+    expect(publishing(source(post(undefined, false), post(undefined, true), post('draft', true)))).toEqual([])
+    // Nothing is published by what a published page gets back, or by a page that is gone.
+    expect(publishing(source(page({ status: 'draft' }), page()))).toEqual([])
+    expect(publishing(source(page(), page({ status: 'draft' }), page()))).toEqual([])
+    expect(publishing(source(page(), page({ status: 'draft' }), null, { now: undefined }))).toEqual([])
   })
 
   it('says a page that is gone from its address cannot be changed', () => {

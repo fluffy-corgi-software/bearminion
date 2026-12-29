@@ -1016,6 +1016,13 @@ async function script({ send, put }: World): Promise<string[]> {
   await step('GET', '/site')
   put('content/site.json', null)
   await step('GET', '/site')
+
+  title('The undo of a page set to draft')
+  put('content/site.json', stableStringify(site))
+  put('content/pages/shown.json', stableStringify(page('shown', 'Shown')))
+  put('content/pages/shown.json', stableStringify({ ...page('shown', 'Shown'), status: 'draft' }))
+  const { commits } = (await json(await send('GET', '/versions'))) as { commits: { sha: string; branch?: string }[] }
+  await step('GET', `/versions/${commits.find((commit) => commit.branch === undefined)?.sha ?? 'abcdef1'}/undo`)
   return log
 }
 

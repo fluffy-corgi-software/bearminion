@@ -1831,6 +1831,11 @@ GET /site
   404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"not_found","message":"Content file not found: site.json"}
 
+## The undo of a page set to draft
+GET /versions/abcdef1/undo
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"no_undo","message":"Commits cannot be undone here: the store has no undo."}
+
 ## Left behind
 [
  [
@@ -1906,6 +1911,10 @@ GET /site
   "ee47119a3629"
  ],
  [
+  "content/pages/shown.json",
+  "fbed5daf70c1"
+ ],
+ [
   "content/pages/team-copy.json",
   "c8c6052e77d7"
  ],
@@ -1920,6 +1929,10 @@ GET /site
  [
   "content/singles/about.json",
   "7e444c0b88df"
+ ],
+ [
+  "content/site.json",
+  "5ee0b481e5bd"
  ],
  [
   "content/taxonomies/categories/culture.json",

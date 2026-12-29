@@ -1,4 +1,5 @@
 import { compare, excerpt, excerpts, fieldLabel, fieldName, isRecord, leaves, rowLabel, settingWords, siteArea } from './changes.js'
+import { isDraft } from './routing.js'
 import { stableStringify } from './stable-json.js'
 
 /*
@@ -38,6 +39,8 @@ export interface UndoChange {
   after?: string
   /** Undoing it deletes the document. */
   deletes?: true
+  /** Undoing it publishes the document, a draft now. */
+  publishes?: true
   /** Changes that go with this one: the redirect written when a page was deleted or moved. */
   with?: string[]
   /** `blocked`: why. */
@@ -526,6 +529,7 @@ export function undoChanges(source: UndoSource): UndoChange[] {
     })
   }
   const [old, next] = [fieldsOf(before), fieldsOf(after)]
+  const undrafted: Unit[] = []
   for (const unit of changedUnits(old, next)) {
     const path = unitPath(unit)
     const [target, left, value] = [old, next, here?.value].map((document) => pick(holderOf(document, unit.at), unit))
@@ -534,6 +538,7 @@ export function undoChanges(source: UndoSource): UndoChange[] {
     const setting = settingWords(path, [target, left, value])
     const [was, is, says] = setting?.words ?? []
     if (setting && was === is) continue
+    if (says === 'draft' && was === 'published') undrafted.push(unit)
     changes.push({
       id: `field/${path}`,
       kind: 'field',
@@ -543,6 +548,11 @@ export function undoChanges(source: UndoSource): UndoChange[] {
         ? { state: stateOf(was, is, says), now: says, after: was }
         : { state: stateOf(target, left, value), ...unitTexts(unit, value, target) }),
     })
+  }
+  // A type with a draft switch of its own can have a status as well: the page is published when neither is left.
+  if (here && !isDraft(undrafted.reduce<Doc>((document, unit) => withUnit(document, old, unit), here.value))) {
+    const ids = new Set(undrafted.map((unit) => `field/${unitPath(unit)}`))
+    for (const change of changes) if (ids.has(change.id)) change.publishes = true
   }
   if (shape === 'page') changes.push(...sectionChanges(source, here?.value))
   if (here) return changes

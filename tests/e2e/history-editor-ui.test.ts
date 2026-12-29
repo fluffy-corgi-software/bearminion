@@ -115,6 +115,50 @@ describe('the History screen', () => {
     await page.close()
   })
 
+  it('leaves a page a draft unless its status is ticked too', async () => {
+    const about = readPage(ABOUT)
+    site.writeJson(ABOUT, { ...about, title: 'About, not ready', status: 'draft' })
+    commit('Take About offline')
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    await openClean(page, origin, '/about')
+    const history = await openCommit(page, 'Take About offline')
+    // What the commit did, in the words of the Page tab.
+    const row = history.locator('.bm-diff-row', { hasText: 'Status' })
+    await row.waitFor()
+    expect(await row.locator('.bm-diff-chip').allTextContents()).toEqual(['Before: published', 'After: draft'])
+    await history.getByRole('button', { name: 'Undo changes…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Choose what to undo' })
+    const status = dialog.getByRole('checkbox', { name: /: Status$/ })
+    await status.waitFor()
+    expect(await status.isChecked()).toBe(false)
+    const change = dialog.locator('.bm-undo-row', { hasText: 'Status' })
+    expect(await change.locator('.bm-badge').textContent()).toBe('Publishes it')
+    expect(await change.locator('.bm-diff-chip').allTextContents()).toEqual(['Now: draft', 'After the undo: published'])
+    if (process.env.BEARMINION_E2E_SHOTS) await page.screenshot({ path: path.join(process.env.BEARMINION_E2E_SHOTS, 'undo-publishes.png') })
+    // "Select all" stands for what is safe to undo at once, and leaves it alone.
+    const all = dialog.getByRole('checkbox', { name: 'Select all' })
+    await all.uncheck()
+    await all.check()
+    expect(await status.isChecked()).toBe(false)
+    const undoOne = async () => {
+      // About is the open page, so the editor loads it again.
+      const loaded = page.waitForEvent('load')
+      await dialog.getByRole('button', { name: 'Undo 1 change' }).click()
+      await loaded
+      await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
+    }
+    await undoOne()
+    expect(readPage(ABOUT)).toMatchObject({ title: about.title, status: 'draft' })
+
+    await openCommit(page, 'Take About offline')
+    await history.getByRole('button', { name: 'Undo changes…' }).click()
+    await status.check()
+    await undoOne()
+    // As it was before the commit, the content version the editor writes aside.
+    expect({ ...readPage(ABOUT), schemaVersion: undefined }).toEqual(about)
+    await page.close()
+  })
+
   it('asks about unsaved edits first, and comes back to the same commit', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     await openClean(page, origin, '/')

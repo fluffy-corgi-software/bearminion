@@ -1851,6 +1851,11 @@ GET /site
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Put","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
 
+## The undo of a page set to draft
+GET /versions/c000145/undo
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"commit":{"sha":"c000145","short":"c000145","message":"Someone else","author":"Bot","at":"2026-01-01T01:24:00Z","parent":"c000144"},"fingerprint":"85f74023c10e3fe9fa4875c0fdf0ccfb","files":[{"path":"content/pages/shown.json","key":"pages/shown.json","title":"Shown","changes":[{"id":"content/pages/shown.json#field/status","kind":"field","label":"Status","path":"status","state":"ready","now":"draft","after":"published","publishes":true}]}]}
+
 ## Left behind
 {
  "commits": [
@@ -2210,6 +2215,18 @@ GET /site
   [
    "Someone else",
    "content/site.json"
+  ],
+  [
+   "Someone else",
+   "content/site.json"
+  ],
+  [
+   "Someone else",
+   "content/pages/shown.json"
+  ],
+  [
+   "Someone else",
+   "content/pages/shown.json"
   ]
  ],
  "branches": [
@@ -2855,8 +2872,10 @@ GET /site
    "content/pages/404.json 0a4194baf348",
    "content/pages/contact.json 40f83af280cb",
    "content/pages/index.json a84b988f3546",
+   "content/pages/shown.json fbed5daf70c1",
    "content/pages/team.json 98b80c825716",
    "content/redirects.json 0bed4ff75fb4",
+   "content/site.json 5ee0b481e5bd",
    "content/taxonomies/categories/culture.json 7a665f36be07",
    "content/taxonomies/categories/theatre.json 6cceebc7e57f",
    "content/taxonomies/tags/bad.json de08bb546fe3",
