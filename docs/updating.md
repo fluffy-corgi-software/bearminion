@@ -97,7 +97,7 @@ npx bearminion add site-files --styles           # take this release's
 | `src/components/sections/definitions.ts`, your own sections | Yours |
 | `src/i18n/` other than `en.json`, `src/assets/uploads/` | Your translations of the theme's texts, and your images |
 | `src/dev/`, Storybook's `*.stories.ts` | Tools for working on the starter; your pages do not use them |
-| `astro.config.ts`, `package.json` and everything else outside `src/` | Yours. The release notes say when one needs a new line. `vercel.ts` is updated by `npx bearminion add redirects` |
+| `astro.config.ts`, `package.json`, `AGENTS.md` and everything else outside `src/` | Yours. The release notes say when one needs a new line. `vercel.ts` is updated by `npx bearminion add redirects` |
 | `content/` | Nothing to do. When a release changes the content format, the site reads old files as they are and the editor rewrites each one in the new format the next time it saves it (see [Content files](content.md)) |
 
 A starter file you deleted stays deleted: `status` calls a file missing only when another file in your site uses it.

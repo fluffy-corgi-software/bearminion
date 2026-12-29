@@ -27,8 +27,61 @@ Do these in order. Work from the command line, and never say the form works unti
    - A message sent from the deployed site arrived in the inbox (look in spam too).
 5. **When it fails,** ask for the error line from the host's function log (not the environment), and read the table in the Forms guide's Troubleshooting page. Most failures are a variable that is missing on the host, a deploy that did not happen after setting it, or an import without `.js`.
 
+## Content files
+
+Content lives in `content/` as JSON. The person edits it in the dev editor (`npm run dev`, then click a text on the page), and you can edit the files. What is unsaved in an open editor is not in the files, so ask the person to save first.
+
+- **Where things are.** A page is `content/pages/<slug>.json`, and `slug` is its address (`index` is the home page). `content/site.json` has the name, the header, the footer, the colours and the default SEO. With content types, an entry is `content/<type>/<slug>.json`, with a `fields` object of its own, and a single document `content/singles/<type>.json`. Another language has the same folders in `content/<code>/`.
+- **A page** looks like this:
+
+```json
+{
+  "schemaVersion": 3,
+  "sections": [
+    {
+      "id": "hero",
+      "props": {
+        "heading": "We repair bicycles.",
+        "marks": [{ "end": 18, "italic": true, "start": 10 }],
+        "sub": "Bring yours **before nine** and ride it home at five. [See the prices](/prices)."
+      },
+      "tone": "base",
+      "type": "hero",
+      "variant": "centered"
+    }
+  ],
+  "seo": { "description": "A bicycle workshop in the old town.", "title": "Bicycle repairs" },
+  "slug": "repairs",
+  "status": "draft",
+  "title": "Repairs"
+}
+```
+
+- **Sections.** `type` is one of the directories in `src/components/sections/` (`textImage` is `text-image/`). Its `definition.ts` has the schema of `props`, the variants, and `defaults`, a complete example. Every section of a page has an `id` of its own. Keep the `id` of a section you change: History follows a section by it.
+- **Texts.** A heading is plain text, and `marks` style parts of it: `start` is the position of the first character, `end` the one after the last. When you change a heading, work its marks out again, or the wrong words are styled. Longer texts are Markdown, never HTML.
+- **Drafts.** `"status": "draft"` keeps a page out of the build, the lists and the sitemap; without it the next build publishes the page. Give it to a page you create, unless the person asked for it to go live. An entry whose type has a `draft` field, as the blog has, keeps it there instead: `"fields": { "draft": true }`.
+- **`schemaVersion`** says which shape a file has. The site brings an older file up to date when it reads it, so never raise the number by hand. A new file takes the one in `src/lib/content-model.ts`.
+- **Images** come from `src/assets/uploads/` only. Put the file there and write `"image": { "alt": "What it shows", "src": "src/assets/uploads/shop.webp" }`. PNG, JPEG, WebP, GIF and AVIF work, and the name takes letters, digits, `.`, `_` and `-`.
+- **Generated code.** Do not edit `definitions.gen.ts` and `components.gen.ts` in `src/components/sections/`. After adding, renaming or removing a directory there, run `npx bearminion sync`.
+- **Check it.** `npm run build` reads every file against the schemas, and names the file and the field that is wrong.
+
+## Adding to the site, and updating it
+
+Each command lists the files it is about to write. `--dry-run` stops there, and where there is no terminal to ask in, only `--yes` lets it write. Files the person changed are left alone: do not pass `--overwrite`, which replaces them, or `--styles`, which replaces the site's fonts and colours, unless the person agrees. `npx bearminion --help` has every option.
+
+| To | Run |
+| --- | --- |
+| Add a section | `npx bearminion add <section>`; `npx bearminion add --list` names them |
+| Add a blog | `npx bearminion add blog` |
+| Add another kind of content | `npx bearminion add type projects --field year:number`, or `--kind single` for one page at a fixed address |
+| File entries under categories or tags | `npx bearminion add taxonomy tags --to blog` |
+| Add a language | `npx bearminion add locale de` |
+| Have Vercel answer the redirects made in the editor | `npx bearminion add redirects` |
+| Let people edit online, signed in with GitHub | `npx bearminion add hosted` |
+| See which files are behind the installed release | `npx bearminion status` |
+| Update the starter's files outside the sections | `npx bearminion add site-files` |
+
 ## Other work on this site
 
-- Content lives in `content/` and is edited in the dev editor (`npm run dev`). Sections are in `src/components/sections`; `npx bearminion add <section>` adds one and `npx bearminion status` shows what is out of date, and `npx bearminion add site-files` updates the starter's files outside the sections.
 - Run `npm run build` before saying a change is done.
-- Guides: https://docs.bearminion.com
+- Guides: https://docs.bearminion.com. [Content files](https://docs.bearminion.com/content) has every field of a page and of `site.json`, and [Update your site](https://docs.bearminion.com/updating) the steps for a new release.
