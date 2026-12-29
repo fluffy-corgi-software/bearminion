@@ -90,7 +90,7 @@ End-to-end tests need Playwright's Chromium (`pnpm e2e:setup`). Where that canno
 
 ## Where the project stands
 
-Last checked at 1.32.2, December 2026. `packages/editor/CHANGELOG.md` has the details.
+Last checked at 1.33.0, December 2026. `packages/editor/CHANGELOG.md` has the details.
 
 - **Works:** pages, sections, media with alt texts per language, content types with listings, taxonomies with archives, locales, redirects, drafts, forms with Resend, a cookie banner, History with undo of single changes, the online editor on Vercel, and updates of a site's own files through `status` and `add`.
 - **Experimental:** Markdown collections. They have an API but no screen in the editor (`docs/collections.md`).
