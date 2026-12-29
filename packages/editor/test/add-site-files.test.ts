@@ -188,6 +188,49 @@ describe('bearminion add site-files', () => {
   })
 })
 
+describe('a section on an earlier release', () => {
+  const DEFINITION = 'src/components/sections/hero/definition.ts'
+  const HERO = 'src/components/sections/hero/Hero.astro'
+  const TITLE = 'src/components/atoms/Title.astro'
+  const hero = (tag: string) => `---\nimport Title from '../../atoms/Title.astro'\n---\n<${tag}><Title /></${tag}>\n`
+  const before: Record<string, string> = { ...OLD, [TITLE]: '<b>old</b>\n', [HERO]: hero('div') }
+  const after: Record<string, string> = { ...NEW, [TITLE]: '<b>new</b>\n', [HERO]: hero('section') }
+  /** A site with the Hero section, whose definition is this release's. */
+  const siteWith = (registry: string, files: Record<string, string>) =>
+    siteOf({ ...files, [DEFINITION]: read(registry, `files/${DEFINITION}`) })
+
+  it('is named when shared files change under it, with the command that updates it', async () => {
+    const registry = registryOf(after, before)
+    const site = siteWith(registry, before)
+    const { code, text } = await exec(site, registry, 'add', 'site-files', '--yes')
+    expect(code, text).toBe(0)
+    expect(text).toContain('Sections from an earlier release: hero.')
+    expect(text).toMatch(/npx bearminion add hero$/m)
+    expect(read(site, TITLE)).toBe(after[TITLE])
+    expect(read(site, HERO)).toBe(before[HERO])
+    // Nothing is replaced under it the second time, so there is nothing to say.
+    expect((await exec(site, registry, 'add', 'site-files', '--yes')).text).not.toContain('Sections from an earlier release')
+  })
+
+  it('is not named when it is this release’s, or when nothing it uses changes', async () => {
+    const registry = registryOf(after, before)
+    for (const file of [HERO, TITLE]) {
+      const site = siteWith(registry, { ...before, [file]: after[file] ?? '' })
+      const report = JSON.parse((await exec(site, registry, 'add', 'site-files', '--dry-run', '--json')).text)
+      expect(report.files).toContainEqual({ path: FOOTER, state: 'outdated', action: 'update' })
+      expect(report.olderSections).toEqual([])
+    }
+  })
+
+  it('is named when --styles takes the stylesheet that draws it', async () => {
+    const registry = registryOf({ ...after, [LOOK_FILE]: 'a {}\n' }, { ...before, [LOOK_FILE]: 'b {}\n' })
+    const site = siteWith(registry, { ...before, [TITLE]: after[TITLE] ?? '', [LOOK_FILE]: 'b {}\n' })
+    expect((await exec(site, registry, 'add', 'site-files', '--dry-run')).text).not.toContain('Sections from an earlier release')
+    const styled = await exec(site, registry, 'add', 'site-files', '--styles', '--dry-run')
+    expect(styled.text).toContain('Sections from an earlier release: hero.')
+  })
+})
+
 describe('the stylesheet, which sets the look of the site', () => {
   const [earlier, mine, release] = [':root { --radius: 1rem }\n', ':root { --radius: 2px }\n', ':root { --radius: 0 }\n']
   const registryWithLook = () => registryOf({ ...NEW, [LOOK_FILE]: release }, { ...OLD, [LOOK_FILE]: earlier })

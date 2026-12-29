@@ -39,8 +39,8 @@ import {
 } from './add/taxonomy.js'
 import { applySiteFiles, planSiteFiles, type SiteFileAction, writesSiteFile } from './add/site-files.js'
 import { applyTypes, nextSteps, planTypes, writesTypes } from './add/types.js'
-import { dirtyFiles, isPresent, LOOK_FILE, planAdd, writesFile, type FileAction, type Plan } from './add/plan.js'
-import { fileState, isBehind, statusOf, type FileState } from './add/status.js'
+import { dirtyFiles, isPresent, LOOK_FILE, planAdd, replacedFiles, writesFile, type FileAction, type Plan } from './add/plan.js'
+import { fileState, isBehind, leftBehind, type OlderSections, statusOf, type FileState } from './add/status.js'
 import { SITE_GROUP } from './registry/group-names.js'
 import { REGISTRY_SCHEMA_VERSION, type Registry, type RegistryItem } from './registry/types.js'
 import { SectionsError, staleSectionsMessage, syncSections } from './sections-manifest.js'
@@ -299,6 +299,18 @@ function lookNote(state: FileState | undefined, skip = ''): string | undefined {
   return `${LOOK_FILE} sets your site's look, so it was left as it is. ${next}`
 }
 
+/** The sections an update leaves on an earlier release, and the one command that brings them along. */
+function olderSectionsNote({ outdated, changed }: OlderSections, adding: readonly string[] = []): string[] {
+  if (outdated.length + changed.length === 0) return []
+  const lines = [
+    `Sections from an earlier release: ${[...outdated, ...changed].join(', ')}. This release's shared files (type, spacing, buttons) go under them, so a page can mix two looks.`,
+  ]
+  if (outdated.length > 0) lines.push(`Update them together: npx bearminion add ${[...adding, ...outdated].join(' ')}`)
+  if (changed.length > 0)
+    lines.push(`You changed files of ${changed.join(', ')}. See how first: npx bearminion add ${changed.join(' ')} --diff`)
+  return lines
+}
+
 function diffAgainstRelease(root: string, registryDir: string, file: string): string {
   const result = spawnSync(
     'git',
@@ -368,9 +380,13 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
     if (!items.includes(item)) items.push(item)
   }
 
+  const adding = items.map((item) => item.dir)
   let plan: Plan
+  let older: OlderSections
   try {
-    plan = planAdd(root, registry, items, { overwrite: values.overwrite, lock: readLock(root, registry.template) })
+    const lock = readLock(root, registry.template)
+    plan = planAdd(root, registry, items, { overwrite: values.overwrite, lock })
+    older = leftBehind(root, registry, lock, SECTIONS_PATH, replacedFiles(plan.files), adding)
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
@@ -384,6 +400,7 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
         version: registry.version,
         sections: plan.sections.map((section) => section.dir),
         files: plan.files.map(({ path: file, action }) => ({ path: file, action })),
+        olderSections: [...older.outdated, ...older.changed],
         npm: plan.npm,
         dirty: plan.dirty,
         ...extra,
@@ -435,6 +452,7 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
   if (!json && plan.files.some((file) => file.action === 'update')) {
     log('Shared files that you did not change are replaced by this release. Other sections use them: read the diff and run your build.')
   }
+  if (!json) for (const line of olderSectionsNote(older, adding)) log(line)
   if (!json && plan.dirty.length > 0) log(`Uncommitted changes in ${plan.dirty.join(', ')} will be overwritten.`)
 
   if (values['dry-run']) {
@@ -499,6 +517,7 @@ async function runAddSiteFiles(root: string, names: string[], values: Values, io
   let loaded: ReturnType<typeof loadRegistry>
   let lock: ReturnType<typeof readLock>
   let plan: ReturnType<typeof planSiteFiles>
+  let older: OlderSections
   try {
     loaded = loadRegistry(io.registryDir)
     lock = readLock(root, loaded.registry.template)
@@ -507,6 +526,7 @@ async function runAddSiteFiles(root: string, names: string[], values: Values, io
       skipChanged: values['skip-changed'],
       styles: values.styles,
     })
+    older = leftBehind(root, loaded.registry, lock, SECTIONS_PATH, replacedFiles(plan.files))
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
@@ -519,13 +539,15 @@ async function runAddSiteFiles(root: string, names: string[], values: Values, io
     ? undefined
     : plan.files.find((file) => file.path === LOOK_FILE && file.action === 'keep' && isBehind(file.state))
   const skipped = plan.files.filter((file) => file.action === 'keep' && file.state !== 'edited' && file !== look)
-  const dirty = dirtyFiles(
-    root,
-    writes.filter((file) => file.action !== 'create').map((file) => file.path),
-  )
+  const dirty = dirtyFiles(root, replacedFiles(plan.files))
   const installPlan = Object.keys(plan.npm).length > 0 ? installCommand(detectPackageManager(root), plan.npm) : undefined
+  const olderSections = [...older.outdated, ...older.changed]
   const report = (extra: Record<string, unknown>) =>
-    JSON.stringify({ ok: conflicts.length === 0, version: registry.version, files: plan.files, npm: plan.npm, dirty, ...extra }, null, 2)
+    JSON.stringify(
+      { ok: conflicts.length === 0, version: registry.version, files: plan.files, olderSections, npm: plan.npm, dirty, ...extra },
+      null,
+      2,
+    )
   const plural = (count: number) => `${count} file${count === 1 ? '' : 's'}`
 
   if (!json) {
@@ -562,7 +584,7 @@ async function runAddSiteFiles(root: string, names: string[], values: Values, io
   // Not to someone who is looking at the difference already.
   const stylesheet =
     values.diff && look?.state !== 'outdated' ? undefined : lookNote(look?.state, skipped.length > 0 ? ' --skip-changed' : '')
-  if (!json && stylesheet) log(stylesheet)
+  if (!json) for (const line of [...(stylesheet ? [stylesheet] : []), ...olderSectionsNote(older)]) log(line)
   if (writes.length === 0) {
     log(json ? report({ written: [] }) : 'Nothing to write.')
     return 0
@@ -679,10 +701,7 @@ async function runAddHosted(root: string, names: string[], values: Values, io: I
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
-  plan.dirty = dirtyFiles(
-    root,
-    plan.files.filter((file) => file.action === 'update' || file.action === 'overwrite').map((file) => file.path),
-  )
+  plan.dirty = dirtyFiles(root, replacedFiles(plan.files))
   const conflicts = plan.files.filter((file) => file.action === 'conflict')
   const changes = plan.files.filter((file) => file.action !== 'same')
   const installPlan = Object.keys(plan.npm).length > 0 ? installCommand(plan.packageManager, plan.npm) : undefined
@@ -1004,7 +1023,7 @@ async function writeDeclaration(root: string, values: Values, io: Io, feature: F
   }
   const { registry, dir: registryDir } = loaded
   plan.dirty = dirtyFiles(root, [
-    ...plan.files.filter((file) => file.action === 'update' || file.action === 'overwrite').map((file) => file.path),
+    ...replacedFiles(plan.files),
     ...(declaration?.writes.filter((write) => write.action === 'update').map((write) => write.path) ?? []),
   ])
   const conflicts = plan.files.filter((file) => file.action === 'conflict')

@@ -59,6 +59,10 @@ export interface Plan {
 const WRITES: ReadonlySet<FileAction> = new Set(['create', 'update', 'overwrite'])
 export const writesFile = (action: FileAction) => WRITES.has(action)
 
+/** The files of a plan that the site has and that this release's copies replace. */
+export const replacedFiles = (files: ReadonlyArray<{ path: string; action: string }>): string[] =>
+  files.filter((file) => file.action === 'update' || file.action === 'overwrite').map((file) => file.path)
+
 /** Decides what happens to every file the sections need. Reads the site, writes nothing. */
 export function planAdd(
   root: string,
@@ -82,10 +86,7 @@ export function planAdd(
     sections: [...sections],
     files,
     npm,
-    dirty: dirtyFiles(
-      root,
-      files.filter((file) => file.action === 'update' || file.action === 'overwrite').map((file) => file.path),
-    ),
+    dirty: dirtyFiles(root, replacedFiles(files)),
   }
 }
 

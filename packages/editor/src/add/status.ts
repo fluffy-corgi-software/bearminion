@@ -158,3 +158,38 @@ export function statusOf(root: string, registry: Registry, lock: LockFile, secti
   }
   return { version: registry.version, files, sections, groups, siteFiles, updatable }
 }
+
+/** Sections that stay an earlier release's while an update replaces files they share with others. */
+export interface OlderSections {
+  /** Nobody changed them: `add` brings them along when it is given their names. */
+  outdated: string[]
+  /** You changed files they need, so `add` would stop on them. */
+  changed: string[]
+}
+
+/**
+ * The sections of the site an update leaves behind: it is about to replace files they import, such as the type scale or
+ * the buttons, and their own files are an earlier release's. They still build, but a page can then mix two looks.
+ */
+export function leftBehind(
+  root: string,
+  registry: Registry,
+  lock: LockFile,
+  sectionsPath: string,
+  replaced: readonly string[],
+  adding: readonly string[] = [],
+): OlderSections {
+  const older: OlderSections = { outdated: [], changed: [] }
+  if (replaced.length === 0) return older
+  const status = statusOf(root, registry, lock, sectionsPath)
+  const behind = new Set(status.files.filter((file) => isBehind(file.state)).map((file) => file.path))
+  for (const { dir, added } of status.sections) {
+    const files = registry.items[dir]?.files ?? []
+    // The stylesheet draws every section, though none imports it.
+    const touched = replaced.some((file) => file === LOOK_FILE || files.includes(file))
+    const own = files.filter((file) => file.startsWith(`${sectionsPath}/${dir}/`))
+    if (!added || adding.includes(dir) || !touched || !own.some((file) => behind.has(file))) continue
+    older[status.updatable.includes(dir) ? 'outdated' : 'changed'].push(dir)
+  }
+  return older
+}
