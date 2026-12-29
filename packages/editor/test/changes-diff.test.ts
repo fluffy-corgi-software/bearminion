@@ -46,6 +46,14 @@ describe('version diff', () => {
     expect(diff.summary).toBe('1 section added · 2 removed · 1 link changed')
   })
 
+  it('has no row without a name for a page that was made or deleted', () => {
+    const page = { title: 'About', seo: { title: 'About' }, sections: [section('a', 'hero', 'intro', {})] }
+    for (const diff of [describePageDiff(page, null), describePageDiff(null, page)]) {
+      expect(diff.rows.map((row) => row.label)).toEqual(['Title', 'SEO title'])
+    }
+    expect(describeSiteDiff({ name: 'Demo' }, null).rows).toHaveLength(1)
+  })
+
   it('labels page fields and site fields', () => {
     expect(describePageDiff({ title: 'A' }, { title: 'B' }).rows[0]).toMatchObject({ label: 'Title', path: 'title', is: 'field' })
     const site = describeSiteDiff({ header: { links: [{ label: 'Blog' }] } }, { header: { links: [{ label: 'News' }] } })

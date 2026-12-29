@@ -13,6 +13,7 @@ import { destroyRichEditors } from '../rich-editor.js'
 import type { UiState } from './ui.js'
 
 const PREVIEW_KEY = 'bearminion:preview'
+const COMMIT_KEY = 'bearminion:history-commit'
 
 function readStorage(storage: () => Storage, key: string): string | null {
   try {
@@ -108,15 +109,18 @@ export function createChrome(ui: UiState) {
     if (openedAfresh()) {
       writeStorage(session, VIEW_KEY, null)
       writeStorage(session, PREVIEW_KEY, null)
+      writeStorage(session, COMMIT_KEY, null)
     }
     ui.view.value = parseView(readStorage(session, VIEW_KEY))
+    ui.historyCommit.value = readStorage(session, COMMIT_KEY)
     wasWide = window.innerWidth >= INSPECTOR_CLOSE_BELOW
     // Preview mode survives a reload for the rest of the browser session, until it is turned off.
     if (readStorage(session, PREVIEW_KEY) !== null) enterPreview()
   }
 
-  /** Keep the view and whether the inspector is open for the next page view of this browser session. */
-  function remember(view: string, open: boolean) {
+  /** Keep the view, the commit History shows and whether the inspector is open for the next page view of this browser session. */
+  function remember(view: string, open: boolean, commit: string | null) {
+    writeStorage(session, COMMIT_KEY, commit)
     writeStorage(session, VIEW_KEY, view === 'canvas' ? null : view)
     writeStorage(session, INSPECTOR_OPEN_KEY, open ? '1' : '0')
   }

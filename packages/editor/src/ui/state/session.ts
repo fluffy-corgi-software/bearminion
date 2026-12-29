@@ -589,9 +589,9 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
    * Runs a list action that writes other documents, then reads the lists again. The dev server reloads the page for
    * each file written: with unsaved edits that asked to leave after every action, and a reload in the middle of
    * deleting several entries stopped the rest. Those reloads are held until the action is done; then a clean editor
-   * reloads once, so the page shows the change, and one with unsaved edits stays and keeps them.
+   * reloads once, so the page shows the change, and one with unsaved edits stays and keeps them. True when it reloads.
    */
-  async function writeLists(run: () => Promise<void>): Promise<void> {
+  async function writeLists(run: () => Promise<void>): Promise<boolean> {
     if (listWrites === 0) listReloadSeen = false
     listWrites += 1
     try {
@@ -614,9 +614,11 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
     } finally {
       listWrites -= 1
     }
-    if (listWrites > 0 || !listReloadSeen || leaving) return
+    if (listWrites > 0 || !listReloadSeen || leaving) return false
     listReloadSeen = false
-    if (!doc.dirty.peek() && ui.screenSave.peek()?.dirty !== true) nativeReload()
+    if (doc.dirty.peek() || ui.screenSave.peek()?.dirty === true) return false
+    nativeReload()
+    return true
   }
 
   async function loadGit() {

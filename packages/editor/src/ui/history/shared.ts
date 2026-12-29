@@ -50,7 +50,7 @@ export function documentLabel(key: string | undefined, path: string, pages: read
 export type CommitsState =
   | { status: 'loading' }
   | { status: 'failed'; message: string; missing: boolean }
-  | { status: 'ready'; commits: VersionCommit[]; cursor?: string; branch?: string; restoreCommits: boolean; more: boolean }
+  | { status: 'ready'; commits: VersionCommit[]; cursor?: string; branch?: string; restoreCommits: boolean; undo: boolean; more: boolean }
 
 /** The commit history, newest first, with `loadMore` for older pages. `reload` starts over. */
 export function useCommits(): { state: CommitsState; loadMore: () => void; reload: () => void } {
@@ -89,6 +89,7 @@ function ready(page: VersionPage, known: VersionCommit[]): CommitsState {
     ...(page.cursor ? { cursor: page.cursor } : {}),
     ...(page.branch ? { branch: page.branch } : {}),
     restoreCommits: page.restoreCommits,
+    undo: page.undo === true,
     more: page.cursor !== undefined,
   }
 }

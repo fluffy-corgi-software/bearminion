@@ -75,9 +75,10 @@ export function attachReactions({ doc, ui, layout, undo, drafts, session, chrome
       ui.previewing.value
       layout.schedule()
     }),
-    // Come back to the same view, with the inspector as it was, after a reload (a save, another document).
+    // Come back to the same view, with the inspector as it was, after a reload (a save, another document). History
+    // opened again later starts at the newest commit.
     effect(() => {
-      chrome.remember(ui.view.value, ui.open.value)
+      chrome.remember(ui.view.value, ui.open.value, ui.view.value === 'history' ? ui.historyCommit.value : null)
     }),
   ]
   return () => {

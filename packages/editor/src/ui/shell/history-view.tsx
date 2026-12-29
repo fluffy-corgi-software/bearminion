@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'preact/hooks'
-import type { VersionCommit, VersionFile } from '../../api-types.js'
+import type { UndoResult, VersionCommit, VersionFile } from '../../api-types.js'
 import { type DiffRow, type DocumentDiff, describePageDiff, describeSiteDiff } from '../../changes.js'
 import { foldDiff, lineDiff } from '../../line-diff.js'
-import { getVersion, getVersionText, restoreVersion, versionFileUrl } from '../api-client.js'
-import { ConfirmDialog } from '../dialogs/dialog.js'
+import { currentLocale, getVersion, getVersionText, versionFileUrl } from '../api-client.js'
+import { UndoDialog } from '../dialogs/undo-dialog.js'
 import { type CommitsState, documentLabel, fullDate, timelineDate, useCommits } from '../history/shared.js'
 import { SkeletonLine, SkeletonLines } from './loading.js'
-import { ScrollLock } from '../scroll-lock.js'
 import { useEditor } from '../state/editor.js'
 
 const STATUS_LABEL: Record<VersionFile['status'], string> = {
@@ -169,22 +168,8 @@ function ContentDiff({ diff }: { diff: FileDiff }) {
   return <DiffRows diff={diff.diff} />
 }
 
-/** One changed file as a card: its name and a summary, Restore, and what changed. */
-function FileCard({
-  commit,
-  file,
-  label,
-  restoreLabel,
-  busy,
-  onRestore,
-}: {
-  commit: VersionCommit
-  file: VersionFile
-  label: string
-  restoreLabel: string | null
-  busy: boolean
-  onRestore: () => void
-}) {
+/** One changed file as a card: its name and a summary, and what changed. */
+function FileCard({ commit, file, label }: { commit: VersionCommit; file: VersionFile; label: string }) {
   const { doc } = useEditor()
   const diff = useFileDiff(commit, file, doc.catalog.value?.sectionLabels ?? {})
   const summary = file.asset
@@ -203,11 +188,6 @@ function FileCard({
           </h3>
           <span class="bm-commit-file-sum">{summary}</span>
         </div>
-        {restoreLabel && (
-          <button type="button" class="bm-btn-soft" disabled={busy} onClick={onRestore}>
-            {restoreLabel}
-          </button>
-        )}
       </header>
       {file.asset ? (
         <div class="bm-diff-pad">
@@ -243,8 +223,6 @@ function AssetDiff({ commit, file }: { commit: VersionCommit; file: VersionFile 
     </div>
   )
 }
-
-type Pending = { files: VersionFile[] } | null
 
 /** The versions and the one picked, as grey shapes, until they are read. */
 function TimelineSkeleton() {
@@ -290,12 +268,45 @@ function CommitSkeleton() {
   )
 }
 
-/** One commit: what it changed, file by file, with Restore for all of it or one file. */
-function CommitDetail({ sha, restoreCommits, onRestored }: { sha: string; restoreCommits: boolean; onRestored: () => void }) {
+/** Told once the page is back: the reload an undo sets off takes its message away. */
+const UNDONE_KEY = 'bearminion:undone'
+
+function tellAfterReload(message: string | null) {
+  try {
+    if (message === null) sessionStorage.removeItem(UNDONE_KEY)
+    else sessionStorage.setItem(UNDONE_KEY, message)
+  } catch {
+    // No storage: the new commit at the top of the list says it.
+  }
+}
+
+function toldBeforeReload(): string | null {
+  try {
+    return sessionStorage.getItem(UNDONE_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** One commit: what it changed, file by file, and the button to undo any of it. */
+function CommitDetail({
+  sha,
+  listed,
+  undoable,
+  restoreCommits,
+  onUndone,
+}: {
+  sha: string
+  /** As the list has it: with the pull request it waits on. */
+  listed: VersionCommit | undefined
+  /** The store can undo. */
+  undoable: boolean
+  restoreCommits: boolean
+  onUndone: () => void
+}) {
   const { doc, ui, session } = useEditor()
   const [detail, setDetail] = useState<{ commit: VersionCommit; files: VersionFile[] } | null | 'failed'>(null)
-  const [pending, setPending] = useState<Pending>(null)
-  const [busy, setBusy] = useState(false)
+  const [choosing, setChoosing] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -310,43 +321,38 @@ function CommitDetail({ sha, restoreCommits, onRestored }: { sha: string; restor
 
   if (detail === null) return <CommitSkeleton />
   if (detail === 'failed') return <p class="bm-note">Could not load this commit.</p>
-  const { commit, files } = detail
+  const { files } = detail
+  const commit = { ...detail.commit, ...(listed?.branch === undefined ? {} : { branch: listed.branch }) }
   const pages = doc.pages.value
-  const restorable = files.filter((file) => !(file.status === 'deleted' && file.asset))
+  // An image the commit added stays in the library, so there is nothing to undo about it.
+  const canUndo = undoable && files.some((file) => !(file.asset && file.status === 'added'))
 
-  /** The open document or the site settings, which the editor holds a draft of. */
-  const touchesDraft = (list: readonly VersionFile[]) => list.some((file) => file.key === 'site.json' || file.key === doc.pageFile.value)
-
-  async function restore(list: VersionFile[]) {
-    setBusy(true)
-    const result = await restoreVersion(commit.sha, list.length === files.length ? undefined : list.map((file) => file.path))
-    setBusy(false)
-    setPending(null)
-    if (!result.ok) {
-      ui.toasts.error('Could not restore.', { key: 'restore', lines: [result.message] })
-      return
-    }
-    const count = result.value.written.length + result.value.removed.length
-    ui.toasts.info(
-      result.value.commit
-        ? `Restored ${count} ${count === 1 ? 'file' : 'files'} from ${commit.short} in commit ${result.value.commit}.`
-        : `Restored ${count} ${count === 1 ? 'file' : 'files'} from ${commit.short}. Commit them when you are ready.`,
-      { key: 'restore' },
-    )
-    // The editor holds this document and the site as drafts: load what was restored instead.
-    if (touchesDraft(list)) session.discardAndGo(null)
-    else onRestored()
+  /** With unsaved edits the question comes first: an undo would write under them. */
+  function choose() {
+    if (doc.dirty.peek()) session.requestLeave(null)
+    else setChoosing(true)
   }
 
-  const dirtyNote = (list: readonly VersionFile[]) =>
-    doc.dirty.value && touchesDraft(list) ? ' Your unsaved changes to this page and the site settings are discarded.' : ''
+  function done(result: UndoResult) {
+    setChoosing(false)
+    const what = `Undid ${result.changes} ${result.changes === 1 ? 'change' : 'changes'} from ${commit.short}`
+    const message = !result.commit
+      ? `${what}. Commit the files when you are ready.`
+      : doc.catalog.peek()?.separateDrafts === true
+        ? `${what} in a pull request. Merge it to publish the change.`
+        : `${what} in commit ${result.commit}.`
+    ui.toasts.info(message, { key: 'undo' })
+    tellAfterReload(message)
+    if (result.commit) ui.historyCommit.value = null
+    onUndone()
+  }
 
-  const restoreLabel = (file: VersionFile): string | null => {
-    if (!restorable.includes(file) || files.length < 2) return null
-    if (file.asset) return 'Restore image'
-    if (file.key === 'site.json') return 'Restore settings'
-    if (file.key === 'redirects.json') return 'Restore redirects'
-    return file.key?.endsWith('.json') ? 'Restore page' : 'Restore file'
+  /** The editor holds the open document and the site settings: it loads them again as they are now. */
+  function settled(keys: readonly string[]) {
+    const locale = currentLocale()
+    const own = ['site.json', `site.${locale}.json`, `${locale === null ? '' : `${locale}/`}${doc.pageFile.peek()}`]
+    if (keys.some((key) => own.includes(key))) session.discardAndGo(null)
+    else tellAfterReload(null)
   }
 
   return (
@@ -364,9 +370,9 @@ function CommitDetail({ sha, restoreCommits, onRestored }: { sha: string; restor
             )}
           </p>
         </div>
-        {restorable.length > 0 && (
-          <button type="button" class="bm-btn-primary" disabled={busy} onClick={() => setPending({ files: restorable })}>
-            Restore this version
+        {canUndo && (
+          <button type="button" class="bm-btn-primary" onClick={choose}>
+            Undo changes…
           </button>
         )}
       </header>
@@ -377,40 +383,10 @@ function CommitDetail({ sha, restoreCommits, onRestored }: { sha: string; restor
           commit={commit}
           file={file}
           label={file.asset ? file.path.slice(file.path.lastIndexOf('/') + 1) : documentLabel(file.key, file.path, pages)}
-          restoreLabel={restoreLabel(file)}
-          busy={busy}
-          onRestore={() => setPending({ files: [file] })}
         />
       ))}
-      {pending && (
-        <>
-          <ScrollLock />
-          <ConfirmDialog
-            label="Restore this version"
-            tone="warn"
-            icon="rotate-ccw"
-            body={
-              <>
-                Put{' '}
-                <strong>
-                  {pending.files.length === 1
-                    ? documentLabel(pending.files[0]?.key, pending.files[0]?.path ?? '', pages)
-                    : `${pending.files.length} files`}
-                </strong>{' '}
-                back as they were in <code>{commit.short}</code>, with any images they use that were deleted since.
-              </>
-            }
-            note={`${
-              restoreCommits
-                ? 'This adds a new commit on top; nothing in the history is rewritten.'
-                : 'The files are written to the project; commit them yourself.'
-            }${dirtyNote(pending.files)}`}
-            busy={busy}
-            confirmLabel={busy ? 'Restoring…' : 'Restore'}
-            onConfirm={() => void restore(pending.files)}
-            onCancel={() => setPending(null)}
-          />
-        </>
+      {choosing && (
+        <UndoDialog commit={commit} commits={restoreCommits} onUndone={done} onSettled={settled} onClose={() => setChoosing(false)} />
       )}
     </article>
   )
@@ -463,12 +439,19 @@ function CommitList({
   )
 }
 
-/** The History screen: every commit of the content and the images, and what each changed, with Restore. */
+/** The History screen: every commit of the content and the images, what each changed, and undoing it. */
 export function HistoryView() {
   const { ui } = useEditor()
   const { state, loadMore, reload } = useCommits()
   const wanted = ui.historyCommit.value
   const selected = state.status === 'ready' ? (wanted ?? state.commits[0]?.sha ?? null) : null
+
+  useEffect(() => {
+    const message = toldBeforeReload()
+    if (message === null) return
+    tellAfterReload(null)
+    ui.toasts.info(message, { key: 'undo' })
+  }, [])
 
   return (
     <div class="bm-listing bm-history">
@@ -513,11 +496,10 @@ export function HistoryView() {
             <CommitDetail
               key={selected}
               sha={selected}
+              listed={state.commits.find((commit) => commit.sha === selected)}
+              undoable={state.undo}
               restoreCommits={state.restoreCommits}
-              onRestored={() => {
-                ui.historyCommit.value = null
-                reload()
-              }}
+              onUndone={reload}
             />
           )}
         </div>
