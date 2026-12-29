@@ -26,10 +26,7 @@ function parse(text: string | undefined): unknown {
 }
 
 type FileDiff =
-  | { kind: 'loading' }
-  | { kind: 'failed' }
-  | { kind: 'fields'; diff: DocumentDiff }
-  | { kind: 'lines'; before: string; after: string }
+  { kind: 'loading' } | { kind: 'failed' } | { kind: 'fields'; diff: DocumentDiff } | { kind: 'lines'; before: string; after: string }
 
 /** A content file as the sections and values it changed, or as lines when it is not a document the editor knows. */
 function useFileDiff(commit: VersionCommit, file: VersionFile, labels: Record<string, string>): FileDiff {

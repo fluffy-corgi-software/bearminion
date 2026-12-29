@@ -57,7 +57,7 @@ export function placeSectionToolbar(input: SectionToolbarPlaceInput): SectionToo
     return { visible: true, top, left: Math.max(left, 0) }
   }
 
-  const top = sectionTop >= pinTop ? sectionTop : pinTop
+  const top = Math.max(sectionTop, pinTop)
   // While stuck, the toolbar stays inside this section. Hiding it as the
   // section ends keeps it off the next section's top edge.
   if (sectionTop < pinTop && top + toolbarHeight > sectionBottom) return hiddenToolbar()
