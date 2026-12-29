@@ -10,7 +10,9 @@ import {
   isProjectPath,
   isSha,
   planRestore,
+  type RestoreChange,
   restoreMessage,
+  type RestoreResult,
   type VersionCommit,
   VersionError,
   type VersionFile,
@@ -76,15 +78,17 @@ export async function gitInfo(context: EditorContext): Promise<GitInfo> {
     git(context.root, ['status', '--porcelain=v1', '-z', '-uall', '--', ...trackedPaths(context)]),
     git(context.root, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => ''),
   ])
-  const files = parsePorcelain(status)
-  const topLevel = (await git(context.root, ['rev-parse', '--show-toplevel'])).trim()
-  // Porcelain paths are relative to the repository root. Show them relative to the project instead.
-  const prefix = path.relative(topLevel, context.root).split(path.sep).join('/')
-  const shown = files.map((file) => ({
+  return { enabled: true, repo: true, branch: branch.trim() || undefined, files: await inProject(context.root, parsePorcelain(status)) }
+}
+
+/** Porcelain paths are relative to the repository root. The same files, relative to the project instead. */
+async function inProject(root: string, files: readonly ChangedFile[]): Promise<ChangedFile[]> {
+  const topLevel = (await git(root, ['rev-parse', '--show-toplevel'])).trim()
+  const prefix = path.relative(topLevel, root).split(path.sep).join('/')
+  return files.map((file) => ({
     ...file,
     path: prefix !== '' && file.path.startsWith(`${prefix}/`) ? file.path.slice(prefix.length + 1) : file.path,
   }))
-  return { enabled: true, repo: true, branch: branch.trim() || undefined, files: shown }
 }
 
 /**
@@ -204,7 +208,8 @@ export function fileVersions(context: EditorContext): VersionsPort {
     }
   }
 
-  async function filesOf(sha: string, also?: readonly string[]): Promise<VersionFile[]> {
+  /** What the commit changed since its first parent: for a merge, what it brought into the branch, as GitHub shows it. */
+  async function filesOf({ sha, parent }: VersionCommit, also?: readonly string[]): Promise<VersionFile[]> {
     const out = await git(root, [
       'diff-tree',
       '--no-commit-id',
@@ -214,7 +219,7 @@ export function fileVersions(context: EditorContext): VersionsPort {
       '--name-status',
       '-z',
       '--relative',
-      sha,
+      ...(parent === undefined ? [sha] : [parent, sha]),
       '--',
       ...scope(also),
     ])
@@ -247,8 +252,65 @@ export function fileVersions(context: EditorContext): VersionsPort {
     }
   }
 
+  /** Those of `paths` that `git status` lists. */
+  async function uncommitted(paths: readonly string[]): Promise<string[]> {
+    if (paths.length === 0) return []
+    const status = await git(root, ['status', '--porcelain=v1', '-z', '-uall', '--', ...paths])
+    return (await inProject(root, parsePorcelain(status))).map((file) => file.path)
+  }
+
+  /** Refuses to write over changes that are in no commit: they would be lost, or land in this one. */
+  async function refuseUncommitted(changes: readonly RestoreChange[]) {
+    const dirty = await uncommitted(changes.map((change) => change.path))
+    if (dirty.length === 0) return
+    throw new VersionError('dirty', `Commit or discard the changes to ${dirty.join(', ')} first: restoring would overwrite them.`)
+  }
+
+  /** Writes the files, and with `git` on commits them. */
+  async function write(changes: readonly RestoreChange[], message: string): Promise<RestoreResult> {
+    for (const change of changes) {
+      if (!isProjectPath(change.path) || !isInside(root, path.join(root, change.path))) {
+        throw new VersionError('invalid', `"${change.path}" is outside the project.`)
+      }
+    }
+    const touched = changes.map((change) => change.path)
+    for (const change of changes) {
+      const target = path.join(root, change.path)
+      if ('remove' in change) await rm(target, { force: true })
+      else {
+        await mkdir(path.dirname(target), { recursive: true })
+        await writeFile(target, change.bytes)
+      }
+    }
+    const summary = changeSummary(changes)
+    if (!context.git) return summary
+    await git(root, ['add', '--all', '--', ...touched])
+    await git(root, ['commit', '-m', message, '--', ...touched])
+    return { commit: (await git(root, ['rev-parse', '--short', 'HEAD'])).trim(), ...summary }
+  }
+
   return {
     read,
+
+    async undo() {
+      return {
+        store: context.store,
+        async read(file) {
+          if (!isProjectPath(file)) return undefined
+          try {
+            return new Uint8Array(await readFile(path.join(root, file)))
+          } catch {
+            return undefined
+          }
+        },
+        // With `git` off the files are only written, as every save writes them. An undo keeps what else is in them.
+        uncommitted: async (paths) => (context.git ? uncommitted(paths) : []),
+        async write(changes, message) {
+          if (context.git) await refuseUncommitted(changes)
+          return write(changes, message)
+        },
+      }
+    },
 
     async list({ cursor, limit, also }) {
       await ensureRepo()
@@ -278,44 +340,20 @@ export function fileVersions(context: EditorContext): VersionsPort {
       await ensureRepo()
       const commit = await commitOf(sha)
       if (!commit) return undefined
-      return { commit, files: await filesOf(commit.sha, also) }
+      return { commit, files: await filesOf(commit, also) }
     },
 
     async restore(sha, { paths, also }) {
       await ensureRepo()
       const commit = await commitOf(sha)
       if (!commit) throw new VersionError('not_found', 'There is no such commit.')
-      const all = await filesOf(commit.sha, also)
+      const all = await filesOf(commit, also)
       const chosen = paths === undefined ? all : all.filter((file) => paths.includes(file.path))
       if (chosen.length === 0) throw new VersionError('empty', 'That commit changed none of those files.')
       const changes = await planRestore(commit.sha, chosen, { read, exists, same })
       if (changes.length === 0) throw new VersionError('empty', 'Those files are already as they were in that commit.')
-      for (const change of changes) {
-        if (!isProjectPath(change.path) || !isInside(root, path.join(root, change.path))) {
-          throw new VersionError('invalid', `"${change.path}" is outside the project.`)
-        }
-      }
-      const touched = changes.map((change) => change.path)
-      const dirty = parsePorcelain(await git(root, ['status', '--porcelain=v1', '-z', '-uall', '--', ...touched]))
-      if (dirty.length > 0) {
-        throw new VersionError(
-          'dirty',
-          `Commit or discard the changes to ${dirty.map((file) => file.path).join(', ')} first: restoring would overwrite them.`,
-        )
-      }
-      for (const change of changes) {
-        const target = path.join(root, change.path)
-        if ('remove' in change) await rm(target, { force: true })
-        else {
-          await mkdir(path.dirname(target), { recursive: true })
-          await writeFile(target, change.bytes)
-        }
-      }
-      const summary = changeSummary(changes)
-      if (!context.git) return summary
-      await git(root, ['add', '--all', '--', ...touched])
-      await git(root, ['commit', '-m', restoreMessage(commit.short, changes), '--', ...touched])
-      return { commit: (await git(root, ['rev-parse', '--short', 'HEAD'])).trim(), ...summary }
+      await refuseUncommitted(changes)
+      return write(changes, restoreMessage(commit.short, changes))
     },
   }
 }
