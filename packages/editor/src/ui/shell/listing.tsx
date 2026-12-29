@@ -28,6 +28,7 @@ import { useEditor } from '../state/editor.js'
 import type { Catalog, PageSummary } from '../types.js'
 import { isPagesListed } from './nav-items.js'
 import { Pager } from './pager.js'
+import { SearchField } from './search-field.js'
 import { useSelection } from './use-selection.js'
 
 const FILTERS: readonly { id: ListingFilter; label: string }[] = [
@@ -306,19 +307,14 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
             </button>
           ))}
         </div>
-        <label class="bm-listing-search">
-          <Icon name="search" size={16} />
-          <input
-            type="search"
-            placeholder={`Search ${label.toLowerCase()}`}
-            aria-label={`Search ${label.toLowerCase()}`}
-            value={query}
-            onInput={(event) => {
-              setQuery(event.currentTarget.value)
-              setPage(1)
-            }}
-          />
-        </label>
+        <SearchField
+          label={`Search ${label.toLowerCase()}`}
+          value={query}
+          onSearch={(next) => {
+            setQuery(next)
+            setPage(1)
+          }}
+        />
       </div>
       {selected.size > 0 && (
         <div class="bm-bulk" role="region" aria-label="Selection">

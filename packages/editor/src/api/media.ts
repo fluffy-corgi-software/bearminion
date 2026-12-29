@@ -33,8 +33,8 @@ import { changeAlts, libraryAlts, localesOf, mediaKey, readMediaFile } from './m
  */
 
 /**
- * The uploaded images and the upload rules. Each has the library's alt text, when it has one; with `?usage=1` also where
- * the saved content uses it.
+ * The uploaded images and the upload rules. Each has the library's alt text, when it has one, on a site in several
+ * languages also the one of each; with `?usage=1` it says where the saved content uses it.
  */
 export async function getImages(context: EditorContext, withUsage = false): Promise<Response> {
   const limits: UploadRules = { maxBytes: context.maxImageBytes, convert: context.imageConvert }
@@ -42,21 +42,21 @@ export async function getImages(context: EditorContext, withUsage = false): Prom
   const library = scoped(rootOf(context), { kind: 'media' })
   const [listed, alts] = await Promise.all([uploads.store.uploads.list(), libraryAlts(library)])
   const own = alts.get(context.locale ?? library.locales?.default)
-  const images = listed.map((image) => {
-    const alt = own?.get(image.path)
-    return alt === undefined ? image : { ...image, alt }
-  })
-  if (!withUsage) return json(200, { images, limits })
-  const { bySrc } = await imageUsages(uploads)
   const inLanguages = (src: string) => {
     if (!library.locales) return {}
     const found = [...alts].flatMap(([code, texts]) => (code !== undefined && texts.has(src) ? [[code, texts.get(src)]] : []))
     return found.length === 0 ? {} : { alts: Object.fromEntries(found) as Record<string, string> }
   }
+  const images = listed.map((image) => {
+    const alt = own?.get(image.path)
+    return { ...image, ...(alt === undefined ? {} : { alt }), ...inLanguages(image.path) }
+  })
+  if (!withUsage) return json(200, { images, limits })
+  const { bySrc } = await imageUsages(uploads)
   return json(200, {
     images: images.map((image) => {
       const uses = bySrc.get(image.path) ?? []
-      return { ...image, usages: uses.map((use) => use.where), uses, ...inLanguages(image.path) }
+      return { ...image, usages: uses.map((use) => use.where), uses }
     }),
     limits,
   })

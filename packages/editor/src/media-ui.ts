@@ -37,23 +37,32 @@ export function batchesTo(index: number, size: number): number {
   return (Math.floor(index / size) + 1) * size
 }
 
-const MEDIA_OPEN_KEY = 'bearminion:media-open'
+/**
+ * What the screen is at in this tab: the path of the image whose window is open, and the search it goes through. A saved
+ * page reloads the editor, and both come back.
+ */
+export type MediaPlace = 'open' | 'search'
+const placeKey = (place: MediaPlace) => `bearminion:media-${place}`
 
-/** The path of the image whose window is open in this tab. A saved page reloads the editor, and the window comes back. */
-export function readOpenImage(storage: Pick<KeyValueStorage, 'getItem'> | null): string | null {
+export function readMediaPlace(storage: Pick<KeyValueStorage, 'getItem'> | null, place: MediaPlace): string | null {
   try {
-    return storage?.getItem(MEDIA_OPEN_KEY) ?? null
+    return storage?.getItem(placeKey(place)) ?? null
   } catch {
     return null
   }
 }
 
-export function writeOpenImage(storage: Pick<KeyValueStorage, 'setItem' | 'removeItem'> | null, path: string | null): void {
+/** Null, or an empty search, forgets it. */
+export function writeMediaPlace(
+  storage: Pick<KeyValueStorage, 'setItem' | 'removeItem'> | null,
+  place: MediaPlace,
+  value: string | null,
+): void {
   try {
-    if (path === null) storage?.removeItem(MEDIA_OPEN_KEY)
-    else storage?.setItem(MEDIA_OPEN_KEY, path)
+    if (value) storage?.setItem(placeKey(place), value)
+    else storage?.removeItem(placeKey(place))
   } catch {
-    // Storage blocked: the window stays closed after a reload.
+    // Storage blocked: after a reload the window is closed and the search empty.
   }
 }
 

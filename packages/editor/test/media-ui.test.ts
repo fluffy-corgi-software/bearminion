@@ -10,9 +10,11 @@ import {
   mediaDeletePlan,
   mediaUsages,
   readMediaLayout,
+  readMediaPlace,
   textsChanged,
   undescribedUses,
   writeMediaLayout,
+  writeMediaPlace,
 } from '../src/media-ui.js'
 
 const image = (name: string, usages: string[] = []): UploadedImage => ({
@@ -77,6 +79,22 @@ describe('searching the library', () => {
   it('keeps the image whose window is open, in its place', () => {
     expect(found('table', library[0]?.path)).toEqual(['biuro', 'team', 'table'])
     expect(found('sunset', library[1]?.path)).toEqual(['team'])
+  })
+
+  it('comes back after a reload, with the window that was open, and is forgotten when it is empty', () => {
+    const kept = new Map<string, string>()
+    const storage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    }
+    writeMediaPlace(storage, 'search', 'office')
+    writeMediaPlace(storage, 'open', library[0]?.path ?? null)
+    expect([readMediaPlace(storage, 'search'), readMediaPlace(storage, 'open')]).toEqual(['office', library[0]?.path])
+    writeMediaPlace(storage, 'search', '')
+    writeMediaPlace(storage, 'open', null)
+    expect(kept.size).toBe(0)
+    expect(readMediaPlace(null, 'search')).toBeNull()
   })
 })
 

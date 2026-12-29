@@ -4802,8 +4802,24 @@ tbody .bm-tr-on:hover {
 .bm-media-all:hover {
   background: var(--bm-fill);
 }
+/*
+ * The search and the Grid and List switch, at the right end. In a narrow window the search gives way to the bar of the
+ * selection, so that ticking an image does not push the grid down.
+ */
+.bm-media-tools {
+  flex: 1 1 340px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.bm-media-tools .bm-listing-search {
+  flex: 0 1 288px;
+  min-width: 0;
+}
 .bm-media-layout {
-  margin-left: auto;
+  flex: none;
 }
 .bm-panel .bm-media-layout button {
   display: inline-flex;

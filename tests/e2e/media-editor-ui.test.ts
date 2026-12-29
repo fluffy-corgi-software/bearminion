@@ -7,9 +7,9 @@ import { launchBrowser, openClean, startDevServer, type DevServer } from './dev-
 import { copyStarter, type StarterCopy } from './site-copy'
 
 /*
- * The Media screen: the grid and list views, one image's window with its alt text, deleting several images at once, and
- * Replace everywhere. Where an image
- * can be used, and what is refused, is covered by packages/editor/test/replace-image.test.ts.
+ * The Media screen: the grid and list views, the search, one image's window with its alt text, deleting several images at
+ * once, and Replace everywhere with the image picker. Where an image can be used, and what is refused, is covered by
+ * packages/editor/test/replace-image.test.ts; what a search finds by packages/editor/test/media-ui.test.ts.
  */
 
 const port = 4498
@@ -185,6 +185,78 @@ describe('the Media screen', () => {
       for (const name of extra) fs.rmSync(upload(name), { force: true })
       await page.close()
     }
+  }, 90_000)
+
+  it('searches the library: the window, the selection and a delete stay with what was found', async () => {
+    site.writeJson('content/media.json', { images: { [srcOf(SPARE_TWO)]: { alt: 'Łódź at night' } } })
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    await openClean(page, origin, '/')
+    const media = await openMedia(page)
+    const field = media.getByRole('searchbox', { name: 'Search images' })
+    const names = () => media.locator('[data-image]').evaluateAll((cards) => cards.map((card) => card.getAttribute('data-image')))
+    const bar = media.getByRole('region', { name: 'Selection' })
+
+    await field.fill('night lodz')
+    await expect.poll(names).toEqual([SPARE_TWO])
+    // Another alt text, which the search does not find, leaves the window it was written in open.
+    await media.getByRole('button', { name: `Details of ${SPARE_TWO}` }).click()
+    const two = page.getByRole('dialog', { name: SPARE_TWO })
+    await two.getByRole('textbox', { name: 'Alt text' }).fill('A river')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => JSON.stringify(site.readJson('content/media.json'))).toContain('A river')
+    await expect.poll(() => two.getByRole('button', { name: 'Save alt text' }).isDisabled()).toBe(true)
+    expect(await two.innerText()).toContain('1 of 1')
+    await page.keyboard.press('Escape')
+    await media.getByText('Nothing matches “night lodz”.').waitFor()
+
+    // Another search leaves nothing ticked that it does not show.
+    await field.fill('river')
+    await media.getByRole('checkbox', { name: `Select ${SPARE_TWO}` }).check()
+    expect(await bar.innerText()).toContain('1 selected')
+    await field.fill('spare')
+    await expect.poll(names).toEqual([SPARE_ONE, SPARE_TWO])
+    expect(await bar.count()).toBe(0)
+    if (process.env.BEARMINION_E2E_SHOTS) await page.screenshot({ path: path.join(process.env.BEARMINION_E2E_SHOTS, 'media-search.png') })
+
+    // The arrows go around the two that were found.
+    await media.getByRole('button', { name: `Details of ${SPARE_ONE}` }).click()
+    const one = page.getByRole('dialog', { name: SPARE_ONE })
+    expect(await one.innerText()).toContain('1 of 2')
+    await page.keyboard.press('ArrowRight')
+    await two.waitFor()
+    await page.keyboard.press('ArrowRight')
+    await one.waitFor()
+    await page.keyboard.press('Escape')
+
+    // The list has the same images, and a reload, as after a save, keeps the search.
+    await media.getByRole('radio', { name: 'List' }).click()
+    expect(await media.getByText('1–2 of 2 images').count()).toBe(1)
+    await page.reload()
+    await expect.poll(names).toEqual([SPARE_ONE, SPARE_TWO])
+    expect(await field.inputValue()).toBe('spare')
+    await media.getByRole('radio', { name: 'Grid' }).click()
+
+    await media.getByRole('checkbox', { name: 'Select the 2 shown' }).click()
+    await bar.getByRole('button', { name: 'Delete selected' }).click()
+    await page.getByRole('alertdialog', { name: 'Delete 2 images' }).getByRole('button', { name: 'Delete', exact: true }).click()
+    await media.getByText('Nothing matches “spare”.').waitFor()
+    expect(IMAGES.map((name) => fs.existsSync(upload(name)))).toEqual([true, true, false, false])
+
+    // What was uploaded is shown, whatever the search was looking for.
+    await media.locator('input[type="file"]').setInputFiles({ name: 'zebra.png', mimeType: 'image/png', buffer: pixel(210) })
+    const zebra = media.locator('[data-image^="zebra-"]')
+    await zebra.waitFor({ timeout: 20_000 })
+    expect(await field.inputValue()).toBe('')
+    expect(await names()).toContain(OLD)
+    fs.rmSync(upload((await zebra.getAttribute('data-image')) as string))
+
+    // The next visit starts with the whole library.
+    await field.fill('photo')
+    await page.getByRole('navigation', { name: 'Editor' }).getByRole('button', { name: 'History', exact: true }).click()
+    await openMedia(page)
+    expect(await field.inputValue()).toBe('')
+    fs.rmSync(path.join(site.root, 'content/media.json'), { force: true })
+    await page.close()
   }, 90_000)
 
   it('deletes the selected images nothing uses, after one question, and names the one that stays', async () => {
