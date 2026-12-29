@@ -302,5 +302,7 @@ export const Playground = {
 }
 ```
 
-A component’s own `<script>` runs in a story; the page layout’s scripts do not. Images show as uploaded, without Astro’s optimizer, which runs in `astro build`. `build-storybook` can log `Failed to create the dev server app: transport was disconnected`. The renderer closes a helper server before Astro has finished starting it, and the stories come out complete.
+A section takes one object, so its Controls are named by a path in it, such as `section.variant`. `sectionArgTypes()` in `src/stories/options.ts` lists them, and `renderWithPaths` from the same file puts each value in its place. The story of a section you add needs both.
+
+A component’s own `<script>` runs in a story; the page layout’s scripts do not, so a section with motion on shows at once. The editor opens on pages only. Images show as uploaded, without Astro’s optimizer, which runs in `astro build`. `build-storybook` can log `Failed to create the dev server app: transport was disconnected`. The renderer closes a helper server before Astro has finished starting it, and the stories come out complete.
 <!-- storybook:end -->
