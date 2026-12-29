@@ -99,10 +99,11 @@ githubStore({ repo: 'acme/site', token: process.env.GITHUB_TOKEN!, mode: 'pr' })
 
 Needs "Pull requests: Read and write" besides "Contents: Read and write". Nothing is written to the base branch, and no code path merges: a person merges on GitHub.
 
-- Each entry being edited (`page:about`, `site`) gets a branch of its own, `bearminion/page-about`, and a pull request opened on its first save, titled `Edit page: about` and labelled `bearminion`. Later saves of the same entry add commits to that pull request. Change the text with `pullRequest({ scope, written, removed })`, or drop the label with `label: false`.
+- Each entry being edited (`page:about`, `site`) gets a branch of its own, `bearminion/page-about`, and a pull request opened on its first save, titled `Edit page: about` and labelled `bearminion`. Later saves of the same entry add commits to that pull request. New tags and redirects saved with an entry are in its pull request. A page and the site settings saved together are two pull requests. Change the text with `pullRequest({ scope, written, removed })`, or drop the label with `label: false`.
 - The editor reads each entry from its pending edits, so a reload shows what was saved, not what is merged.
+- A page that changes its address gets a pull request under the new one (`bearminion/page-team`), which starts from what was pending at the old one. The old pull request can then be closed; the new one says so.
 - Once a pull request is merged or closed, the next save starts a new branch (`bearminion/page-about`, then `-2`, `-3` if the host keeps merged branches) and a new pull request. A closed, unmerged branch is not read from any more.
-- Batch saves go to `bearminion/edits`, titled after the entry the first save changed (`Edit blog: opening-night`, `Edit categories archive`), or `Edit content` when it changed several. Images go to `bearminion/uploads`, and an image replaced everywhere or an alt text saved in Media to `bearminion/media`. A page that uses an uploaded image saves fine, but its pull request builds only once the uploads pull request is merged first. Merge them in that order until uploads travel with the page (planned).
+- Undoing a commit that changed several entries goes to one shared pull request, `bearminion/edits`. Before 1.32.1 every save from the editor went there: the editor does not read an entry from it, so merge or close one that is still open. Images go to `bearminion/uploads`, and an image replaced everywhere or an alt text saved in Media to `bearminion/media`. A page that uses an uploaded image saves fine, but its pull request builds only once the uploads pull request is merged first. Merge them in that order until uploads travel with the page (planned).
 - The page list shows the base branch, so a page that exists only in an open pull request is not listed until it is merged.
 - The store does not rebase or merge a branch that fell behind the base. GitHub shows that on the pull request.
 - Several API calls per read: finding an entry's branch costs a few GETs, answered from the ETag cache when nothing changed.
@@ -145,7 +146,7 @@ export default {
 ```
 
 - `handleHostedRequest` replaces the localhost check of the dev editor with a same-origin check (`Sec-Fetch-Site` and `Origin`), because the caller has authenticated the request. Never call it on a route with no sign-in in front of it: anyone who can reach it can write the content.
-- There is no Commit changes in this entry: every save is a commit. A store with `versions` (`githubStore` has it) gives the editor its History screen: `GET /versions`, `GET /versions/:sha`, `GET /versions/:sha/file?path=` and `POST /versions/:sha/restore`.
+- There is no Commit changes in this entry: every save is a commit. A store with `versions` (`githubStore` has it) gives the editor its History screen: `GET /versions`, `GET /versions/:sha`, `GET /versions/:sha/file?path=` and `/versions/:sha/undo`. **Undo changes…** needs the port's optional `undo()`, which says where an undo is read and written; `githubStore` has it, and without it the button is not shown.
 - Tried in the Cloudflare Workers runtime (workerd): reads, a page create and a commit through `githubStore` work, and a cross-site request is refused.
 
 ### Sign-in: `createHostedEditor`

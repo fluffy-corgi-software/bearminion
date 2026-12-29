@@ -455,12 +455,26 @@ Another tab that saves the same page raises “Another tab saved this page.”
 **History** in the navigation is the repository's commits that changed the content, the uploads, the videos or a [collection](collections.md); commits of code only are left out, and so are the code files of a commit that changed both. The screen has:
 
 - The commits, newest first, with their message, short hash, author and time. In a hosted editor with `mode: 'pr'`, the saves on open `bearminion/*` pull requests come first, marked **not published**.
-- The commit you pick, file by file: for a page or `site.json` the fields it changed, the way **Unsaved changes** shows them; for other text files the changed lines; for images, before and after.
-- **Restore this version** (or **Restore file** on one file) puts the files back as they were in that commit, with the images they point at that were deleted since, as **one new commit** on top. Nothing in the history is rewritten. In a hosted editor with `mode: 'pr'` the commit goes to the page's pull request (or a shared `edits` one), so it is published when that is merged.
-- Locally, a restore refuses to overwrite files with uncommitted changes. With `git` off it writes the files and leaves the commit to you.
-- When a restore touches the open document or `site.json`, the editor reloads them; unsaved edits to them are discarded, and the confirmation says so.
+- The commit you pick, file by file: for a page or `site.json` the fields it changed, the way **Unsaved changes** shows them; for other text files the changed lines; for images, before and after. A merge shows what it brought into the branch.
+- **Undo changes…**, which takes back what the commit did, all of it or a part.
 
 In a project that is not in a git repository the screen says so.
+
+#### Undo a commit
+
+**Undo changes…** opens **Choose what to undo**: every change of the commit with a checkbox, under the file it is in. Each one shows what the file says **now**, crossed out, and what it says **after the undo**: the value from before the commit. The rest of the file stays as it is, so edits made after the commit are kept.
+
+- **Ticked from the start:** everything that is still as the commit left it. **Select all** ticks the same.
+- **Never ticked for you:** a value that was edited again since (in its own group at the bottom, **Changed since**, as undoing it loses the newer value), and an undo that deletes a page the commit made (marked **Deletes it**).
+- **No checkbox:** what is undone already, and what cannot be undone, with the reason. A page does not come back to an address another page has by now, a page lock (`pages.delete`, `pages.rename`) holds here too, and an image the commit added stays in the library, where Media deletes it.
+- **One checkbox for what belongs together:** an image with its alt text and position, a heading with its formatting, a link with its label, a whole list, a whole Markdown file (only while nobody changed it since).
+- **A page the commit deleted or moved** comes back to its address, and the redirect written with it goes. Redirects that led to an address the undo takes away follow the page, or go with it. Images the content needs again and that were deleted since come back too.
+
+**Undo 4 changes** makes **one new commit**, `Undo 4 changes from a1b2c3d`, which can be undone like any other. Nothing in the history is rewritten. Before it is written, the result goes through the checks of a save, and nothing is written when one fails.
+
+- With unsaved edits in the open page or the site settings, the editor asks about them first: Save, Cancel or Discard.
+- Locally with `git` on, a file with changes that are not committed cannot be undone until they are. With `git` off, the files are written and the commit is yours to make.
+- In a hosted editor with `mode: 'pr'`, the undo goes to the page's own pull request, and is published when that is merged. A commit that changed several pages is undone in one shared pull request (`bearminion/edits`); a page with an open pull request of its own is then left out, and says so. A commit still waiting on a pull request is undone in that one.
 
 ### Git
 

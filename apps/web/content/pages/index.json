@@ -168,14 +168,14 @@
             "title": "Menus, footer and SEO"
           },
           {
-            "description": "Every save is kept. Made a mess? Restore yesterday with one click.",
+            "description": "Every save is kept. Made a mess? Tick the changes you regret and undo just those. What you fixed since stays fixed.",
             "image": {
-              "alt": "Version history with a Restore button on each save",
+              "alt": "Choose what to undo: the changes of one save, each with a checkbox and its value now and after the undo",
               "fit": "cover",
               "position": "center",
               "src": "src/assets/uploads/editor-version-history.png"
             },
-            "title": "Undo, history, restore"
+            "title": "Undo, even last week"
           }
         ],
         "marks": [
