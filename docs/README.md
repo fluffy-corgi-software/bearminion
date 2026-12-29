@@ -18,7 +18,7 @@ cd my-site
 npm run dev
 ```
 
-Open the address it prints and click any text to edit it. [Getting started](getting-started.md) takes you from there to a live site. You need [Node.js](https://nodejs.org) 22.12 or newer.
+Open the address it prints and click any text to edit it. [Getting started](getting-started.md) takes you from there to a live site. You need [Node.js](https://nodejs.org) 22.23.4 or newer.
 
 ## Start here
 

@@ -4,7 +4,7 @@ Thanks for helping. Bug reports, fixes, new section ideas and documentation are 
 
 ## Set up
 
-- Node 22.12 or newer.
+- Node 22.23.4 or newer.
 - pnpm at the version in the root `package.json` (`packageManager`). `corepack enable` installs it.
 
 ```bash
