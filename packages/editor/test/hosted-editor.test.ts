@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { multi } from '../src/content-types.js'
+import { multi, single } from '../src/content-types.js'
 import { type HostedEditorConfig, AUTH_PREFIX, EDITOR_SCRIPT_PATH, createHostedAuth, createHostedEditor } from '../src/hosted.js'
 import { API_PREFIX } from '../src/model.js'
 import type { ThemePreviewSource } from '../src/preview.js'
@@ -744,9 +744,12 @@ describe('taxonomies', () => {
     })
     expect(saved.status).toBe(200)
     expect(github.text('content/taxonomies/tags/open-air.json')).toBeUndefined()
-    expect(github.text('content/taxonomies/tags/open-air.json', 'bearminion/edits')).toBeDefined()
-    expect(JSON.parse(github.text('content/blog/opening.json', 'bearminion/edits') ?? '{}').terms.tags).toEqual(['premiere', 'open-air'])
-    expect(github.pulls.map((pull) => [pull.head, pull.title])).toEqual([['bearminion/edits', 'Edit blog: opening']])
+    expect(github.text('content/taxonomies/tags/open-air.json', 'bearminion/blog-opening')).toBeDefined()
+    expect(JSON.parse(github.text('content/blog/opening.json', 'bearminion/blog-opening') ?? '{}').terms.tags).toEqual([
+      'premiere',
+      'open-air',
+    ])
+    expect(github.pulls.map((pull) => [pull.head, pull.title])).toEqual([['bearminion/blog-opening', 'Edit blog: opening']])
   })
 
   it('opens and saves a taxonomy’s archive template from a term’s archive address, direct and in PR mode', async () => {
@@ -767,8 +770,163 @@ describe('taxonomies', () => {
     const pr = await signedIn({ mode: 'pr' })
     expect((await pr.api('POST', '/save', { page: { archive: 'categories', document: template } })).status).toBe(200)
     expect(pr.github.text('content/taxonomies/categories/_archive.json')).toBeUndefined()
-    expect(pr.github.text('content/taxonomies/categories/_archive.json', 'bearminion/edits')).toBeDefined()
-    expect(pr.github.pulls.map((pull) => pull.title)).toEqual(['Edit categories archive'])
+    expect(pr.github.text('content/taxonomies/categories/_archive.json', 'bearminion/archive-categories')).toBeDefined()
+    expect(pr.github.pulls.map((pull) => pull.title)).toEqual(['Edit archive: categories'])
+    const again = await pr.api('GET', `/document?path=${encodeURIComponent('/blog/category/culture')}`)
+    expect(again.body.document).toMatchObject({ description: 'All of them.' })
+  })
+})
+
+describe('a save in pull request mode', () => {
+  const seo = (title: string) => ({ title, description: '', noindex: false, nofollow: false })
+  const document = (slug: string, title: string, extra: Record<string, unknown> = {}) => ({
+    slug,
+    title,
+    seo: seo(title),
+    sections: [],
+    ...extra,
+  })
+  const stored = (value: object) => stableStringify({ ...value, schemaVersion: 1 })
+  const model = {
+    types: { blog: multi({ path: '/blog/{slug}', listing: {} }), company: single({ path: '/company' }) },
+    locales: defineLocales({ default: 'en', list: ['en', 'de'] }),
+  }
+
+  async function signedIn() {
+    const setup = world({ model, store: { mode: 'pr' } })
+    setup.github.push({
+      'content/pages/index.json': stored(document('index', 'Home')),
+      'content/pages/about.json': stored(document('about', 'About')),
+      'content/de/pages/kontakt.json': stored(document('kontakt', 'Kontakt')),
+      'content/blog/opening.json': stored(document('opening', 'Opening')),
+    })
+    const { session } = await setup.signIn('tok-ann')
+    const api = async (method: string, route: string, body?: unknown) => {
+      const response = await setup.call(method, `${API_PREFIX}${route}`, {
+        cookie: session ?? '',
+        headers: setup.same,
+        ...(body === undefined ? {} : { body }),
+      })
+      return { status: response.status, body: (await response.json()) as Record<string, unknown> }
+    }
+    const opened = async (path: string, locale = '') =>
+      ((await api('GET', `/document?path=${encodeURIComponent(path)}${locale}`)).body.document ?? {}) as Record<string, unknown>
+    const pulls = () => setup.github.pulls.map((pull) => pull.head)
+    return { ...setup, api, opened, pulls }
+  }
+
+  it('is what the editor reads after a reload, and a second save keeps the first', async () => {
+    const { api, opened, pulls, github } = await signedIn()
+    const main = github.head
+    expect((await api('POST', '/save', { page: { from: 'about', document: document('about', 'First') } })).status).toBe(200)
+    expect((await api('GET', '/pages/about')).body.title).toBe('First')
+    const reloaded = await opened('/about')
+    expect(reloaded.title).toBe('First')
+    const second = { ...reloaded, seo: seo('Second') }
+    expect((await api('POST', '/save', { page: { from: 'about', document: second } })).status).toBe(200)
+    expect(await opened('/about')).toMatchObject({ title: 'First', seo: { title: 'Second' } })
+    expect(pulls()).toEqual(['bearminion/page-about'])
+    expect(github.head).toBe(main)
+  })
+
+  it.each([
+    ['the home page', '/', '', { from: 'index', document: document('index', 'Saved') }, 'bearminion/page-index'],
+    ['an entry', '/blog/opening', '', { type: 'blog', from: 'opening', document: document('opening', 'Saved') }, 'bearminion/blog-opening'],
+    ['a single', '/company', '', { type: 'company', document: document('company', 'Saved') }, 'bearminion/company'],
+    [
+      'a listing',
+      '/blog',
+      '',
+      { type: 'blog', listing: true, document: { title: 'Saved', seo: seo('x'), sections: [] } },
+      'bearminion/blog-listing',
+    ],
+    [
+      'another language',
+      '/de/kontakt',
+      '&locale=de',
+      { from: 'kontakt', document: document('kontakt', 'Saved') },
+      'bearminion/page/de/kontakt',
+    ],
+  ])('of %s has a pull request of its own, which is read back', async (_what, path, locale, page, branch) => {
+    const { api, opened, pulls } = await signedIn()
+    expect((await api('POST', `/save${locale.replace('&', '?')}`, { page })).status).toBe(200)
+    expect((await opened(path, locale)).title).toBe('Saved')
+    expect(pulls()).toEqual([branch])
+  })
+
+  it('of a page and the site is two commits and two pull requests, checked before either is written', async () => {
+    const { api, pulls, github } = await signedIn()
+    const site = (await api('GET', '/site')).body
+    const page = { from: 'about', document: document('about', 'Saved') }
+    const before = github.commits.length
+    const refused = await api('POST', '/save', { page, site: { ...site, name: '' } })
+    expect(refused.status).toBe(400)
+    expect(
+      (await api('POST', '/save', { page: { ...page, document: document('about', '') }, site: { ...site, name: 'New' } })).status,
+    ).toBe(400)
+    expect(github.commits.length).toBe(before)
+
+    expect((await api('POST', '/save', { page, site: { ...site, name: 'New' } })).status).toBe(200)
+    expect(github.commits.slice(before).map((commit) => commit.message)).toEqual([
+      'Update content/pages/about.json',
+      'Update content/site.json',
+    ])
+    expect(pulls()).toEqual(['bearminion/page-about', 'bearminion/site'])
+    expect((await api('GET', '/site')).body.name).toBe('New')
+    expect((await api('GET', '/pages/about')).body.title).toBe('Saved')
+  })
+
+  it('says so when the page is saved and the site then is not', async () => {
+    const { api, github } = await signedIn()
+    const site = (await api('GET', '/site')).body
+    let updates = 0
+    github.beforeRefUpdate = () => {
+      updates += 1
+      if (updates > 1) github.push({ 'content/site.json': `{"n":${updates}}` }, 'Someone else', 'bearminion/site')
+    }
+    const answer = await api('POST', '/save', {
+      page: { from: 'about', document: document('about', 'Saved') },
+      site: { ...site, name: 'New' },
+    })
+    expect(answer.status).toBe(409)
+    expect(answer.body.error).toBe('branch_moved')
+    expect(answer.body.message).toMatch(/^The page is saved, but the site settings are not\./)
+    expect((await api('GET', '/pages/about')).body.title).toBe('Saved')
+  })
+
+  it('finds a page that exists only in its own pull request', async () => {
+    const { api, opened, pulls } = await signedIn()
+    expect((await api('POST', '/pages', { slug: 'news', title: 'News' })).status).toBe(201)
+    expect((await api('POST', '/save', { page: { from: 'news', document: document('news', 'Newer') } })).status).toBe(200)
+    expect((await opened('/news')).title).toBe('Newer')
+    expect(pulls()).toEqual(['bearminion/page-news'])
+  })
+
+  it('that changes the address is read at the new one, with what was pending at the old', async () => {
+    const { api, opened, pulls, github } = await signedIn()
+    github.push({ 'content/redirects.json': stableStringify({ redirects: [{ from: '/old', to: '/about' }] }) })
+    await api('POST', '/pages', { slug: 'news', title: 'News' })
+    const moved = await api('POST', '/save', { page: { from: 'news', document: document('latest', 'Latest') } })
+    expect(moved.status).toBe(200)
+    expect((await opened('/latest')).title).toBe('Latest')
+    expect((await api('POST', '/save', { page: { from: 'latest', document: document('latest', 'Again') } })).status).toBe(200)
+    expect(pulls()).toEqual(['bearminion/page-news', 'bearminion/page-latest'])
+    // The new page's branch holds one page: the one made at the old address went with it.
+    expect(github.text('content/pages/news.json', 'bearminion/page-latest')).toBeUndefined()
+    expect(github.pulls[1]?.body).toContain('everything in `bearminion/page-news` is in here too')
+    // The commits both branches have are listed once.
+    const versions = (await api('GET', '/versions')).body as { commits: { sha: string; branch?: string }[] }
+    const pending = versions.commits.filter((commit) => commit.branch)
+    expect(new Set(pending.map((commit) => commit.sha)).size).toBe(pending.length)
+
+    // A published page: its redirect and the rows that led to it are in the same pull request.
+    const about = await api('POST', '/save', { page: { from: 'about', redirect: true, document: document('team', 'Team') } })
+    expect(about.status).toBe(200)
+    expect(JSON.parse(github.text('content/redirects.json', 'bearminion/page-team') ?? '{}').redirects).toMatchObject([
+      { from: '/old', to: '/team' },
+      { from: '/about', to: '/team' },
+    ])
+    expect(github.pulls[2]?.body).not.toContain('The address changed')
   })
 })
 

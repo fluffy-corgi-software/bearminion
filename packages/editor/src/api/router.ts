@@ -80,7 +80,7 @@ const ROUTES: readonly Route[] = [
       DELETE: ({ context, url }) => removeRedirects(redirectsOf(context), url.searchParams.getAll('from')),
     },
   },
-  { path: 'save', methods: { POST: ({ request, context }) => postSave(request, scoped(context, { kind: 'edits' })) } },
+  { path: 'save', methods: { POST: ({ request, context }) => postSave(request, context) } },
   {
     path: 'pages',
     methods: {

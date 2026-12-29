@@ -78,7 +78,7 @@ export async function getDocumentAt(context: EditorContext, requested: string): 
     // An archive page is its term, the entries filed under it and the taxonomy's template: the template is what opens.
     const taxonomy = taxonomiesOf(context).get(match.binding.taxonomy)
     if (!taxonomy) return problem(404, 'not_found', `No content at "${requested}".`)
-    const read = await readDocument(scoped(context, { kind: 'edits' }), archiveDocument(context, taxonomy))
+    const read = await readDocument(scoped(context, { kind: 'archive', taxonomy: taxonomy.id }), archiveDocument(context, taxonomy))
     if (read.response) return read.response
     return json(200, {
       type: match.type.id,

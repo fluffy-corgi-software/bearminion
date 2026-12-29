@@ -532,7 +532,8 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
         send('GET', `/repos/${repo}/pulls/${pull.number}/commits?per_page=100`),
         'list the commits of a pull request',
       )
-      for (const item of commits) found.push(toCommit(item, pull.head.ref))
+      // An entry that moved has its earlier commits on the old address's branch and on its own.
+      for (const item of commits) if (!found.some(({ sha }) => sha === item.sha)) found.push(toCommit(item, pull.head.ref))
     }
     return found.sort((a, b) => b.at.localeCompare(a.at))
   }
@@ -813,7 +814,12 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     return `Edit ${name}${locale ? ` (${locale})` : ''}`
   }
 
-  async function openPullRequest(scope: string, name: string, change: { written: string[]; removed: string[] }): Promise<void> {
+  async function openPullRequest(
+    scope: string,
+    name: string,
+    change: { written: string[]; removed: string[] },
+    movedFrom?: string,
+  ): Promise<void> {
     if ((await pullState(name)) === 'open') return
     const [head, collectionId, entrySlug] = scope.split(':')
     const kind =
@@ -837,7 +843,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
           : head === 'media' && !collectionId
             ? 'Later changes to images are added to this pull request.'
             : 'Later saves of the same entry are added to this pull request.'
-      }`,
+      }${movedFrom ? `\n\nThe address changed: everything in \`${movedFrom}\` is in here too, so its pull request can be closed.` : ''}`,
     }
     const reply = await send('POST', `/repos/${repo}/pulls`, {
       body: { title: text.title, head: name, base: await baseBranch(), body: text.body },
@@ -850,11 +856,19 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     await send('POST', `/repos/${repo}/issues/${number}/labels`, { body: { labels: [labelName] } })
   }
 
-  function scopeTarget(scope: string): Target {
+  /** Where a scope without a branch of its own starts: at the pending edits of `from`, when it has any, or the base. */
+  async function startOf(from: string | undefined): Promise<string> {
+    const before = from === undefined ? undefined : await activeBranch(from)
+    return before?.exists ? before.name : baseBranch()
+  }
+
+  function scopeTarget(scope: string, from?: string): Target {
+    /** The branch this scope's own was started from, when that is another scope's. */
+    let movedFrom: string | undefined
     const readRef = (): Promise<string> =>
-      remembered(`ref ${scope}`, async () => {
+      remembered(`ref ${scope} ${from ?? ''}`, async () => {
         const active = await activeBranch(scope)
-        return active.exists ? active.name : baseBranch()
+        return active.exists ? active.name : startOf(from)
       })
     return {
       readRef,
@@ -872,19 +886,20 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
       async writeBranch() {
         const active = await activeBranch(scope)
         if (active.exists) return active.name
-        const base = await baseBranch()
-        const sha = await branchHead(base)
-        if (sha === undefined) throw failure({ status: 404, headers: new Headers(), text: '' }, `read the branch "${base}"`)
+        const start = await startOf(from)
+        const sha = await branchHead(start)
+        if (sha === undefined) throw failure({ status: 404, headers: new Headers(), text: '' }, `read the branch "${start}"`)
+        if (start !== (await baseBranch())) movedFrom = start
         const created = await send('POST', `/repos/${repo}/git/refs`, { body: { ref: `refs/heads/${active.name}`, sha } })
         // 422: someone created it a moment ago. Use theirs.
         if (created.status !== 201 && created.status !== 422) throw failure(created, `create the branch "${active.name}"`)
         return active.name
       },
-      committed: (name, change) => openPullRequest(scope, name, change),
+      committed: (name, change) => openPullRequest(scope, name, change, movedFrom),
     }
   }
 
-  const scoped = (scope: string): ContentStore => view(scopeTarget(scope))
+  const scoped = (scope: string, from?: string): ContentStore => view(scopeTarget(scope, from))
   const base = view(direct)
   const edits = scoped('edits')
   const uploadScope = scoped('uploads')
@@ -900,6 +915,6 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     // An image uploaded in pull request mode lives on the uploads branch until it is merged, so look there as well.
     readAsset: uploadScope.readAsset,
     scoped,
-    versions: versionsOn(scopeTarget),
+    versions: versionsOn((scope) => scopeTarget(scope)),
   }
 }
