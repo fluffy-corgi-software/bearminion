@@ -45,10 +45,13 @@ export class FakeGithub {
   protectedBranch = false
   /** Cut the recursive tree short, as GitHub does for a very large repository. */
   truncated = false
+  /** How many times GitHub still answers 404 for a branch it has just created. */
+  newBranchLag = 0
   /** Runs just before a ref update; use it to push another commit and make the update a non-fast-forward. */
   beforeRefUpdate: (() => void) | undefined
   private readonly trees = new Map<string, Map<string, Uint8Array>>()
   private readonly blobs = new Map<string, Uint8Array>()
+  private readonly lagging = new Map<string, number>()
   private counter = 0
 
   constructor(options: FakeGithubOptions = {}) {
@@ -197,7 +200,9 @@ export class FakeGithub {
 
     const refRoute = /^\/git\/ref\/heads\/(.+)$/.exec(rest)
     if (refRoute && method === 'GET') {
-      const sha = this.branches.get(refRoute[1] ?? '')
+      const lag = this.lagging.get(refRoute[1] ?? '') ?? 0
+      if (lag > 0) this.lagging.set(refRoute[1] ?? '', lag - 1)
+      const sha = lag > 0 ? undefined : this.branches.get(refRoute[1] ?? '')
       return sha ? json(200, { object: { sha } }) : json(404, { message: 'Not Found' })
     }
 
@@ -208,6 +213,7 @@ export class FakeGithub {
         return json(422, { message: 'Reference update failed' })
       }
       this.branches.set(name, String(body.sha))
+      this.lagging.set(name, this.newBranchLag)
       return json(201, { ref: body.ref, object: { sha: body.sha } })
     }
 

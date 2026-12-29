@@ -854,6 +854,17 @@ describe('a save in pull request mode', () => {
     expect(pulls()).toEqual([branch])
   })
 
+  it('works while GitHub does not answer for the branch it has just created', async () => {
+    const { api, opened, pulls, github } = await signedIn()
+    github.newBranchLag = 20
+    expect((await api('POST', '/save', { page: { from: 'about', document: document('about', 'First') } })).status).toBe(200)
+    expect((await opened('/about')).title).toBe('First')
+    const second = { ...(await opened('/about')), seo: seo('Second') }
+    expect((await api('POST', '/save', { page: { from: 'about', document: second } })).status).toBe(200)
+    expect(await opened('/about')).toMatchObject({ title: 'First', seo: { title: 'Second' } })
+    expect(pulls()).toEqual(['bearminion/page-about'])
+  })
+
   it('of a page and the site is two commits and two pull requests, checked before either is written', async () => {
     const { api, pulls, github } = await signedIn()
     const site = (await api('GET', '/site')).body

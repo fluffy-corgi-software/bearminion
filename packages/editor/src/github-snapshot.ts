@@ -25,8 +25,10 @@ const MAX_TEXT = 16_000_000
 const MAX_TREES = 8
 /** How long the name of a repository's default branch is believed. */
 const BRANCH_NAME_MS = 60_000
-/** How long GitHub may still answer with the commit before ours. */
+/** How long GitHub may still answer with the commit before ours, or that a new branch is not there. */
 const CATCH_UP_MS = 15_000
+/** Where a branch was before it was created. */
+export const NOWHERE = ''
 
 export class RepoCache {
   private readonly trees = new Map<string, RepoTree>()
@@ -52,6 +54,11 @@ export class RepoCache {
       sha = move.to
     }
     return sha
+  }
+
+  /** Where a branch made from here a moment ago is, when GitHub answers that there is none. */
+  created(branch: string): string | undefined {
+    return this.latest(branch, NOWHERE) || undefined
   }
 
   defaultBranch(repo: string): string | undefined {
