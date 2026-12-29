@@ -18,14 +18,25 @@ const ABOUT = 'content/pages/about.json'
 let site: StarterCopy
 let server: DevServer | undefined
 let browser: Browser
-let start = ''
+/** The commit every test starts from. */
+let base = ''
 
 interface PageFile {
   title: string
   seo: Record<string, unknown>
   sections: { type: string; props: Record<string, unknown> }[]
 }
-const git = (...args: string[]) => execFileSync('git', args, { cwd: site.root, encoding: 'utf8' }).trim()
+/** The editor may still be reading the repository for a page that has just closed, so this waits for git's lock. */
+const git = (...args: string[]): string => {
+  for (let left = 40; ; left -= 1) {
+    try {
+      return execFileSync('git', args, { cwd: site.root, encoding: 'utf8', stdio: 'pipe' }).trim()
+    } catch (error) {
+      if (left === 0 || !String(error).includes('index.lock')) throw error
+      execFileSync('sleep', ['0.05'])
+    }
+  }
+}
 const commit = (message: string) => {
   git('add', '-A')
   git('commit', '-q', '-m', message)
@@ -37,6 +48,10 @@ const heroOf = (page: PageFile) => {
   return hero
 }
 
+/**
+ * One commit that changes two pages, then one that edits the first of them again. Made before the server starts: files
+ * that change several times within a moment are not always read again in the end, and their page is then a 404.
+ */
 beforeAll(async () => {
   site = copyStarter({ label: 'history-ui' })
   fs.writeFileSync(path.join(site.root, '.gitignore'), 'node_modules\n.astro\n.editor\n')
@@ -45,7 +60,16 @@ beforeAll(async () => {
   git('config', 'user.name', 'Ann')
   git('config', 'commit.gpgsign', 'false')
   commit('Start')
-  start = git('rev-parse', 'HEAD')
+  const home = readPage(HOME)
+  const { props } = heroOf(home)
+  props.heading = 'A heading to undo'
+  delete props.marks
+  site.writeJson(HOME, home)
+  site.writeJson(ABOUT, { ...readPage(ABOUT), title: 'About us' })
+  commit('Two pages')
+  site.writeJson(HOME, { ...home, seo: { ...home.seo, title: 'A later title' } })
+  commit('Later')
+  base = git('rev-parse', 'HEAD')
   server = await startDevServer({
     port,
     root: site.root,
@@ -62,18 +86,8 @@ afterAll(async () => {
   site?.remove()
 })
 
-/** One commit that changes two pages, then one that edits the first of them again. */
 beforeEach(() => {
-  git('reset', '-q', '--hard', start)
-  const [home, about] = [readPage(HOME), readPage(ABOUT)]
-  const { props } = heroOf(home)
-  props.heading = 'A heading to undo'
-  delete props.marks
-  site.writeJson(HOME, home)
-  site.writeJson(ABOUT, { ...about, title: 'About us' })
-  commit('Two pages')
-  site.writeJson(HOME, { ...home, seo: { ...home.seo, title: 'A later title' } })
-  commit('Later')
+  git('reset', '-q', '--hard', base)
 })
 
 async function openCommit(page: Page, message: string) {
