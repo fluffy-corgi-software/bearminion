@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import Changelog from './Changelog.astro'
 import { changelog } from './definition'
 
@@ -7,6 +7,7 @@ export default {
   component: Changelog,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('changelog'),
+  render: renderWithPaths,
 }
 
 export const Defaults = {

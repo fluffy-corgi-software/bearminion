@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import { sectionEntry } from '../../../stories/sample'
 import Faq from './Faq.astro'
 
@@ -9,6 +9,7 @@ export default {
   component: Faq,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('faq'),
+  render: renderWithPaths,
 }
 
 export const Home = {

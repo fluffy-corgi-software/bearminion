@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import { text } from './definition'
 import Text from './Text.astro'
 
@@ -10,6 +10,7 @@ export default {
   component: Text,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('text'),
+  render: renderWithPaths,
 }
 
 export const Left = { args: { section, index: 0 } }

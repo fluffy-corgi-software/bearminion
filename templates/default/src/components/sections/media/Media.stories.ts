@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import { media } from './definition'
 import Media from './Media.astro'
 
@@ -12,6 +12,7 @@ export default {
   component: Media,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('media'),
+  render: renderWithPaths,
 }
 
 export const Empty = { args: { section, index: 0 } }

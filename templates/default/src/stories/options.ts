@@ -17,7 +17,7 @@ function controlFor(option: Option): ArgType {
   return { control: 'text' }
 }
 
-/** Storybook controls for a section's design-system options. */
+/** Storybook controls for a section's design-system options, named by their path in the `section` arg. */
 export function sectionArgTypes(type: SectionType): Record<string, ArgType | { control: false }> {
   const argTypes: Record<string, ArgType | { control: false }> = {
     section: { control: false },
@@ -36,7 +36,7 @@ export function sectionArgTypes(type: SectionType): Record<string, ArgType | { c
 const headerOptionNames = ['header.variant', 'header.tone', 'header.sticky', 'theme.mode', 'theme.motion']
 const footerOptionNames = ['footer.variant', 'footer.tone', 'footer.badge', 'theme.mode']
 
-/** Storybook controls for site chrome. Dot paths update the nested `site` arg. */
+/** Storybook controls for site chrome, named by their path in the `site` arg. */
 export function siteArgTypes(scope: 'header' | 'footer'): Record<string, ArgType | { control: false }> {
   const names = scope === 'header' ? headerOptionNames : footerOptionNames
   const argTypes: Record<string, ArgType | { control: false }> = {
@@ -48,6 +48,31 @@ export function siteArgTypes(scope: 'header' | 'footer'): Record<string, ArgType
     argTypes[`site.${name}`] = controlFor(option)
   }
   return argTypes
+}
+
+type Args = Record<string, unknown>
+
+/** A copy of `target` with `value` at `path`, such as `section.props.columns`. */
+function setAt(target: Args, path: string, value: unknown): Args {
+  const dot = path.indexOf('.')
+  if (dot < 0) return { ...target, [path]: value }
+  const key = path.slice(0, dot)
+  return { ...target, [key]: setAt((target[key] ?? {}) as Args, path.slice(dot + 1), value) }
+}
+
+/**
+ * The `render` of a story whose controls come from `sectionArgTypes()` or `siteArgTypes()`. Storybook passes args by
+ * name, so `section.variant` would reach the component as a prop called that, which nothing reads. This puts it into
+ * the `section` arg.
+ */
+export function renderWithPaths(args: Args, { component }: { component: unknown }) {
+  const props = Object.entries(args)
+    // A control nobody set, or one that was reset, has no value: the story keeps its own.
+    .filter(([, value]) => value !== undefined)
+    // Whole args first, so that a path finds the object it points into.
+    .sort(([a], [b]) => Number(a.includes('.')) - Number(b.includes('.')))
+    .reduce<Args>((result, [path, value]) => setAt(result, path, value), {})
+  return { component, props }
 }
 
 export const logoArgTypes = {

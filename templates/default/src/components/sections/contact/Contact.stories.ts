@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import { sectionEntry } from '../../../stories/sample'
 import Contact from './Contact.astro'
 
@@ -9,6 +9,7 @@ export default {
   component: Contact,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('contact'),
+  render: renderWithPaths,
 }
 
 export const Home = {

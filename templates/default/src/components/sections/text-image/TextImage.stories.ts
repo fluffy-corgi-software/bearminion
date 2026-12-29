@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import { sectionEntry } from '../../../stories/sample'
 import TextImage from './TextImage.astro'
 
@@ -9,6 +9,7 @@ export default {
   component: TextImage,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('textImage'),
+  render: renderWithPaths,
 }
 
 export const Home = {

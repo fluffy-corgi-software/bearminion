@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import CodeTabs from './CodeTabs.astro'
 import { codeTabs } from './definition'
 
@@ -7,6 +7,7 @@ export default {
   component: CodeTabs,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('codeTabs'),
+  render: renderWithPaths,
 }
 
 export const Defaults = {
