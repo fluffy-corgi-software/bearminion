@@ -109,7 +109,7 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
         const context = resolveEditorContext(options, server.config.root)
         context.redirectDelivery = () => redirectDelivery(context.root, { build: project?.build })
         const previewModule = options.previewModule ?? '/src/lib/render-preview.ts'
-        const reloads = dropEarlyReloadAfterSave(server)
+        const reloads = dropEarlyReloadAfterSave(server, context.contentDir)
         server.middlewares.use(announceVideoChanges(server, context.videosDir))
         server.middlewares.use(createRedirectsMiddleware(options, context.contentDir))
         const forms = resolveFormsConfig(options.forms, context.root)

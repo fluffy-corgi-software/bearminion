@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { HandleMeta } from './router.js'
 import { createEntrySchema } from '../content-types.js'
 import type { EditorContext } from '../editor-context.js'
+import { mapAlts } from '../image-alts.js'
 import { withoutOrphanSections } from '../page.js'
 import { PreviewUnavailableError } from '../preview.js'
 import { fieldIssues, validateEditorPage, validateSite } from '../validate.js'
@@ -31,9 +32,15 @@ export async function postPreview(request: Request, context: EditorContext, meta
   if (!payload.success) return validation(fieldIssues(payload.error))
   const type = payload.data.type === undefined ? null : typesOf(context).get(payload.data.type)
   if (type === undefined) return problem(404, 'not_found', `Unknown content type "${payload.data.type}".`)
-  const parsed = type
-    ? createEntrySchema(context.sections, type, { tolerateOrphans: true }).safeParse(payload.data.page)
-    : validateEditorPage(payload.data.page, context.sections)
+  const check = (page: unknown) =>
+    type ? createEntrySchema(context.sections, type, { tolerateOrphans: true }).safeParse(page) : validateEditorPage(page, context.sections)
+  let parsed = check(payload.data.page)
+  // A picture just chosen has no alt text until someone writes it, and a section may demand one. The save still does; the
+  // preview shows the picture in the meantime.
+  if (!parsed.success) {
+    const described = check(mapAlts(payload.data.page, null, (alt) => (alt === '' ? 'No alt text yet' : alt)))
+    if (described.success) parsed = described
+  }
   if (!parsed.success) return validation(fieldIssues(parsed.error))
   // The site cannot render a section it does not define, so the preview leaves orphaned sections out.
   const renderable = withoutOrphanSections(parsed.data, context.sections)

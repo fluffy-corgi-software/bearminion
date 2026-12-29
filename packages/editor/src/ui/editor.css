@@ -466,8 +466,6 @@ button {
 .bm-popover[aria-label="Add section"][role="listbox"] {
   gap: 14px;
   width: 640px;
-  max-width: calc(100vw - 16px);
-  max-height: calc(100vh - 16px);
   padding: 16px;
   border-radius: 14px;
   overflow: visible;
@@ -492,10 +490,13 @@ button {
   font-size: 13px;
   color: var(--bm-muted);
 }
+/* The cards scroll, the head and the note stay: section-picker.tsx limits the picker to the canvas. */
 .bm-picker-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr));
   gap: 10px;
+  flex: 0 1 auto;
+  min-height: 0;
   max-height: 26rem;
   overflow-y: auto;
   padding: 2px 6px 2px 2px;
@@ -2312,7 +2313,15 @@ details[open] > summary .bm-chevron {
   gap: 10px;
   padding: 0 20px 12px;
 }
+/* The title may name a file. It gives way before the close button does. */
 .bm-modal-head .bm-dialog-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bm-modal-head .bm-icon-btn {
   flex: none;
 }
 .bm-modal-head .bm-meta-tag {
@@ -4448,7 +4457,7 @@ details[open] > summary .bm-chevron {
   color: var(--ink);
 }
 tbody .bm-tr:hover {
-  background: oklch(0.985 0.002 250);
+  background: oklch(0.97 0.003 250);
 }
 tbody .bm-tr-on,
 tbody .bm-tr-on:hover {
@@ -4642,6 +4651,29 @@ tbody .bm-tr-on:hover {
   color: #fff;
 }
 
+/* Under a grid that shows its first images only: the media library and the image picker. */
+.bm-load-more {
+  align-self: center;
+  flex: none;
+}
+.bm-load-more span {
+  color: var(--bm-help);
+  font-weight: 400;
+}
+.bm-library + .bm-load-more {
+  display: block;
+  margin: 14px auto 0;
+}
+.bm-panel .bm-listing .bm-load-more {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.bm-panel .bm-listing .bm-load-more:hover {
+  background: var(--bm-fill);
+}
+
 /* ---------- media ---------- */
 .bm-media-grid {
   display: grid;
@@ -4655,12 +4687,26 @@ tbody .bm-tr-on:hover {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 8px 12px;
   border-radius: 12px;
   background: #fff;
   box-shadow: 0 0 0 1px var(--bm-shell-line);
   min-width: 0;
+}
+/* The button is the card, so the card answers the pointer as one piece: nothing in it gets a background of its own. */
+.bm-media-pending,
+.bm-panel .bm-media-card > button.bm-media-open {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 4px;
+  padding: 8px 8px 12px;
+  border-radius: 12px;
+}
+.bm-media-card:not(.bm-media-pending):hover {
+  background: var(--bm-fill);
+}
+.bm-media-card:hover .bm-media-thumb:not([data-loading]) {
+  background: transparent;
 }
 .bm-media-thumb {
   display: grid;
@@ -4741,9 +4787,18 @@ tbody .bm-tr-on:hover {
 .bm-media-card-on {
   box-shadow: 0 0 0 2px var(--accent);
 }
+/* As tall as the Grid and List switch across from it. The bar that takes its place is taller: the margin makes up for it. */
 .bm-media-all {
-  min-height: 42px;
+  height: 36px;
+  margin: 3px 0;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--bm-shell-line);
   font-size: 13px;
+}
+.bm-media-all:hover {
+  background: var(--bm-fill);
 }
 .bm-media-layout {
   margin-left: auto;
@@ -4800,6 +4855,228 @@ tbody .bm-tr-on:hover {
   border-radius: 8px;
   object-fit: contain;
   background: oklch(0.95 0.004 250);
+}
+/* A picture and its name open its window. */
+.bm-panel button.bm-media-open {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+.bm-panel button.bm-media-open:hover:not(:disabled) {
+  background: none;
+}
+.bm-panel button.bm-media-open .bm-media-name {
+  display: block;
+}
+.bm-panel button.bm-media-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* One image: the picture beside what is known of it. */
+.bm-details-scrim {
+  align-items: center;
+  padding: 24px;
+}
+.bm-details {
+  width: min(1160px, 100%);
+  height: min(780px, 100%);
+  max-height: none;
+  padding: 0;
+  outline: none;
+}
+.bm-details-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 12px 20px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.bm-details-head .bm-dialog-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bm-details-count {
+  flex: 1;
+  font-size: 12px;
+  color: var(--bm-help);
+  white-space: nowrap;
+}
+.bm-details-head .bm-dialog-x {
+  position: static;
+  margin: 0;
+}
+.bm-details-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+}
+.bm-details-stage {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  /* A light check, so a white or see-through picture has an edge. */
+  background: repeating-conic-gradient(oklch(0.95 0.003 250) 0% 25%, oklch(0.975 0.002 250) 0% 50%) 0 0 / 20px 20px;
+}
+.bm-details-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.bm-details-side {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-left: 1px solid var(--line-soft);
+}
+.bm-details-side h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.bm-details-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+.bm-details-facts > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+}
+.bm-details-facts dt {
+  color: var(--bm-help);
+}
+.bm-details-facts dd {
+  margin: 0;
+  color: var(--ink);
+}
+.bm-details-alt,
+.bm-details-uses {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.bm-panel .bm-details-alt textarea {
+  min-height: 60px;
+}
+.bm-details-alt .bm-checkbox {
+  align-items: flex-start;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.bm-details-uses ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bm-details-uses li {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.bm-panel .bm-details button.bm-details-open {
+  width: auto;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--bm-border);
+  text-underline-offset: 3px;
+}
+.bm-panel .bm-details button.bm-details-open:hover {
+  background: none;
+  text-decoration-color: currentColor;
+}
+.bm-details-usealt {
+  font-size: 12px;
+  color: var(--bm-help);
+}
+.bm-details-noalt {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--warn-tint);
+  color: var(--warn-ink);
+  font-size: 12px;
+}
+.bm-details-actions {
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.bm-panel .bm-details-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* The window covers the navigation and the top bar too: the view it opens in lies under them. */
+.bm-view:has(.bm-details) {
+  z-index: 7;
+}
+/* A question about the image stands over its window. */
+.bm-details .bm-dialog,
+.bm-media-asking .bm-dialog {
+  z-index: 8;
+}
+@media (max-width: 860px) {
+  .bm-details-scrim {
+    padding: 0;
+  }
+  .bm-details {
+    height: 100%;
+    border-radius: 0;
+  }
+  .bm-details-body {
+    display: block;
+    overflow-y: auto;
+  }
+  .bm-details-stage {
+    height: 46vh;
+  }
+  .bm-details-side {
+    overflow: visible;
+    border-left: 0;
+  }
+}
+.bm-alt-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--bm-help);
 }
 /* The whole screen takes dropped images: an outline and a note while files are over it. */
 .bm-media {

@@ -120,7 +120,7 @@ function taxonomyAddOn(
 const needsAttention = (section: StatusSection): boolean => (section.state ? (FLAGS[section.state]?.attention ?? false) : false)
 
 /** A command with a Copy button. `tone` picks the chip: grey on white, white on a tinted note, or full width. */
-function Command({ command, tone = 'fill' }: { command: string; tone?: 'fill' | 'outline' | 'block' }) {
+export function Command({ command, tone = 'fill' }: { command: string; tone?: 'fill' | 'outline' | 'block' }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return

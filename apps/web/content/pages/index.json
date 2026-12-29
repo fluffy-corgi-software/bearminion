@@ -423,7 +423,7 @@
             "items": [
               "One command updates the starter files you never touched, and leaves the ones you did alone. Copying files by hand is over.",
               "New posts start with the sections you chose for them, not with a blank stare.",
-              "Swap an image everywhere it is used, in one commit. Then delete the old one, along with the other leftovers you ticked."
+              "Describe an image once, and its alt text comes along wherever you use it. Swap it everywhere in one commit, then delete the leftovers."
             ],
             "link": {
               "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1320",

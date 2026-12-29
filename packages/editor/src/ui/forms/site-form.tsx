@@ -152,6 +152,7 @@ export function SiteForm({
           label="Favicon"
           path="favicon"
           layout={false}
+          altNeed="optional"
           value={isImageRecord(logo) ? logo : undefined}
           images={images}
           onChange={(next) => {

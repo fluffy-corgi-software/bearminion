@@ -1,9 +1,6 @@
-import type { ContentTypeInfo } from '../../api-types.js'
 import { ImageField, type LibraryImage } from '../image-field.js'
+import { type FieldInfo, needsAlt, type Schema, valueSchema } from '../type-fields.js'
 import { Field } from './fields.js'
-
-type FieldInfo = NonNullable<ContentTypeInfo['fields']>[number]
-type Schema = Record<string, unknown>
 
 /** `publishDate` and `publish_date` both read "Publish date". */
 export function fieldLabel(name: string): string {
@@ -13,13 +10,6 @@ export function fieldLabel(name: string): string {
     .trim()
     .toLowerCase()
   return words.charAt(0).toUpperCase() + words.slice(1)
-}
-
-/** The schema that holds the value: an optional field is described as "this or nothing". */
-function valueSchema(schema: Schema): Schema {
-  const options = (schema.anyOf ?? schema.oneOf) as Schema[] | undefined
-  if (!Array.isArray(options)) return schema
-  return options.find((option) => option.type !== 'null') ?? schema
 }
 
 export type FieldWidget = 'text' | 'longText' | 'date' | 'number' | 'boolean' | 'choice' | 'image' | 'imagePath' | 'list' | 'none'
@@ -155,6 +145,7 @@ export function TypeFieldsForm({
               value={current}
               images={images}
               withAlt={widget === 'image'}
+              altNeed={needsAlt(field) ? 'required' : 'recommended'}
               layout={false}
               onChange={(next) => set(widget === 'image' ? (next.src ? next : undefined) : next.src)}
               onUploaded={onUploaded}

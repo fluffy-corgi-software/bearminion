@@ -3,7 +3,7 @@ import { h, render } from 'preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SectionDraft } from '../src/draft.js'
 import { SectionForm } from '../src/ui/forms/section-form.js'
-import { imageFields } from '../src/section-fields.js'
+import { altRequiredFields, imageFields } from '../src/section-fields.js'
 import type { Catalog } from '../src/ui/types.js'
 import { sectionRegistry } from './starter.js'
 
@@ -18,6 +18,7 @@ const catalog: Catalog = {
   fieldChoices: Object.fromEntries(definitions.map((item) => [item.type, item.choices])),
   fieldIcons: Object.fromEntries(definitions.map((item) => [item.type, item.icons])),
   fieldImages: Object.fromEntries(definitions.map((item) => [item.type, imageFields(item.schema)])),
+  altRequired: Object.fromEntries(definitions.map((item) => [item.type, altRequiredFields(item.schema)])),
   showWhen: Object.fromEntries(definitions.map((item) => [item.type, item.showWhen])),
 }
 
@@ -197,5 +198,15 @@ describe('Section tab controls', () => {
     mount(hero('editorial', 'terminal'))
     expect(labels()).toContain('Command')
     expect(labels()).not.toContain('Badge')
+  })
+
+  it('calls an alt text required only where the page cannot be saved without one', () => {
+    const image = { src: 'src/assets/uploads/a.png', alt: '' }
+    const need = () => container.querySelector('input[aria-label="Alt"]')?.closest('.bm-stack')?.querySelector('.bm-meta-tag')?.textContent
+    mount({ id: 'gallery', type: 'gallery', variant: 'grid', props: { heading: 'Hi', images: [image] } } as SectionDraft)
+    expect(need()).toBe('required')
+    mount({ id: 'hero', type: 'hero', variant: 'split', props: { heading: 'Hi', image } } as SectionDraft)
+    expect(need()).toBe('recommended')
+    expect(container.textContent).toContain('Leave it empty if it is only decoration.')
   })
 })

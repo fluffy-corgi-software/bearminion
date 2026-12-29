@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import {
   CONSENT_LIMITS,
   type ConsentMode,
@@ -71,7 +71,9 @@ export function ConsentDialog({
   const valid = Object.keys(issues).length === 0
   const preview = consentCopy({ ...saved, mode })
 
-  useEffect(() => {
+  // Layout effect: the first field has focus before the dialog is painted. Later, it would take the focus back from a
+  // field already clicked, and what is typed there would land in the first one.
+  useLayoutEffect(() => {
     root.current?.querySelector<HTMLElement>('input, textarea')?.focus()
   }, [])
 

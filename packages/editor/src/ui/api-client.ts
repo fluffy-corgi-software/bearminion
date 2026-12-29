@@ -14,6 +14,8 @@ import type {
   RedirectList,
   RestoreResult,
   SiteStatus,
+  SavedImageAlt,
+  SaveImageAltRequest,
   SaveRequest,
   SaveResponse,
   SitePreview,
@@ -140,6 +142,9 @@ export const deleteImage = (filename: string) =>
 /** Points everything saved that shows `from` at `to`, in every language. Both are paths. */
 export const replaceImageEverywhere = (from: string, to: string) =>
   request<ReplacedImage>('/images/replace', sendJson('POST', { from, to }))
+/** The library's alt text for an image. With `apply`, also where the saved content uses it without one of its own. */
+export const saveImageAlt = (filename: string, body: SaveImageAltRequest) =>
+  request<SavedImageAlt>(`/images/${segment(filename)}`, sendJson('PUT', body))
 export function uploadImage(file: File) {
   const body = new FormData()
   body.set('file', file)

@@ -206,8 +206,42 @@ export interface UploadedImage {
   bytes?: number
   /** When the file last changed, as an ISO date. Local editor only: GitHub's list of files does not say. */
   updatedAt?: string
+  /** The library's alt text for the image, in the language of the request. Absent while nobody wrote one. */
+  alt?: string
   /** With `GET /images?usage=1`: where the saved content uses the image ("Home page › Hero"). */
   usages?: string[]
+  /** With `?usage=1`: the same places, in the same order, with their address and alt text. */
+  uses?: ImageUse[]
+  /** With `?usage=1`, on a site in several languages: the library's alt texts by language, those that have one. */
+  alts?: Record<string, string>
+}
+
+/** One place that shows an image. */
+export interface ImageUse {
+  where: string
+  /** Its address. Absent for what is no page of its own: the site settings, an archive template, a term. */
+  path?: string
+  /** On a site in several languages: the one whose alt text belongs here. */
+  locale?: string
+  /** The alt text it has there. Absent where there is none to have, such as a social preview image. */
+  alt?: string
+}
+
+/** `PUT /images/:filename`: the library's alt text for one image. */
+export interface SaveImageAltRequest {
+  /** For the language of the request, or by language code. An empty text removes it. */
+  alt: string | Record<string, string>
+  /** Also write it where the image is used without an alt text of its own, in one write with the library's. */
+  apply?: boolean
+}
+
+export interface SavedImageAlt {
+  filename: string
+  path: string
+  /** Where the alt text was written, in the words of `usages`. Empty without `apply`. */
+  applied: string[]
+  /** The content files written, `media.json` included. Empty when nothing changed. */
+  files: string[]
 }
 
 /** `POST /images/replace`: every place that showed `from` now shows `to`. */
@@ -218,6 +252,11 @@ export interface ReplacedImage {
   usages: string[]
   /** The content files written. */
   files: string[]
+  /**
+   * The places among them whose alt text still says what `from` showed: the library has none for `to`, and a save
+   * refuses these without one. Everywhere else such a text is gone.
+   */
+  staleAlts: string[]
 }
 
 /** `GET /videos` entries and the body of a successful `POST /videos`. */

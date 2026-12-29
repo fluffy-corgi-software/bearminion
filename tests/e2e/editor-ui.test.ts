@@ -418,6 +418,47 @@ describe('editor overlay', () => {
     }
   }, 90_000)
 
+  it('opens the section picker on the canvas, whole, wherever it is asked for', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await openClean(page, origin)
+    const picker = page.getByRole('listbox', { name: 'Add section' })
+    const onCanvas = async () => {
+      await picker.waitFor()
+      const canvas = await page.evaluate(() => {
+        const { left, top, bottom } = document.body.getBoundingClientRect()
+        return { left, top, bottom, right: left + document.body.clientWidth }
+      })
+      const box = () =>
+        picker.evaluate((node) => node.getBoundingClientRect().toJSON() as Record<'left' | 'top' | 'right' | 'bottom', number>)
+      // It is measured once it is there, and then moved.
+      await expect.poll(async () => (await box()).bottom).toBeLessThanOrEqual(canvas.bottom)
+      const { left, top, right } = await box()
+      expect(left).toBeGreaterThanOrEqual(canvas.left)
+      expect(top).toBeGreaterThanOrEqual(canvas.top)
+      expect(right).toBeLessThanOrEqual(canvas.right)
+      // A click checks that nothing lies over the button.
+      await picker.getByRole('button', { name: 'Close' }).click({ timeout: 5_000 })
+      await picker.waitFor({ state: 'detached' })
+    }
+    const fromInspector = async () => {
+      await page.getByRole('tab', { name: 'Page', exact: true }).click()
+      await page.getByRole('tabpanel').getByRole('button', { name: 'Add section' }).click()
+      await onCanvas()
+    }
+    await fromInspector()
+    // Under the bar of a section low on the screen.
+    await page.locator('[data-section-id="hero"]').click({ position: { x: 24, y: 80 } })
+    await page.locator('[data-section-id="features"]').scrollIntoViewIfNeeded()
+    await page.locator('[data-section-id="features"]').click({ position: { x: 5, y: 5 } })
+    await page.getByRole('toolbar', { name: 'Section' }).first().getByRole('button', { name: 'Add', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Add below' }).click()
+    await onCanvas()
+    // A window it does not fit in: the cards scroll.
+    await page.setViewportSize({ width: 1100, height: 480 })
+    await fromInspector()
+    await page.close()
+  }, 60_000)
+
   it('discards a dirty draft when opening another page', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     await openClean(page, origin)
@@ -1051,8 +1092,9 @@ describe('editor overlay', () => {
     await steps.click()
     const list = page.getByRole('dialog', { name: 'Undo history' })
     await list.getByRole('button', { name: 'Go back to step 0' }).click()
-    expect(await title.textContent()).toBe(original)
-    expect(await steps.textContent()).toBe('0/1')
+    // The page is redrawn a moment after the step.
+    await expect.poll(() => title.textContent()).toBe(original)
+    await expect.poll(() => steps.textContent()).toBe('0/1')
     // It opens under the arrows, not at the right edge like the list of changes.
     const [from, under] = await Promise.all([list.boundingBox(), bar.locator('[data-undo]').boundingBox()])
     expect(Math.abs((from?.x ?? 0) - (under?.x ?? 0))).toBeLessThan(2)
@@ -1067,7 +1109,7 @@ describe('editor overlay', () => {
     await settingsPanel(page, 'Navigation').waitFor()
     expect(await bar.locator('.bm-topbar-title').textContent()).toBe('Home')
     await bar.getByRole('button', { name: 'Redo', exact: true }).click()
-    expect(await title.textContent()).toBe('Steps and all')
+    await expect.poll(() => title.textContent()).toBe('Steps and all')
 
     // The heading, and what styled a word of the old one. Unsaved edits keep Save in reach on every screen, and the
     // open page comes back from its listing with them.
@@ -1076,7 +1118,7 @@ describe('editor overlay', () => {
     expect(await bar.getByRole('button', { name: /^Unsaved · \d+ changes$/ }).isVisible()).toBe(true)
     await openScreen(page, 'Pages')
     await page.getByRole('main', { name: 'Pages' }).getByRole('button', { name: 'Home', exact: true }).click()
-    expect(await title.textContent()).toBe('Steps and all')
+    await expect.poll(() => title.textContent()).toBe('Steps and all')
     await page.close()
   }, 90_000)
 
@@ -1486,8 +1528,27 @@ describe('editor overlay', () => {
     await untilQuiet(page)
     await openInspector(page)
     await page.getByRole('tab', { name: 'Page', exact: true }).click()
-    await page.getByRole('button', { name: 'Edit SEO' }).click()
+    const open = page.getByRole('button', { name: 'Edit SEO' })
     const dialog = page.getByRole('dialog', { name: 'Edit SEO' })
+    // A field reached the moment the dialog is there keeps the focus: the dialog's own first focus comes before that.
+    const kept = await open.evaluate(async (button) => {
+      const root = button.getRootNode() as ShadowRoot
+      const field = new Promise<HTMLTextAreaElement>((resolve) => {
+        const observer = new MutationObserver(() => {
+          const found = root.querySelector<HTMLTextAreaElement>('[data-seo="search"] textarea')
+          if (!found) return
+          observer.disconnect()
+          resolve(found)
+        })
+        observer.observe(root, { childList: true, subtree: true })
+      })
+      ;(button as HTMLButtonElement).click()
+      const description = await field
+      description.focus()
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      return root.activeElement === description
+    })
+    expect(kept).toBe(true)
     await dialog.locator('label', { hasText: 'Description' }).locator('textarea').fill('A custom description.')
     // The counter is rendered from the dialog's state, so it shows the edit has reached it before Apply copies the state.
     await dialog.getByText('21 / 160', { exact: true }).waitFor()

@@ -7,7 +7,7 @@ import { StoreError } from '../store-error.js'
 import { badSlug, decodeSegment, methodNotAllowed, problem } from './body.js'
 import { collectionRoute } from './collections.js'
 import { rootOf, scoped, typesOf } from './context.js'
-import { getImages, getVideos, postImage, postVideo, removeImage, removeVideo, replaceImage } from './media.js'
+import { getImages, getVideos, postImage, postVideo, putImageAlt, removeImage, removeVideo, replaceImage } from './media.js'
 import { createPage, deletePage, getPage, getPages, putPage, renamePage } from './pages.js'
 import { postPreview, postSitePreview } from './preview.js'
 import { getRedirects, removeRedirects, saveRedirect } from './redirects.js'
@@ -99,7 +99,7 @@ const ROUTES: readonly Route[] = [
   {
     path: 'images',
     methods: {
-      GET: ({ context, url }) => getImages(scoped(context, { kind: 'uploads' }), url.searchParams.get('usage') === '1'),
+      GET: ({ context, url }) => getImages(context, url.searchParams.get('usage') === '1'),
       POST: ({ request, context }) => postImage(request, scoped(context, { kind: 'uploads' })),
     },
   },
@@ -108,7 +108,13 @@ const ROUTES: readonly Route[] = [
     path: 'images/replace',
     methods: { POST: ({ request, context }) => replaceImage(request, scoped(rootOf(context), { kind: 'media' })) },
   },
-  { path: 'images/:filename', methods: { DELETE: (call) => removeImage(scoped(call.context, { kind: 'uploads' }), segment(call)) } },
+  {
+    path: 'images/:filename',
+    methods: {
+      PUT: (call) => putImageAlt(call.request, call.context, segment(call)),
+      DELETE: (call) => removeImage(scoped(call.context, { kind: 'uploads' }), segment(call)),
+    },
+  },
   {
     path: 'videos',
     methods: { GET: ({ context }) => getVideos(context), POST: ({ request, context }) => postVideo(request, context) },

@@ -67,24 +67,34 @@ export function contentReloadPlugin(directories: readonly string[]): Plugin {
 /** How long after a save the dev server holds back the early reload (see {@link dropEarlyReloadAfterSave}). */
 const EARLY_RELOAD_WINDOW_MS = 3000
 
+/** What a full reload may carry: the pages it is for, and the changed file, which only Vite names. */
+interface ReloadPayload {
+  type: 'full-reload'
+  path?: string
+  triggeredBy?: string
+}
+
+const isFullReload = (payload: unknown): payload is ReloadPayload =>
+  typeof payload === 'object' && payload !== null && 'type' in payload && payload.type === 'full-reload'
+
 /**
- * A save is announced to the browser twice: Vite sends a bare `full-reload` the moment the file changes, and Astro
- * sends one with `path: '*'` once its content store has re-read the files. The browser reloads on both, so the first
- * reload loads the old content and the second fixes it. Right after the editor saves, the bare one is dropped, which
- * leaves the single reload that has the new content behind it.
+ * A save is announced to the browser twice: once the moment the file changes, and once by Astro, with `path: '*'`, when
+ * its content store has re-read the files. The browser reloads on both, so the first reload loads the old content and
+ * the second fixes it, or is lost when it comes while the first is under way. Right after the editor saves, the early
+ * one is dropped, which leaves the single reload that has the new content behind it.
+ *
+ * The early one has two forms: a bare `full-reload`, and, for a file that is new, Vite's own, which has `path: '*'` like
+ * Astro's but names the file in `triggeredBy`.
  */
-export function dropEarlyReloadAfterSave(server: ViteDevServer): { saving: () => void } {
+export function dropEarlyReloadAfterSave(server: ViteDevServer, contentDir: string): { saving: () => void } {
+  const root = path.resolve(contentDir)
   let until = 0
   const send = server.ws.send.bind(server.ws) as (...args: unknown[]) => void
+  const isEarly = (payload: ReloadPayload) =>
+    !payload.path || (payload.triggeredBy !== undefined && isInside(root, path.resolve(payload.triggeredBy)))
   server.ws.send = ((...args: unknown[]) => {
     const payload = args[0]
-    const bareReload =
-      typeof payload === 'object' &&
-      payload !== null &&
-      'type' in payload &&
-      payload.type === 'full-reload' &&
-      !('path' in payload && payload.path)
-    if (bareReload && Date.now() < until) return
+    if (Date.now() < until && isFullReload(payload) && isEarly(payload)) return
     send(...args)
   }) as typeof server.ws.send
   return {
@@ -94,9 +104,13 @@ export function dropEarlyReloadAfterSave(server: ViteDevServer): { saving: () =>
   }
 }
 
+/** What the image library knows about its images. Only the editor reads it: no page shows it, so none has to reload. */
+const LIBRARY_FILE = /^media(?:\.[a-z0-9-]+)?\.json$/
+
 export function shouldReload(roots: readonly string[], file: string): boolean {
   const resolved = path.resolve(file)
   if (!roots.some((root) => isInside(root, resolved))) return false
+  if (LIBRARY_FILE.test(path.basename(resolved)) && roots.includes(path.dirname(resolved))) return false
   return RELOAD_EXTENSIONS.has(path.extname(resolved).toLowerCase())
 }
 

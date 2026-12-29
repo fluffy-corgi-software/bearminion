@@ -25,6 +25,8 @@ export default defineConfig({
           environment: 'node',
           include: ['e2e/**/*.test.ts'],
           testTimeout: 60_000,
+          // The default is one second, which a busy CI machine does not always keep. A poll ends as soon as it passes.
+          expect: { poll: { timeout: 15_000 } },
         },
       },
     ],

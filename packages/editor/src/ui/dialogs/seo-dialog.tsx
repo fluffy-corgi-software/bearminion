@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { PageDraft } from '../../draft.js'
 import { type JsonLdBlock, formatJsonLd, jsonLdWarnings, parseJsonLdInput } from '../../json-ld.js'
 import { IssueContext } from '../context.js'
@@ -253,7 +253,9 @@ export function SeoDialog({
   const [seo, setSeo] = useState<Record<string, unknown>>(() => ({ ...page.seo }))
   const [valid, setValid] = useState(true)
 
-  useEffect(() => {
+  // Layout effect: the first field has focus before the dialog is painted. Later, it would take the focus back from a
+  // field already clicked, and what is typed there would land in the first one.
+  useLayoutEffect(() => {
     root.current?.querySelector<HTMLElement>('input, textarea')?.focus()
   }, [])
 

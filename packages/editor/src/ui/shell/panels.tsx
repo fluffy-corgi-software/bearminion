@@ -20,11 +20,8 @@ import { NavForm } from '../nav.js'
 import { text } from '../shared.js'
 import { headerActions, navLinks, themeColorsOf } from '../site-draft.js'
 import { useEditor } from '../state/editor.js'
+import { PICKER_SIZE } from '../state/overlay.js'
 import type { Catalog, SiteDraft } from '../types.js'
-
-/** The inspector adds a section from its outline: the picker opens beside the inspector, at the button's height. */
-const PICKER_HEIGHT = 440
-const PICKER_OFFSET = 536
 
 export function SectionPanel({ catalog }: { catalog: Catalog }) {
   const { doc, ui, edits, sections, preview } = useEditor()
@@ -164,10 +161,8 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
           ui.picker.value = {
             id: page.sections[page.sections.length - 1]?.id ?? '',
             where: 'below',
-            at: {
-              top: Math.max(8, Math.min(anchor.top - 300, window.innerHeight - PICKER_HEIGHT)),
-              left: Math.max(8, window.innerWidth - ui.inspectorWidth.peek() - PICKER_OFFSET),
-            },
+            // Beside the inspector, about level with the button.
+            at: { top: anchor.top - 300, left: window.innerWidth - ui.inspectorWidth.peek() - PICKER_SIZE.width - 8 },
           }
         }}
         onSelectSection={ui.showSection}

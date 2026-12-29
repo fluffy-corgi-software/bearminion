@@ -179,6 +179,7 @@ export function ValueEditor({
         layout={!/(^|\.)logos\./.test(path)}
         hideable={path.startsWith('sections.') && !/(^|\.)logos\./.test(path)}
         captionable={isOptionalPath(optionalSpec, `${path}.caption`)}
+        altNeed={key !== null && fixed.altRequired?.includes(key) ? 'required' : 'recommended'}
         value={value}
         images={images}
         onChange={(next) => onField(path, next)}

@@ -22,14 +22,17 @@ export const OptionalContext = createContext<{ content: OptionalContent | undefi
 
 /**
  * What the schema of the section being edited says about its fields, by field key: fixed choices and their icons
- * (ValueEditor shows a picker) and image fields (MissingField shows an image slot).
+ * (ValueEditor shows a picker), image fields (MissingField shows an image slot), and images that need an alt text to be
+ * saved (ImageField says so).
  */
 export const FieldsContext = createContext<{
   choices: FieldChoices | undefined
   icons: FieldIcons | undefined
   images: readonly string[] | undefined
+  altRequired: readonly string[] | undefined
 }>({
   choices: undefined,
   icons: undefined,
   images: undefined,
+  altRequired: undefined,
 })

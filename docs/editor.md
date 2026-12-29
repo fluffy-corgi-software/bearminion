@@ -219,13 +219,17 @@ A term that pages or entries use is not deleted, and its key does not change: th
 
 Every uploaded image in `src/assets/uploads`, with where the saved content uses it ("Used on Home page › Hero") or "Not used". Pages and site settings of every language count, and so do taxonomy archive pages and terms; a use that is only in your unsaved edits is marked "not saved yet". **Upload**, or images dropped anywhere on the screen, adds them. The same rules as the [image picker](#images) apply.
 
-**Grid** or **List**: the list adds each file's size and when it changed (online, GitHub does not say when). The choice is kept in `localStorage` as `bearminion:media-view`.
+**Grid** or **List**: the list adds each file's size and when it changed (online, GitHub does not say when). The choice is kept in `localStorage` as `bearminion:media-view`. A large library is shown in parts, so its files are not all loaded at once: the grid starts with 40 images and **Load more** adds 40, with the number left on the button; the list has ten rows a page, like the [content listings](#content-listings). After an upload, the view goes to where the new image is.
 
-**Deleting.** An image nothing uses can be deleted from its card. To delete several, tick them (or **Select all**) and press **Delete selected**: one question for all of them, which also names the ones that are used. Those stay.
+**One image.** Click a picture or its name for its window: the whole picture, its type, dimensions, size and date, its path with a Copy button, and every place that uses it with the alt text it has there. A place opens its page. The arrows, on screen or on the keyboard, go through the library; Escape closes the window. Replace everywhere and Delete are here too.
 
-**Replace everywhere**, on an image that is used, is the way to retire it. Pick or upload another image, check the list of places, and every one of them shows the new image: pages, entries, singles, listings, taxonomy archive pages and terms, and the site settings, in every language. It is saved at once, not on the next Save, and your unsaved edits to the open page stay. Alt texts, fit and position are not touched, so check that the alt texts fit the new image. The old file stays in the library as "Not used", and can then be deleted.
+**Alt text.** The window keeps an alt text for the image, one per language of the site. Picking the image anywhere fills it in, and it can be changed there: the right words depend on the place, so each place has its own copy. When some places have no alt text of their own, a tick (on by default) writes it there as well, with the library's in one commit or pull request. "No alt text of their own" means empty, the word "Image" that the editor wrote before 1.32, or the library's text from before you changed it; words written for one place are never replaced. Removing the text from the library leaves the pages as they are. The texts live in `content/media.json`, and `content/media.<code>.json` for another language. Only the editor reads them.
 
-Online, a replace is one commit. In pull request mode it is one pull request (branch `bearminion/media`), and Media goes on showing the old image as used until it is merged. Pages that exist only in another open pull request are not changed.
+**Deleting.** An image nothing uses can be deleted from its card. To delete several, tick them (or **Select all**, which ticks only the images shown) and press **Delete selected**: one question for all of them, which also names the ones that are used. Those stay.
+
+**Replace everywhere**, on an image that is used, is the way to retire it. Pick or upload another image, check the list of places, and every one of them shows the new image: pages, entries, singles, listings, taxonomy archive pages and terms, and the site settings, in every language. It is saved at once, not on the next Save, and your unsaved edits to the open page stay. Fit and position are not touched. The alt text goes with the picture: where a place had none of its own, or the library's for the old image, it gets the library's for the new one. When the library has none, the old image's text is removed there, and the dialog says in how many places; write one in the new image's window to fill them in. Words written for a place stay, so check that they fit the new image. A place that cannot be saved without an alt text, such as a Gallery picture, keeps the old one, and a message names it. The old file stays in the library as "Not used", and can then be deleted.
+
+Online, a replace or a saved alt text is one commit. In pull request mode both go to one pull request (branch `bearminion/media`), and Media goes on showing the pages as they were until it is merged. Pages that exist only in another open pull request are not changed.
 
 #### Site status
 
@@ -369,7 +373,7 @@ Desktop is the page itself, where you edit. **Tablet** (820px) and **Mobile** (3
 Every image field is the same control: sections, logo, OG images.
 
 - An empty slot, or a thumbnail with the file name.
-- Alt text, marked required (not on OG images).
+- Alt text (not on OG images), marked **required** where the page cannot be saved without one, as in a Gallery, and **recommended** elsewhere: leave it empty only for a picture that is pure decoration. A section or content type of your own decides with its schema (`alt: z.string().min(1)`). Picking an image fills in the one [Media](#media) keeps for it, and leaves the field empty when there is none. Changing the image keeps an alt text you wrote for this place.
 - A **Caption**, for pictures in a list that allows one, such as a Gallery. It shows under the picture in the lightbox, and an empty caption shows the alt text instead.
 - Fit (Cover, Contain, Auto) and Position (a 3×3 grid, disabled for Auto) for images that sit in a frame. Not for logos.
 - Change image and Remove.
@@ -382,7 +386,7 @@ Click the slot, or Change image, to open the picker. On the page, click an image
 - **Upload.** Drop a file or click to browse. New files go to `src/assets/uploads` and show in the library immediately.
   - **Size limit.** An image over the limit (5 MB by default, `maxImageBytes`) is refused in the browser before anything is uploaded, and the message gives its size and the limit.
   - **Conversion.** With `imageConvert` set in the `bearminion()` options, the editor scales a wide image down to `maxWidth` and saves it as WebP before it uploads, so a 12 MB phone photo arrives as a few hundred KB. Re-encoding also removes the photo's metadata, including the GPS position, and applies its rotation. A GIF is never converted, an image that would come out larger is kept as it is, and a browser that cannot encode WebP uploads the original. See [Integration](integration.md).
-- **Library.** Pick an upload, or delete one from disk after a confirm. An image that saved content still uses cannot be deleted, and the error names where it is used.
+- **Library.** Pick an upload, or delete one from disk after a confirm. It starts with 24 images, and **Load more** adds the next. An image that saved content still uses cannot be deleted, and the error names where it is used.
 
 
 ### Videos
@@ -419,7 +423,7 @@ Save in the top bar, or Ctrl or Cmd+S, is the only way to write the draft to dis
 
 - The server validates both, including a rename, before it writes anything. Then it writes them together. The page reloads only after that succeeds, and comes back at the same scroll position, view and inspector. Opening the address anew (typed, a bookmark, after signing in) starts on the page instead.
 - A validation error stays on the page. The inspector and the open full-screen view list the field errors, repeated next to the matching control.
-- Closing or reloading the tab with unsaved edits triggers the browser's beforeunload warning.
+- Closing or reloading the tab with unsaved edits triggers the browser's beforeunload warning. When `astro dev` wants to reload the page, because a file changed outside the editor, the editor asks itself: Save, Cancel or Discard. What you do in a list or in Media (Duplicate, Publish, Delete, Replace everywhere) asks nothing and keeps the edits.
 - Save does not create a git commit. Use **Commit changes** in the top bar ([git](#git)).
 
 The number beside Save opens the list of what differs from the files, field by field, with Save and **Discard**. Discard asks first, then reloads the page and the site from disk.

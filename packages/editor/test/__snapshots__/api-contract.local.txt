@@ -2,7 +2,7 @@
 ## Reading
 GET /schema
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+  <30131 characters db7e14c0d076> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages altRequired showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
 GET /site
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
@@ -38,7 +38,7 @@ GET /videos
   {"videos":[],"maxBytes":1000}
 GET /schema?locale=de
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <28988 characters 4a76c6dada12> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+  <29027 characters 2fb906725064> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages altRequired showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
 GET /site?locale=de
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Demo","url":"https://demo.example","lang":"de","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
@@ -59,7 +59,7 @@ GET /images?locale=de
   {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"}],"limits":{"maxBytes":2000,"convert":null}}
 GET /schema?locale=en
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+  <30131 characters db7e14c0d076> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages altRequired showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
 GET /site?locale=en
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
@@ -80,7 +80,7 @@ GET /images?locale=en
   {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>"}],"limits":{"maxBytes":2000,"convert":null}}
 GET /schema?locale=
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+  <30131 characters db7e14c0d076> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages altRequired showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
 GET /site?locale=
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
@@ -122,7 +122,7 @@ GET /images?locale=fr
   {"error":"unknown_locale","message":"\"fr\" is not one of the site's locales: en, de."}
 GET /images?usage=1
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home page › Hero"]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":[]}],"limits":{"maxBytes":2000,"convert":null}}
+  {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home page › Hero"],"uses":[{"where":"Home page › Hero","path":"/","locale":"en","alt":"Photo"}]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":[],"uses":[]}],"limits":{"maxBytes":2000,"convert":null}}
 GET /site/
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
@@ -957,10 +957,10 @@ POST /images/replace {"from":"src/assets/uploads/photo-1a2b3c4d.png"}
   {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"to","message":"Invalid input: expected string, received undefined"}]}
 POST /images/replace {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/assets/uploads/spare-1a2b3c4d.png"}
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/assets/uploads/spare-1a2b3c4d.png","usages":["Home again page › Hero"],"files":["pages/index.json"]}
+  {"from":"src/assets/uploads/photo-1a2b3c4d.png","to":"src/assets/uploads/spare-1a2b3c4d.png","usages":["Home again page › Hero"],"files":["pages/index.json"],"staleAlts":[]}
 GET /images?usage=1
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"images":[{"filename":"new-photo-<random>.png","path":"src/assets/uploads/new-photo-<random>.png","bytes":70,"updatedAt":"<time>","usages":[]},{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":[]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home again page › Hero"]}],"limits":{"maxBytes":2000,"convert":null}}
+  {"images":[{"filename":"new-photo-<random>.png","path":"src/assets/uploads/new-photo-<random>.png","bytes":70,"updatedAt":"<time>","usages":[],"uses":[]},{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":[],"uses":[]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home again page › Hero"],"uses":[{"where":"Home again page › Hero","path":"/","locale":"en","alt":"Photo"}]}],"limits":{"maxBytes":2000,"convert":null}}
 DELETE /images/spare-1a2b3c4d.png
   409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"in_use","message":"spare-1a2b3c4d.png is still used: Home again page › Hero. Choose another image there and save, then delete it.","usages":["Home again page › Hero"]}
@@ -1220,8 +1220,8 @@ PATCH /images/replace
   405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: POST."}
 PATCH /images/photo.png
-  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+  405 | allow: PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: PUT, DELETE."}
 PATCH /videos
   405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: GET, POST."}
@@ -1664,17 +1664,17 @@ PATCH /collections/journal/entries/Bad_Slug
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_slug","message":"Slug must be lowercase kebab-case and must not contain a path."}
 GET /images/..%2Fsite.json
-  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+  405 | allow: PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: PUT, DELETE."}
 PATCH /images/..%2Fsite.json
-  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+  405 | allow: PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: PUT, DELETE."}
 GET /images/%E0%A4%A
-  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+  405 | allow: PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: PUT, DELETE."}
 PATCH /images/%E0%A4%A
-  405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: DELETE."}
+  405 | allow: PUT, DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: PUT, DELETE."}
 GET /videos/%E0%A4%A
   405 | allow: DELETE | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: DELETE."}
@@ -1700,7 +1700,7 @@ GET /redirects
   {"error":"invalid_json","message":"Invalid JSON in broken.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
 GET /images?usage=1
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"images":[{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home again page › Hero"]}],"limits":{"maxBytes":2000,"convert":null}}
+  {"images":[{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home again page › Hero"],"uses":[{"where":"Home again page › Hero","path":"/","locale":"en","alt":"Photo"}]}],"limits":{"maxBytes":2000,"convert":null}}
 GET /document?path=/contact
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Invalid JSON in broken.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
@@ -1754,7 +1754,7 @@ GET /site?locale=de
   {"error":"validation","message":"Invalid content in site.de.json:\n  - name: Invalid input: expected string, received number","issues":[{"path":"name","message":"Invalid input: expected string, received number"}]}
 GET /images?usage=1
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"images":[{"filename":"free-<random>.png","path":"src/assets/uploads/free-<random>.png","bytes":70,"updatedAt":"<time>","usages":[]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home again page › Hero","Site settings › favicon (de)"]}],"limits":{"maxBytes":2000,"convert":null}}
+  {"images":[{"filename":"free-<random>.png","path":"src/assets/uploads/free-<random>.png","bytes":70,"updatedAt":"<time>","usages":[],"uses":[]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","bytes":70,"updatedAt":"<time>","usages":["Home again page › Hero","Site settings › favicon (de)"],"uses":[{"where":"Home again page › Hero","path":"/","locale":"en","alt":"Photo"},{"where":"Site settings › favicon (de)","locale":"de"}]}],"limits":{"maxBytes":2000,"convert":null}}
 DELETE /pages/team?redirect=/contact
   422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"redirects.json is not valid JSON."}
@@ -1790,7 +1790,7 @@ GET /site?locale=de
   {"error":"invalid_json","message":"Invalid JSON in site.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
 GET /schema
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <30092 characters 423d03c8f733> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
+  <30131 characters db7e14c0d076> sectionOptions siteOptions locales siteLimits theme contentCounts optionalContent fieldChoices fieldIcons fieldImages altRequired showWhen sectionForms pageRules slashPolicy sectionDefaults sectionLabels sectionDescriptions sectionWireframes projectId
 GET /site
   422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"validation","message":"Invalid content in site.json:\n  - name: Too small: expected string to have >=1 characters\n  - url: Invalid input: expected string, received undefined\n  - seo: Invalid input: expected object, received undefined\n  - header: Invalid input: expected object, received undefined\n  - footer: Invalid input: expected object, received undefined","issues":[{"path":"name","message":"Too small: expected string to have >=1 characters"},{"path":"url","message":"Invalid input: expected string, received undefined"},{"path":"seo","message":"Invalid input: expected object, received undefined"},{"path":"header","message":"Invalid input: expected object, received undefined"},{"path":"footer","message":"Invalid input: expected object, received undefined"}]}

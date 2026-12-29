@@ -6,7 +6,7 @@ import type { FieldChoices, FieldIcons, ShowWhen } from '../field-rules.js'
 import { LocalesError, localizeSite, splitSiteOverlay } from '../locales.js'
 import { SCHEMA_VERSION_KEY } from '../migrate.js'
 import { currentSlashPolicy } from '../public-path.js'
-import { imageFields } from '../section-fields.js'
+import { altRequiredFields, imageFields } from '../section-fields.js'
 import type { OptionalContent } from '../section-optional.js'
 import type { CountRule, Option } from '../section-options.js'
 import type { Site } from '../site.js'
@@ -53,6 +53,7 @@ export async function getSchema(context: EditorContext): Promise<Response> {
   const fieldIcons: Record<string, FieldIcons> = {}
   const showWhen: Record<string, ShowWhen> = {}
   const fieldImages: Record<string, string[]> = {}
+  const altRequired: Record<string, string[]> = {}
   const sectionForms: Record<string, string> = {}
   for (const definition of Object.values(context.sections)) {
     const type = definition.type
@@ -69,6 +70,8 @@ export async function getSchema(context: EditorContext): Promise<Response> {
     if (Object.keys(definition.showWhen).length > 0) showWhen[type] = definition.showWhen
     const images = imageFields(definition.schema)
     if (images.length > 0) fieldImages[type] = images
+    const described = altRequiredFields(definition.schema)
+    if (described.length > 0) altRequired[type] = described
   }
   const locales = context.locales ?? null
   // With locales, `lang` is the default locale's and fixed; the switcher is one switch for the whole site. In another
@@ -95,6 +98,7 @@ export async function getSchema(context: EditorContext): Promise<Response> {
     fieldChoices,
     fieldIcons,
     fieldImages,
+    altRequired,
     showWhen,
     sectionForms,
     pageRules: context.pageRules,

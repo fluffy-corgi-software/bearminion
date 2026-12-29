@@ -3,9 +3,29 @@ import type { Editor } from '../state/editor.js'
 import { tabId } from '../state/local-drafts.js'
 import type { Dispose } from './reactions.js'
 
-type HotContext = { on: (event: string, callback: () => void) => void; off?: (event: string, callback: () => void) => void }
+/** What `vite:beforeFullReload` hands its listeners: the message itself, which Vite's client reads once they have run. */
+export interface FullReload {
+  /** The one page to reload, when it ends in `.html`; every page otherwise. */
+  path?: string
+}
+type HotListener = (payload: FullReload) => void
+type HotContext = { on: (event: string, callback: HotListener) => void; off?: (event: string, callback: HotListener) => void }
 
 const CONTENT_RELOAD_EVENT = 'bearminion:content-reload'
+const FULL_RELOAD_EVENT = 'vite:beforeFullReload'
+/** No page has this address, so a reload meant for it leaves every page alone. */
+const NO_PAGE = '/__bearminion/held.html'
+
+/**
+ * Turns Vite's reload of this page into the editor's own, which waits for a running save and asks before it drops
+ * unsaved edits. `location.reload` cannot be replaced, as browsers keep it read-only, so without this the browser asked
+ * "Reload site?" itself, also after an action in a list that keeps the edits.
+ */
+export function holdFullReload(payload: FullReload, reload: () => void): void {
+  if (payload.path?.endsWith('.html')) return
+  payload.path = NO_PAGE
+  reload()
+}
 
 /** Same-page links (hash jumps, the current URL) never leave, so they never ask. */
 function leavingLink(event: MouseEvent): URL | null {
@@ -29,14 +49,8 @@ export function attachReloadGuard({ doc, ui, session }: Editor): Dispose {
   const hot = (import.meta as ImportMeta & { hot?: HotContext }).hot
   hot?.on(CONTENT_RELOAD_EVENT, onContentReload)
 
-  // Vite calls `location.reload()` for a full reload. Route it through the prompt; the editor keeps the native one.
-  const nativeReload = location.reload.bind(location)
-  session.setNativeReload(nativeReload)
-  try {
-    Object.defineProperty(location, 'reload', { configurable: true, value: onContentReload })
-  } catch {
-    // Unexpected Vite reloads keep the draft in localStorage for the next page.
-  }
+  const onFullReload = (payload: FullReload) => holdFullReload(payload, onContentReload)
+  hot?.on(FULL_RELOAD_EVENT, onFullReload)
 
   const onClick = (event: MouseEvent) => {
     const url = leavingLink(event)
@@ -62,13 +76,9 @@ export function attachReloadGuard({ doc, ui, session }: Editor): Dispose {
   window.addEventListener('beforeunload', onBeforeUnload)
   return () => {
     hot?.off?.(CONTENT_RELOAD_EVENT, onContentReload)
+    hot?.off?.(FULL_RELOAD_EVENT, onFullReload)
     document.removeEventListener('click', onClick, true)
     window.removeEventListener('storage', onStorage)
     window.removeEventListener('beforeunload', onBeforeUnload)
-    try {
-      Object.defineProperty(location, 'reload', { configurable: true, value: nativeReload })
-    } catch {
-      // The native reload was not replaced.
-    }
   }
 }

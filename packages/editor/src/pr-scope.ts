@@ -20,7 +20,8 @@ export type PrScope =
   /** One entry of a Markdown collection. */
   | { kind: 'collection'; collection: string; slug: string }
   /**
-   * Shared ones: the site settings, the redirects, uploads, images replaced everywhere, links between translations, and
+   * Shared ones: the site settings, the redirects, uploads, the image library (alt texts, and images
+   * replaced everywhere), links between translations, and
    * `edits` for a save of the editor's draft.
    */
   | { kind: 'site' | 'redirects' | 'uploads' | 'media' | 'translations' | 'edits' }

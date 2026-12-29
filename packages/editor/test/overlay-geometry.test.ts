@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SectionDraft } from '../src/draft.js'
 import type { OverlayMetrics } from '../src/ui/state/layout.js'
-import { findSeams, imageBarTop, nearestSeam, seamName } from '../src/ui/state/overlay.js'
+import { findSeams, fitInArea, imageBarTop, nearestSeam, seamName } from '../src/ui/state/overlay.js'
 
 const section = (id: string, type = id): SectionDraft => ({ id, type, props: {} }) as SectionDraft
 
@@ -95,5 +95,28 @@ describe('imageBarTop', () => {
 
   it('hides when the visible part of the image cannot hold the bar below the dock', () => {
     expect(imageBarTop(box(-300, 100), 60)).toBeNull()
+  })
+})
+
+describe('fitInArea', () => {
+  const canvas = { top: 56, left: 248, right: 1088, bottom: 900 }
+  const picker = { width: 640, height: 512 }
+  it.each([
+    ['where it wants to be, when it fits', { top: 100, left: 300 }, picker, canvas, { top: 100, left: 300 }],
+    ['off the inspector and the bottom of the window', { top: 460, left: 552 }, picker, canvas, { top: 380, left: 440 }],
+    ['below the top bar, beside the navigation', { top: -20, left: 0 }, picker, canvas, { top: 64, left: 256 }],
+    [
+      'at the top left corner, when the canvas is smaller',
+      { top: 300, left: 300 },
+      picker,
+      { ...canvas, right: 700, bottom: 500 },
+      { top: 64, left: 256 },
+    ],
+  ])('puts a box %s', (_name, at, size, area, place) => {
+    expect(fitInArea(at, size, area)).toEqual({
+      ...place,
+      maxWidth: area.right - area.left - 16,
+      maxHeight: area.bottom - area.top - 16,
+    })
   })
 })

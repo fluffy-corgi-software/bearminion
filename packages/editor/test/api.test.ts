@@ -140,6 +140,27 @@ describe('editor API', () => {
     expect(wrong.status).toBe(400)
   })
 
+  it('previews a picture that still waits for the alt text its section demands, which a save does not take', async () => {
+    const context = withRegistry(seed())
+    const images = [{ src: 'src/assets/uploads/a.png', alt: '' }]
+    const page = {
+      slug: 'index',
+      title: 'Home',
+      seo: { title: 'Home', description: '', noindex: false, nofollow: false },
+      sections: [{ id: 'gallery', type: 'gallery', variant: 'grid', props: { ...sectionRegistry.gallery.defaults, images } }],
+    }
+    const drawn: unknown[] = []
+    const preview = async (shown: unknown) => {
+      drawn.push(shown)
+      return '<section></section>'
+    }
+    expect((await call(context, 'POST', `${API_PREFIX}/preview`, { json: { page }, preview })).status).toBe(200)
+    expect(JSON.stringify(drawn)).toContain('No alt text yet')
+    const saved = await call(context, 'PUT', `${API_PREFIX}/pages/index`, { json: page })
+    expect(saved.status).toBe(400)
+    expect(JSON.stringify(await saved.json())).toContain('Describe the picture')
+  })
+
   it('keeps the site-wide indexing switches, which store only false', async () => {
     const context = withRegistry(seed())
     const site = JSON.parse(fs.readFileSync(path.join(context.contentDir, 'site.json'), 'utf8')) as { seo: Record<string, unknown> }
@@ -521,6 +542,7 @@ describe('editor API', () => {
       fieldChoices: Record<string, Record<string, string[]>>
       fieldIcons: Record<string, Record<string, Record<string, string>>>
       fieldImages: Record<string, string[]>
+      altRequired: Record<string, string[]>
       showWhen: Record<string, Record<string, Record<string, unknown>>>
       projectId: string
     }
@@ -558,6 +580,8 @@ describe('editor API', () => {
     expect(catalog.showWhen.media?.poster).toEqual({ kind: 'video' })
     expect(catalog.fieldImages.media).toEqual(['poster', 'image'])
     expect(catalog.fieldImages.features).toEqual(['items[].image'])
+    // Every other section saves an image without an alt text.
+    expect(catalog.altRequired).toEqual({ gallery: ['images[]'] })
     expect(catalog.showWhen.hero?.command).toEqual({ code: ['action', 'chip', 'terminal'] })
     expect(catalog.projectId).toMatch(/^[0-9a-f]+-[0-9a-f]+$/)
 

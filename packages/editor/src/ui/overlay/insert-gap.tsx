@@ -1,13 +1,10 @@
 import { Icon } from '../icons.js'
 import { useEditor } from '../state/editor.js'
-import type { Seam } from '../state/overlay.js'
+import { PICKER_SIZE, type Seam } from '../state/overlay.js'
 
-/** The gap picker is 640px wide and up to 440px tall; it opens under the seam, kept inside the viewport. */
+/** Under the seam, in the middle of it. */
 function pickerBelow(seam: Seam): { top: number; left: number } {
-  return {
-    top: Math.max(8, Math.min(seam.y + 22, window.innerHeight - 440)),
-    left: Math.max(8, Math.min((seam.left + seam.right) / 2 - 320, window.innerWidth - 648)),
-  }
+  return { top: seam.y + 22, left: (seam.left + seam.right - PICKER_SIZE.width) / 2 }
 }
 
 function lineStyle(seam: Seam): string {

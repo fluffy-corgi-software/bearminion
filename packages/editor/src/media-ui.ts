@@ -1,6 +1,7 @@
-import type { UploadedImage } from './api-types.js'
+import type { ImageUse, UploadedImage } from './api-types.js'
 import { draftImageUsages } from './asset-paths.js'
 import type { KeyValueStorage } from './draft-store.js'
+import { cleanAlt, followsLibrary, isBlankAlt } from './image-alts.js'
 
 /* What the Media screen works out without a browser: which view it opens in, where an image is used, what may go. */
 
@@ -23,6 +24,73 @@ export function writeMediaLayout(storage: Pick<KeyValueStorage, 'setItem'> | nul
   } catch {
     // Storage full or blocked: the view holds until the screen closes.
   }
+}
+
+/** Images the grid shows at first, and adds with Load more: whole rows at four and at five in a row. */
+export const GRID_BATCH = 40
+/** The same for the library in the image picker, which has four in a row. */
+export const PICKER_BATCH = 24
+
+/** How many to show so that the one at `index` is among them, in whole batches. */
+export function batchesTo(index: number, size: number): number {
+  return (Math.floor(index / size) + 1) * size
+}
+
+const MEDIA_OPEN_KEY = 'bearminion:media-open'
+
+/** The path of the image whose window is open in this tab. A saved page reloads the editor, and the window comes back. */
+export function readOpenImage(storage: Pick<KeyValueStorage, 'getItem'> | null): string | null {
+  try {
+    return storage?.getItem(MEDIA_OPEN_KEY) ?? null
+  } catch {
+    return null
+  }
+}
+
+export function writeOpenImage(storage: Pick<KeyValueStorage, 'setItem' | 'removeItem'> | null, path: string | null): void {
+  try {
+    if (path === null) storage?.removeItem(MEDIA_OPEN_KEY)
+    else storage?.setItem(MEDIA_OPEN_KEY, path)
+  } catch {
+    // Storage blocked: the window stays closed after a reload.
+  }
+}
+
+/** The library's alt texts of one image by language code. A site in one language has the one key `''`. */
+export type LibraryTexts = Record<string, string>
+
+/** Every text the site can have for `image`, empty where there is none yet. `codes` is null on a site in one language. */
+export function libraryTexts(image: UploadedImage, codes: readonly string[] | null): LibraryTexts {
+  if (codes === null) return { '': image.alt ?? '' }
+  return Object.fromEntries(codes.map((code) => [code, image.alts?.[code] ?? '']))
+}
+
+export function textsChanged(saved: LibraryTexts, texts: LibraryTexts): boolean {
+  return Object.entries(texts).some(([code, text]) => cleanAlt(text) !== (saved[code] ?? ''))
+}
+
+const textFor = (library: LibraryTexts, use: ImageUse) => cleanAlt(library[use.locale ?? ''] ?? library[''] ?? '')
+
+/** The places that would get another alt text if `texts` were saved over `saved` and written where the image is used. */
+export function fillableUses(uses: readonly ImageUse[], saved: LibraryTexts, texts: LibraryTexts): ImageUse[] {
+  return uses.filter((use) => {
+    const next = textFor(texts, use)
+    return use.alt !== undefined && next !== '' && use.alt !== next && followsLibrary(use.alt, textFor(saved, use) || undefined)
+  })
+}
+
+/** The places Replace everywhere leaves without an alt text: theirs is the library's for the old image, and it has none for the new one. */
+export function undescribedUses(uses: readonly ImageUse[], from: LibraryTexts, to: LibraryTexts): ImageUse[] {
+  return uses.filter(
+    (use) =>
+      use.alt !== undefined && !isBlankAlt(use.alt) && followsLibrary(use.alt, textFor(from, use) || undefined) && textFor(to, use) === '',
+  )
+}
+
+/** "PNG", "JPEG". */
+export function fileTypeOf(filename: string): string {
+  const extension = filename.slice(filename.lastIndexOf('.') + 1).toUpperCase()
+  return extension === 'JPG' ? 'JPEG' : extension
 }
 
 /** The drafts open in the editor. The server knows only what is saved. */
