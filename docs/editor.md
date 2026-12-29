@@ -462,10 +462,10 @@ In a project that is not in a git repository the screen says so.
 
 #### Undo a commit
 
-**Undo changes…** opens **Choose what to undo**: every change of the commit with a checkbox, under the file it is in. Each one shows what the file says **now**, crossed out, and what it says **after the undo**: the value from before the commit. The rest of the file stays as it is, so edits made after the commit are kept.
+**Undo changes…** opens **Choose what to undo**: every change of the commit with a checkbox, under the file it is in. Each one shows what the file says **now**, crossed out, and what it says **after the undo**: the value from before the commit. The rest of the file stays as it is, so edits made after the commit are kept. A file leaves some settings out while they are as usual, and the window says those in words: a page without a status is `published`, and search engines and the sitemap are `on`.
 
 - **Ticked from the start:** everything that is still as the commit left it. **Select all** ticks the same.
-- **Never ticked for you:** a value that was edited again since (in its own group at the bottom, **Changed since**, as undoing it loses the newer value), and an undo that deletes a page the commit made (marked **Deletes it**).
+- **Never ticked for you:** a value that was edited again since (in its own group at the bottom, **Changed since**, as undoing it loses the newer value), an undo that deletes a page the commit made (marked **Deletes it**), and one that publishes a page that is a draft now (marked **Publishes it**). So when a commit changed a text and set the page to draft, undoing it takes the text back and the page stays a draft, until you tick its status too.
 - **No checkbox:** what is undone already, and what cannot be undone, with the reason. A page does not come back to an address another page has by now, a page lock (`pages.delete`, `pages.rename`) holds here too, and an image the commit added stays in the library, where Media deletes it.
 - **One checkbox for what belongs together:** an image with its alt text and position, a heading with its formatting, a link with its label, a whole list, a whole Markdown file (only while nobody changed it since).
 - **A page the commit deleted or moved** comes back to its address, and the redirect written with it goes. Redirects that led to an address the undo takes away follow the page, or go with it. Images the content needs again and that were deleted since come back too.
