@@ -1036,7 +1036,7 @@ describe('drafts', () => {
       })
       expect(await lists()).toMatchObject({
         pages: [{ slug: 'index', draft: true }],
-        singles: { company: 'draft' },
+        singles: { company: { draft: true, translations: { en: 'company' } } },
         entries: [{ slug: 'eroeffnung', draft: true }],
       })
 
@@ -1053,7 +1053,8 @@ describe('drafts', () => {
       expect(built()).toEqual(['/de', '/de/company', '/de/blog/eroeffnung'])
       const published = await lists()
       expect(published).toMatchObject({ pages: [{ slug: 'index' }], entries: [{ slug: 'eroeffnung' }] })
-      expect(JSON.stringify(published)).not.toMatch(/"draft":true|"singles"/)
+      expect(JSON.stringify(published)).not.toMatch(/"draft":true|"missing"/)
+      expect((await api('GET', '/pages')).body).toMatchObject({ singles: { company: { translations: { de: 'company' } } } })
     },
   )
 

@@ -288,11 +288,14 @@ describe('the Pages tab on a site with content types', () => {
       '/types': { types: [...types, { ...types[2], id: 'team', label: 'Team', path: '/de/team' }] },
       '/pages': {
         pages: [
-          { slug: 'index', title: 'Start', file: 'index.json', path: '/de', draft: true },
-          { slug: '404', title: 'Nicht gefunden', file: '404.json', path: '/de/404', system: true },
-          { slug: 'contact', title: 'Kontakt', file: 'contact.json', path: '/de/contact' },
+          { slug: 'index', title: 'Start', file: 'index.json', path: '/de', draft: true, translations: { en: 'Home' } },
+          { slug: '404', title: 'Nicht gefunden', file: '404.json', path: '/de/404', system: true, translations: { en: 'Not found' } },
+          { slug: 'contact', title: 'Kontakt', file: 'contact.json', path: '/de/contact', translations: { en: null } },
         ],
-        singles: { about: 'draft', team: 'missing' },
+        singles: {
+          about: { draft: true, translations: { en: 'About us' } },
+          team: { missing: true, translations: { en: null } },
+        },
       },
       '/pages/index': home.document,
       '/types/about/document': { ...about.document, status: 'draft' },
@@ -341,6 +344,19 @@ describe('the Pages tab on a site with content types', () => {
         About: 'Draft',
         Team: 'Not translated',
       })
+      // A single says where it is translated as a page does: a chip with the title of the document there, or "None".
+      expect(
+        [...listing.querySelectorAll('[data-translations-cell] [data-locale="en"]')].map((chip) => [
+          chip.textContent,
+          chip.getAttribute('title'),
+        ]),
+      ).toEqual([
+        ['EN: Home', 'English: Home'],
+        ['EN: Not found', 'English: Not found'],
+        ['None', 'English: not translated'],
+        ['EN: About us', 'English: About us'],
+        ['None', 'English: not translated'],
+      ])
       const button = (name: string) =>
         [...listing.querySelectorAll<HTMLButtonElement>('.bm-bulk button')].find((item) => item.textContent?.trim() === name)
       listing.querySelector<HTMLInputElement>('input[aria-label="Select every row on this page"]')?.click()

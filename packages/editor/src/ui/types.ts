@@ -85,7 +85,7 @@ export interface PageSummary extends ListMeta {
   /** A single or a listing page: one document at a fixed address, which cannot be renamed or deleted. */
   fixed?: 'single' | 'listing'
   /** A single nobody has written in the language being edited, so nothing is published at its address there. */
-  missing?: true
+  missing?: boolean
   /** What the list of a sorted type is ordered by, as text. */
   sortValue?: string
   /** On a site in more than one language, the translation in each other language (its title), or null. */

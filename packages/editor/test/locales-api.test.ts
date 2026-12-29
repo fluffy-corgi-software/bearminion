@@ -345,27 +345,37 @@ describe('translations', () => {
     expect(stored(context, 'de/pages/404.json')).not.toHaveProperty('status')
   })
 
-  it('says which singles are not published in another language: a draft there, or not written yet', async () => {
+  it('lists each single with its translations, and in another language whether it is published there', async () => {
     const context = seed()
     const withSingles = {
       ...types,
-      team: single({ path: '/team' }),
+      team: single({ path: '/team', label: 'Team' }),
       prices: single({ path: '/prices' }),
-      press: single({ path: '/press' }),
+      press: single({ path: '/press', label: 'Press' }),
     }
     context.types = resolveTypes({ types: withSingles, sections: sectionRegistry }, context.pageRules)
     context.locales = resolveLocales({ locales, types: withSingles })
-    for (const slug of ['team', 'prices']) write(context, `singles/${slug}.json`, page(slug, slug))
-    expect((await call(context, 'POST', '/translations', { type: 'team', locale: 'de' })).status).toBe(201)
+    write(context, 'singles/team.json', page('team', 'Our team'))
+    write(context, 'singles/prices.json', page('prices', 'Prices'))
+    expect((await call(context, 'POST', '/translations', { type: 'team', locale: 'de', title: 'Das Team' })).status).toBe(201)
     write(context, 'de/singles/prices.json', page('prices', 'Preise'))
     const singles = async (query = '') => (await data<{ singles?: unknown }>(await call(context, 'GET', `/pages${query}`))).singles
-    expect(await singles('?locale=de')).toEqual({ team: 'draft', press: 'missing' })
     // In the site's own language a single is always published, written or not.
-    expect(await singles()).toBeUndefined()
-    // Nothing to say, nothing said. A file that cannot be read is not called missing.
-    write(context, 'de/singles/team.json', page('team', 'Team'))
+    expect(await singles()).toEqual({
+      team: { translations: { de: 'Das Team' } },
+      prices: { translations: { de: 'Preise' } },
+      press: { translations: { de: null } },
+    })
+    expect(await singles('?locale=de')).toEqual({
+      team: { draft: true, translations: { en: 'Our team' } },
+      prices: { translations: { en: 'Prices' } },
+      press: { missing: true, translations: { en: null } },
+    })
+    // A file that cannot be read is there all the same, so it is neither missing nor untranslated.
     fs.writeFileSync(path.join(context.contentDir, 'de/singles/press.json'), '{')
-    expect(await singles('?locale=de')).toBeUndefined()
+    expect(await singles()).toMatchObject({ press: { translations: { de: 'Press' } } })
+    expect(await singles('?locale=de')).toMatchObject({ press: { translations: { en: null } } })
+    expect(((await singles('?locale=de')) as Record<string, object>).press).not.toHaveProperty('missing')
   })
 
   it('lists each page and entry with its translation in every other language, for the lists', async () => {

@@ -171,6 +171,12 @@ describe('locales in the editor UI', () => {
           .getByRole('row', { name: `Select ${title}` })
           .locator('.bm-status')
           .innerText(),
+      /** What the Translations column says about it in German: the title of the translation there, or that it has none. */
+      german: (title: string) =>
+        list
+          .getByRole('row', { name: `Select ${title}` })
+          .locator('[data-translations-cell] [data-locale="de"]')
+          .getAttribute('title'),
       act: async (titles: string[], action: 'Publish' | 'Unpublish') => {
         for (const title of titles) await list.getByRole('checkbox', { name: `Select ${title}`, exact: true }).check()
         await list.getByRole('region', { name: 'Selection' }).getByRole('button', { name: action, exact: true }).click()
@@ -208,9 +214,14 @@ describe('locales in the editor UI', () => {
     expect(fs.existsSync(path.join(site.root, company))).toBe(false)
 
     await openClean(page, origin, '/company')
+    await pages.open()
+    await expect.poll(() => pages.german('Company')).toBe('Deutsch: not translated')
+    await openClean(page, origin, '/company')
     const row = (await pageTab(page)).locator('[data-locale="de"]')
     await row.getByRole('button', { name: 'Add translation' }).click()
-    await page.locator('[data-add-translation="de"]').getByRole('button', { name: 'Create draft' }).click()
+    const form = page.locator('[data-add-translation="de"]')
+    await form.getByRole('textbox', { name: 'Title' }).fill('Firma')
+    await form.getByRole('button', { name: 'Create draft' }).click()
     await page.waitForURL(`${origin}/de/company`)
     await expect.poll(() => status(page, 'Draft').getAttribute('aria-checked')).toBe('true')
     await openClean(page, origin, '/de/uber-uns')
@@ -223,6 +234,10 @@ describe('locales in the editor UI', () => {
       [undefined, undefined],
       [undefined, undefined],
     ])
+    await openClean(page, origin, '/about')
+    await pages.open()
+    await expect.poll(() => pages.german('Company')).toBe('Deutsch: Firma')
+    await shot(page, 'locale-list-translations.png')
     await page.close()
   }, 120_000)
 

@@ -2,7 +2,7 @@ import { batch } from '@preact/signals'
 import { applyPendingEdits, type PageDraft, slugFromPath } from '../../draft.js'
 import { reloadDecision } from '../../draft-store.js'
 import { setSlashPolicy } from '../../public-path.js'
-import type { ContentTypeInfo, EntryListItem, TaxonomyInfo, TermInfo, UnpublishedSingles } from '../../api-types.js'
+import type { ContentTypeInfo, EntryListItem, SingleListItem, TaxonomyInfo, TermInfo } from '../../api-types.js'
 import {
   currentLocale,
   getAccount,
@@ -60,7 +60,7 @@ function sortText(value: unknown): string | undefined {
 export function typeDocuments(
   types: readonly ContentTypeInfo[],
   entries: Readonly<Record<string, readonly EntryListItem[]>>,
-  singles: UnpublishedSingles = {},
+  singles: Readonly<Record<string, SingleListItem>> = {},
 ): PageSummary[] {
   const documents: PageSummary[] = []
   for (const type of types) {
@@ -73,8 +73,7 @@ export function typeDocuments(
         type: type.id,
         path: type.path,
         fixed: 'single',
-        ...(singles[type.id] === 'draft' ? { draft: true } : {}),
-        ...(singles[type.id] === 'missing' ? { missing: true } : {}),
+        ...singles[type.id],
       })
       continue
     }

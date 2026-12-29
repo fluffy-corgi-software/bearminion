@@ -51,10 +51,17 @@ export interface PageListItem extends ListMeta {
 }
 
 /**
- * `singles` in `GET /pages`, in another language than the site's own: the declared singles that are not published there,
- * by type id. `missing`: nobody has written it in that language yet. In the site's own language each is published.
+ * A declared single, by type id under `singles` in `GET /pages`, on a site in more than one language: what a page's own
+ * entry says there. A single has one document per language, at the same file name.
  */
-export type UnpublishedSingles = Record<string, 'draft' | 'missing'>
+export interface SingleListItem {
+  /** In another language than the site's own, where a single is published only once it is written: a draft there. */
+  draft?: boolean
+  /** In another language than the site's own: nobody has written it there yet. */
+  missing?: boolean
+  /** Its document in each other language (the title), or null where there is none. */
+  translations: Record<string, string | null>
+}
 
 /** One type in `GET /types`. */
 export interface ContentTypeInfo {

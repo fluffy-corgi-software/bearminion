@@ -12,6 +12,7 @@ import type {
   CreateEntryRequest,
   PageListItem,
   RedirectList,
+  SingleListItem,
   SiteStatus,
   SavedImageAlt,
   SaveImageAltRequest,
@@ -19,7 +20,6 @@ import type {
   SaveResponse,
   SitePreview,
   TranslationsInfo,
-  UnpublishedSingles,
   ReplacedImage,
   UploadedImage,
   UploadedVideo,
@@ -100,7 +100,7 @@ const segment = encodeURIComponent
 
 export const getCatalog = () => request<Catalog>('/schema')
 export const getSite = () => request<SiteDraft>('/site')
-export const getPages = () => request<{ pages: PageListItem[]; singles?: UnpublishedSingles }>('/pages')
+export const getPages = () => request<{ pages: PageListItem[]; singles?: Record<string, SingleListItem> }>('/pages')
 /** The document the address shows, and of which content type it is. A listing page's document has no slug. */
 export const getDocumentAt = (pathname: string) => request<DocumentAt<PageDraft>>(`/document?path=${segment(pathname)}`)
 export const getTypes = () => request<{ types: ContentTypeInfo[] }>('/types')
