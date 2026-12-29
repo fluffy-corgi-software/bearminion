@@ -174,6 +174,13 @@ function world(
     return { login, authorize, stateCookie, callback, session }
   }
 
+  /** What the site's pages are drawn from for this person: `Astro.locals.bearminion.content`. */
+  async function content(cookie: string) {
+    const scope = await editor.scope(new Request(`${ORIGIN}/`, { headers: { cookie } }))
+    if (!scope) throw new Error('not signed in')
+    return scope.content
+  }
+
   async function inject(cookie: string | undefined, response: Response, method = 'GET'): Promise<Response> {
     return editor.inject(new Request(`${ORIGIN}/about`, { method, headers: cookie ? { cookie } : {} }), response)
   }
@@ -183,6 +190,7 @@ function world(
     call,
     issueCode,
     signIn,
+    content,
     inject,
     same,
     cookiesOf,
@@ -797,6 +805,7 @@ describe('a save in pull request mode', () => {
     setup.github.push({
       'content/pages/index.json': stored(document('index', 'Home')),
       'content/pages/about.json': stored(document('about', 'About')),
+      'content/pages/404.json': stored(document('404', 'Not found')),
       'content/de/pages/kontakt.json': stored(document('kontakt', 'Kontakt')),
       'content/blog/opening.json': stored(document('opening', 'Opening')),
     })
@@ -812,7 +821,13 @@ describe('a save in pull request mode', () => {
     const opened = async (path: string, locale = '') =>
       ((await api('GET', `/document?path=${encodeURIComponent(path)}${locale}`)).body.document ?? {}) as Record<string, unknown>
     const pulls = () => setup.github.pulls.map((pull) => pull.head)
-    return { ...setup, api, opened, pulls }
+    /** The title of the page the server draws at an address, for each request anew. */
+    const drawn = async (path: string) => {
+      const route = await (await setup.content(session ?? '')).getRoute(path)
+      return route?.page?.title
+    }
+    const drawnSite = async (locale?: string) => (await (await setup.content(session ?? '')).getSite(locale)) as { name: string }
+    return { ...setup, api, opened, drawn, drawnSite, pulls }
   }
 
   it('is what the editor reads after a reload, and a second save keeps the first', async () => {
@@ -847,18 +862,35 @@ describe('a save in pull request mode', () => {
       { from: 'kontakt', document: document('kontakt', 'Saved') },
       'bearminion/page/de/kontakt',
     ],
-  ])('of %s has a pull request of its own, which is read back', async (_what, path, locale, page, branch) => {
-    const { api, opened, pulls } = await signedIn()
+  ])('of %s has a pull request of its own, which is read back and drawn', async (_what, path, locale, page, branch) => {
+    const { api, opened, drawn, pulls } = await signedIn()
     expect((await api('POST', `/save${locale.replace('&', '?')}`, { page })).status).toBe(200)
     expect((await opened(path, locale)).title).toBe('Saved')
+    // The page under the editor, or typing in it would write the published text over the save.
+    expect(await drawn(path)).toBe('Saved')
     expect(pulls()).toEqual([branch])
   })
 
+  it('of the 404 page and of the site settings is drawn, in each language', async () => {
+    const { api, content, drawnSite, signIn } = await signedIn()
+    const { session } = await signIn('tok-ann')
+    expect((await api('PUT', '/pages/404', document('404', 'Lost'))).status).toBe(200)
+    expect((await (await content(session ?? '')).getPage('404'))?.title).toBe('Lost')
+    const site = (await api('GET', '/site')).body
+    expect((await api('PUT', '/site', { ...site, name: 'New' })).status).toBe(200)
+    expect((await drawnSite()).name).toBe('New')
+    const german = (await api('GET', '/site?locale=de')).body
+    expect((await api('PUT', '/site?locale=de', { ...german, name: 'Neu' })).status).toBe(200)
+    expect((await drawnSite('de')).name).toBe('Neu')
+    expect((await drawnSite()).name).toBe('New')
+  })
+
   it('works while GitHub does not answer for the branch it has just created', async () => {
-    const { api, opened, pulls, github } = await signedIn()
+    const { api, opened, drawn, pulls, github } = await signedIn()
     github.newBranchLag = 20
     expect((await api('POST', '/save', { page: { from: 'about', document: document('about', 'First') } })).status).toBe(200)
     expect((await opened('/about')).title).toBe('First')
+    expect(await drawn('/about')).toBe('First')
     const second = { ...(await opened('/about')), seo: seo('Second') }
     expect((await api('POST', '/save', { page: { from: 'about', document: second } })).status).toBe(200)
     expect(await opened('/about')).toMatchObject({ title: 'First', seo: { title: 'Second' } })
@@ -906,8 +938,9 @@ describe('a save in pull request mode', () => {
   })
 
   it('finds a page that exists only in its own pull request', async () => {
-    const { api, opened, pulls } = await signedIn()
+    const { api, opened, drawn, pulls } = await signedIn()
     expect((await api('POST', '/pages', { slug: 'news', title: 'News' })).status).toBe(201)
+    expect(await drawn('/news')).toBe('News')
     expect((await api('POST', '/save', { page: { from: 'news', document: document('news', 'Newer') } })).status).toBe(200)
     expect((await opened('/news')).title).toBe('Newer')
     expect(pulls()).toEqual(['bearminion/page-news'])

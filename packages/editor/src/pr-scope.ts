@@ -1,3 +1,5 @@
+import { PAGES_TYPE } from './content-types.js'
+
 /*
  * Pull-request scopes: what one pull request of the hosted editor is about. In `pr` mode a scope has a branch and a pull
  * request of its own, and later edits of the same scope add to it. The key names the scope to a store
@@ -25,6 +27,14 @@ export type PrScope =
    * `edits` for a save of the editor's draft.
    */
   | { kind: 'site' | 'redirects' | 'uploads' | 'media' | 'translations' | 'edits' }
+
+/** One entry. Pages have a kind of their own: their pull requests are older than the types. */
+export const entryScope = (type: { id: string }, slug: string): PrScope =>
+  type.id === PAGES_TYPE ? { kind: 'page', slug } : { kind: 'entry', type: type.id, slug }
+
+/** The one document of a single: the home and 404 pages are pages, the others go by their type. */
+export const singleScope = (type: { id: string; slug: string; builtIn: boolean }): PrScope =>
+  type.builtIn ? { kind: 'page', slug: type.slug } : { kind: 'single', type: type.id }
 
 /** The scope as a store takes it. Another language's code is added by `localizeScope`: `page:de:about`. */
 export function scopeKey(scope: PrScope): string {

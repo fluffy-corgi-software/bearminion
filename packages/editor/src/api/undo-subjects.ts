@@ -4,14 +4,14 @@ import { entryPath, HOME_SLUG, LISTING_FILE, LISTING_MIGRATION_TYPE, type MultiT
 import type { EditorContext } from '../editor-context.js'
 import { localizeScope } from '../locale-context.js'
 import type { DocumentKind } from '../migrate.js'
-import { type PrScope, scopeKey } from '../pr-scope.js'
+import { type PrScope, entryScope, scopeKey, singleScope } from '../pr-scope.js'
 import { REDIRECTS_KEY, type Redirect, redirectsSchema } from '../redirects.js'
 import { repoKey, SITE_KEY } from '../store-core.js'
 import { ARCHIVE_FILE, ARCHIVE_MIGRATION_TYPE, createTermSchema, TAXONOMIES_DIR, type Taxonomy } from '../taxonomies.js'
 import type { UndoShape, UndoSource } from '../undo-plan.js'
 import { type FieldIssue, fieldIssues, validateSite } from '../validate.js'
 import type { VersionFile } from '../versions-types.js'
-import { at, contextIn, entryScope, isPages, taxonomiesOf, typesOf } from './context.js'
+import { at, contextIn, isPages, taxonomiesOf, typesOf } from './context.js'
 import { archiveDocument, listingDocument, singleDocument } from './documents.js'
 import { mediaKey } from './media-file.js'
 import { documentType, validateEntry } from './pages.js'
@@ -219,7 +219,7 @@ export function scopeOf({ subject, code, source }: Pick<Item, 'subject' | 'code'
       case 'entry':
         return entryScope(subject.type, slug ?? slugOf(source.after ?? source.before) ?? slugAt(source.path))
       case 'single':
-        return subject.type.builtIn ? { kind: 'page', slug: subject.type.slug } : { kind: 'single', type: subject.type.id }
+        return singleScope(subject.type)
       case 'listing':
         return { kind: 'listing', type: subject.type.id }
       case 'archive':

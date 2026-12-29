@@ -36,10 +36,6 @@ export function typeIn<TType extends ContentType>(context: EditorContext, code: 
 
 export const noun = (type: MultiType): string => (isPages(type) ? 'page' : 'entry')
 
-/** The pull-request scope of one entry. Pages have a kind of their own: their pull requests are older than the types. */
-export const entryScope = (type: MultiType, slug: string): PrScope =>
-  isPages(type) ? { kind: 'page', slug } : { kind: 'entry', type: type.id, slug }
-
 export const entryRoute = (type: MultiType, slug: string): string =>
   isPages(type) ? `/pages/${slug}` : `/types/${type.id}/entries/${slug}`
 

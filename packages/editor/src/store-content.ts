@@ -17,6 +17,7 @@ import type { ContentModel } from './model.js'
 import { type Page, createPageSchema, createTolerantPageSchema, slugSchema, withoutOrphanSections } from './page.js'
 import { localeStore } from './locale-context.js'
 import { localePath, localizeSite, resolveLocales } from './locales.js'
+import { type PrScope, entryScope, scopeKey, singleScope } from './pr-scope.js'
 import { publicPath } from './public-path.js'
 import {
   type Alternate,
@@ -48,7 +49,14 @@ import {
  * The site's own pages, read from a ContentStore at request time: what a hosted editor needs to draw a page from the
  * repository's current content instead of the content baked in at build time. Same checks as the build (migrate, then
  * validate), so a page the editor shows is a page the site could publish. Pure: no Node, Astro or Vite imports.
+ *
+ * The document at an address and the site settings are read where the editor API reads them: in `pr` mode from their open
+ * pull request. The editor writes what is typed on the page back into its draft, so the two have to start out the same.
+ * Lists (entries, terms, neighbours, translations) show the base branch, as the editor's own lists do.
  */
+
+/** `store` as one document is edited in it. */
+const editedIn = (store: ContentStore, scope: PrScope): ContentStore => store.scoped?.(scopeKey(scope)) ?? store
 
 export interface StoreContent {
   /**
@@ -114,9 +122,10 @@ export function createStoreContent(model: ContentModel, store: ContentStore, opt
 
   return {
     async getSite(locale) {
-      const site = await main.getSite()
-      if (!locales || locale === undefined || locale === locales.default) return site
-      return localizeSite(model.site, site as never, await main.readRaw(`site.${locale}.json`), locale)
+      if (!locales || locale === undefined || locale === locales.default) return main.getSite()
+      // As the editor has them: this language's own pull request over the published settings of the default language.
+      const site = await main.getSite({ published: true })
+      return localizeSite(model.site, site as never, await readerOf(locale).siteOverrides(`site.${locale}.json`), locale)
     },
     getPage: (slug) => main.getPage(slug),
     getTerms: (taxonomy, locale) => readerOf(locale).getTerms(taxonomy),
@@ -223,8 +232,13 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
   const orphans = { tolerateOrphans: tolerant }
 
   /** One stored page-like document, checked like the build checks it, or undefined when there is no such file. */
-  async function document<T extends { sections: unknown[] }>(key: string, schema: { safeParse(input: unknown): unknown }, type: string) {
-    const raw = await read(key, 'page', type)
+  async function document<T extends { sections: unknown[] }>(
+    key: string,
+    schema: { safeParse(input: unknown): unknown },
+    type: string,
+    from = store,
+  ) {
+    const raw = await read(key, 'page', type, from)
     if (raw === undefined) return undefined
     const parsed = schema.safeParse(raw) as
       | { success: true; data: T }
@@ -233,7 +247,8 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
     return withoutOrphanSections(parsed.data, model.sections)
   }
 
-  const entryOf = (type: ContentType, key: string) => document<Entry>(key, createEntrySchema(model.sections, type, orphans), type.id)
+  const entryOf = (type: ContentType, key: string, from = store) =>
+    document<Entry>(key, createEntrySchema(model.sections, type, orphans), type.id, from)
 
   /** Every entry of a type. A listing needs each entry's title and sort field, so it reads them all. */
   async function entriesOf(type: MultiType): Promise<Entry[]> {
@@ -250,8 +265,8 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
     return typeof lang === 'string' && lang !== '' ? lang : 'en'
   }
 
-  async function read(key: string, kind: DocumentKind, type?: string): Promise<unknown> {
-    const text = await store.read(key)
+  async function read(key: string, kind: DocumentKind, type?: string, from = store): Promise<unknown> {
+    const text = await from.read(key)
     if (text === undefined) return undefined
     let raw: unknown
     try {
@@ -299,9 +314,9 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
     /** A type's listing page document, or undefined while it was never saved. */
     listingOf: (type: MultiType) =>
       document<ListingDocument>(listingKey(type), createListingSchema(model.sections, orphans), LISTING_MIGRATION_TYPE),
-    /** A file as it is, parsed, or undefined: a locale's site overrides carry no schema version to migrate. */
-    async readRaw(key: string): Promise<unknown> {
-      const text = await store.read(key)
+    /** A language's site overrides, parsed, or undefined. They carry no schema version to migrate. */
+    async siteOverrides(key: string): Promise<unknown> {
+      const text = await editedIn(store, { kind: 'site' }).read(key)
       if (text === undefined) return undefined
       try {
         return JSON.parse(text)
@@ -309,8 +324,8 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
         throw new ContentReadError(key, `Invalid JSON in ${key}: ${error instanceof Error ? error.message : String(error)}`)
       }
     },
-    async getSite(): Promise<unknown> {
-      const raw = await read(SITE_KEY, 'site')
+    async getSite({ published = false } = {}): Promise<unknown> {
+      const raw = await read(SITE_KEY, 'site', undefined, published ? store : editedIn(store, { kind: 'site' }))
       if (raw === undefined) throw new ContentReadError(SITE_KEY, `Content file not found: ${SITE_KEY}`, { missing: true })
       const parsed = model.site.schema.safeParse(raw)
       if (!parsed.success) throw new ContentValidationError(SITE_KEY, parsed.error.issues)
@@ -320,7 +335,7 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
     async getPage(slug: string): Promise<Page | undefined> {
       if (!slugSchema.safeParse(slug).success) return undefined
       const key = pageKey(slug)
-      const raw = await read(key, 'page')
+      const raw = await read(key, 'page', undefined, editedIn(store, { kind: 'page', slug }))
       if (raw === undefined) return undefined
       const parsed = (tolerant ? createTolerantPageSchema(model.sections) : createPageSchema(model.sections)).safeParse(raw)
       if (!parsed.success) throw new ContentValidationError(key, parsed.error.issues)
@@ -331,14 +346,14 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
       if (match === null) return undefined
       if (match.kind === 'single') {
         const { type } = match
-        const page = (await entryOf(type, type.key)) ?? (type.builtIn ? undefined : emptySingle(type))
+        const page = (await entryOf(type, type.key, editedIn(store, singleScope(type)))) ?? (type.builtIn ? undefined : emptySingle(type))
         return page && { kind: 'page', type: type.id, path: type.path, page }
       }
       if (match.kind === 'entry') {
         const { type, slug } = match
         // The home page is stored among the pages as `index`, but its address is `/`, not `/index`.
         if (type === types.pages && slug === types.home.slug) return undefined
-        const page = await entryOf(type, entryKey(type, slug))
+        const page = await entryOf(type, entryKey(type, slug), editedIn(store, entryScope(type, slug)))
         return page && page.slug === slug ? { kind: 'page', type: type.id, path: normalizePath(pathname), page } : undefined
       }
       if (match.kind === 'archive') {
@@ -349,7 +364,12 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
           getTerms(binding.taxonomy),
           siteLang(),
           taxonomy
-            ? document<ListingDocument>(archiveKey(taxonomy), createListingSchema(model.sections, orphans), ARCHIVE_MIGRATION_TYPE)
+            ? document<ListingDocument>(
+                archiveKey(taxonomy),
+                createListingSchema(model.sections, orphans),
+                ARCHIVE_MIGRATION_TYPE,
+                editedIn(store, { kind: 'archive', taxonomy: taxonomy.id }),
+              )
             : undefined,
         ])
         // Read in the editor: an archive shows before anything is filed under its term, so it can be set up.
@@ -363,7 +383,12 @@ function createLocaleReader(model: ContentModel, store: ContentStore, options: S
       const { type, page } = match
       const [entries, listing, locale] = await Promise.all([
         entriesOf(type),
-        document<ListingDocument>(listingKey(type), createListingSchema(model.sections, orphans), LISTING_MIGRATION_TYPE),
+        document<ListingDocument>(
+          listingKey(type),
+          createListingSchema(model.sections, orphans),
+          LISTING_MIGRATION_TYPE,
+          editedIn(store, { kind: 'listing', type: type.id }),
+        ),
         siteLang(),
       ])
       return listingRoute(type, listing, listedEntries(type, entries, { locale, drafts: true }), page)
