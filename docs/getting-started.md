@@ -5,7 +5,7 @@ description: "Create a BearMinion site, edit it by clicking on the page, and put
 
 BearMinion gives you an Astro website you edit by clicking on it. Your content is plain files in your project, the editor runs on your computer, and what you publish is a static site with no database and no server. When other people need to edit, [add the online editor](hosted-editor.md) later.
 
-You need [Node.js](https://nodejs.org) 22.12 or newer.
+You need [Node.js](https://nodejs.org) 22.23.4 or newer.
 
 ## 1. Create your site
 

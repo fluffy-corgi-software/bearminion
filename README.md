@@ -23,7 +23,7 @@
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 22.12 or newer.
+You need [Node.js](https://nodejs.org) 22.23.4 or newer.
 
 **1. Create your site**
 

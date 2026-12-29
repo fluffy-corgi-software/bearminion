@@ -7,7 +7,7 @@
       "props": {
         "badge": {
           "href": "https://github.com/fluffy-corgi-software/bearminion/releases",
-          "tag": "BearMinion 1.32.1",
+          "tag": "BearMinion 1.32.2",
           "text": "Section spacing: None, Half or Full"
         },
         "button": false,
@@ -421,6 +421,19 @@
         "releases": [
           {
             "items": [
+              "New sites need Node.js 22.23.4 or newer, because Astro does. The docs said 22.12. They were wrong.",
+              "npm create bearminion checks your Node.js first. Too old, and it says so before it creates a single file.",
+              "Already have a site that builds? Nothing changes for it."
+            ],
+            "link": {
+              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/create-bearminion/CHANGELOG.md#1322",
+              "label": "Read more on GitHub"
+            },
+            "title": "The right Node.js, checked up front",
+            "version": "1.32.2"
+          },
+          {
+            "items": [
               "Undo what a save did, not what came after it. Tick the changes you regret, keep the rest, get one new commit.",
               "Deleted a page last Tuesday? It comes back to its address, with its images, and the redirect steps aside.",
               "In pull request mode a reload shows what you just saved, not what is still live. One pull request per page, as promised."
@@ -444,19 +457,6 @@
             },
             "title": "Updates without the copy-paste",
             "version": "1.32"
-          },
-          {
-            "items": [
-              "Type a post's title and excerpt right on the page. Click its date and the sidebar opens on it.",
-              "Delete the page you are on, straight from its list. The editor walks you to the list or the home page.",
-              "Signing out revokes your GitHub token too. Plus a full review's worth of fixes: images still in use stay put, and errors say why."
-            ],
-            "link": {
-              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1310",
-              "label": "Read more on GitHub"
-            },
-            "title": "Posts you edit where they live",
-            "version": "1.31"
           }
         ]
       },
@@ -745,8 +745,8 @@
           "https://github.com/fluffy-corgi-software/bearminion",
           "https://www.npmjs.com/package/bearminion"
         ],
-        "softwareRequirements": "Node.js 22.12 or later, Astro 7.3 or later",
-        "softwareVersion": "1.32.1",
+        "softwareRequirements": "Node.js 22.23.4 or later, Astro 7.3 or later",
+        "softwareVersion": "1.32.2",
         "url": "https://bearminion.com/"
       }
     ],
