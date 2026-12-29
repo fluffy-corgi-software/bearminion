@@ -1161,6 +1161,25 @@ describe('editor overlay', () => {
     await page.close()
   }, 60_000)
 
+  it('offers a newer stylesheet in Site status without calling the site out of date', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    await page.route('**/status', async (route) => {
+      const response = await route.fetch()
+      const status = (await response.json()) as { siteFiles: Record<string, unknown> }
+      status.siteFiles = { total: 59, changed: [], styles: { path: 'src/styles/global.css', state: 'update' } }
+      await route.fulfill({ response, json: status })
+    })
+    await openClean(page, origin)
+    await openScreen(page, 'Site status')
+    const files = page.locator('[data-site-files]')
+    await files.getByText('59 · all up to date').waitFor()
+    await files.getByText('npx bearminion@latest add site-files --styles', { exact: true }).waitFor()
+    expect(await files.getByRole('listitem').textContent()).toBe('src/styles/global.cssOlder, kept')
+    await files.scrollIntoViewIfNeeded()
+    await shot(page, 'site_status_styles.png')
+    await page.close()
+  }, 60_000)
+
   it('lists the pages with their status, and opens one from the table', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     await openClean(page, origin)

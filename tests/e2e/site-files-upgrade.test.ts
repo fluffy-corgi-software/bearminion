@@ -9,7 +9,8 @@ import { productionEnv } from './site-copy'
 /*
  * A site made from the 1.30.1 starter, brought up to this branch with the commands `status` prints and nothing copied by
  * hand: it then builds the pages the current starter builds from the same content. One starter file is edited first, and
- * must come through untouched. Needs the git tag of that release.
+ * must come through untouched. The stylesheet is an older one still, as updates leave it alone until `--styles` asks for
+ * the release's. Needs the git tags of both releases.
  */
 
 const repo = path.resolve(import.meta.dirname, '../..')
@@ -20,6 +21,9 @@ if (process.env.CI && !tagged) throw new Error(`${TAG} is not in this checkout: 
 const cli = path.join(repo, 'packages/editor/dist/cli.js')
 /** A file 1.31 left as it was, so an edit to it is the site's alone. */
 const EDITED = 'src/components/organisms/Pagination.astro'
+const LOOK = 'src/styles/global.css'
+/** The last release whose stylesheet differs from the one 1.30.1 had. */
+const OLDER_LOOK = 'bearminion@1.6.0'
 let work = ''
 let site = ''
 let fresh = ''
@@ -65,6 +69,7 @@ beforeAll(() => {
   const files = Object.fromEntries(Object.entries(history['1.30.1'] ?? {}).map(([file, hash]) => [file, { version: '1.30.1', hash }]))
   fs.writeFileSync(path.join(site, 'bearminion.lock.json'), JSON.stringify({ schemaVersion: 1, template: 'default', files }))
   fs.appendFileSync(path.join(site, EDITED), '<!-- mine -->\n')
+  fs.writeFileSync(path.join(site, LOOK), execFileSync('git', ['show', `${OLDER_LOOK}:templates/default/${LOOK}`], { cwd: repo }))
 }, 120_000)
 
 afterAll(() => {
@@ -79,8 +84,12 @@ describe.skipIf(!tagged)('upgrading a 1.30.1 site with status and add site-files
     expect(before).toContain(`${EDITED}: edited`)
     // What `status` prints, run as printed.
     const commands = [...before.matchAll(/npx bearminion (add .+)$/gm)].map((match) => (match[1] ?? '').split(' '))
-    expect(commands.length).toBeGreaterThan(0)
-    for (const command of commands) bearminion(...command, '--yes')
+    expect(commands.map((command) => command.join(' '))).toEqual(expect.arrayContaining(['add site-files', 'add site-files --styles']))
+    const older = fs.readFileSync(path.join(site, LOOK), 'utf8')
+    for (const command of commands) {
+      bearminion(...command, '--yes')
+      if (!command.includes('--styles')) expect(fs.readFileSync(path.join(site, LOOK), 'utf8'), command.join(' ')).toBe(older)
+    }
     const after = bearminion('status')
     expect(after).toContain('Nothing to update.')
     expect(after).not.toMatch(/: (outdated|missing|conflict|differs)/)

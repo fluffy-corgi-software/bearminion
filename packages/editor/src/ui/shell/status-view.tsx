@@ -186,6 +186,11 @@ function SiteFiles({ files }: { files: SiteFilesStatus }) {
   const rank = (state: SectionState) => (state === 'update' ? 0 : state === 'conflict' ? 1 : 2)
   const rows = [...files.changed].sort((a, b) => rank(a.state) - rank(b.state) || a.path.localeCompare(b.path))
   const attention = behind + both
+  // The stylesheet is the site's look, so an older one needs no attention. One you changed is worth comparing all the same.
+  const { styles } = files
+  const toCompare = both + (styles?.state === 'conflict' ? 1 : 0)
+  // Without it the command would stop on a file changed here.
+  const skip = both > 0 ? ' --skip-changed' : ''
   return (
     <div class="bm-status-group" data-site-files>
       <GroupHead title="Site files">
@@ -199,19 +204,30 @@ function SiteFiles({ files }: { files: SiteFilesStatus }) {
             {behind === 1 ? 'A newer version of one file ships' : `Newer versions of ${behind} files ship`} with this release. Files you
             changed are left alone.
           </span>
-          <Command command={`npx bearminion@latest add site-files${both > 0 ? ' --skip-changed' : ''}`} tone="outline" />
+          <Command command={`npx bearminion@latest add site-files${skip}`} tone="outline" />
         </div>
       )}
-      {both > 0 && (
+      {toCompare > 0 && (
         <div class="bm-status-note bm-status-note-grey">
           <span>
-            {both === 1 ? 'One file was' : `${both} files were`} edited in this project and differ from this release. See how, and merge by
-            hand what the release changed.
+            {toCompare === 1
+              ? 'One file was edited in this project and differs'
+              : `${toCompare} files were edited in this project and differ`}{' '}
+            from this release. See how, and merge by hand what the release changed.
           </span>
           <Command command="npx bearminion add site-files --diff --dry-run" tone="outline" />
         </div>
       )}
-      {rows.length > 0 && (
+      {styles?.state === 'update' && (
+        <div class="bm-status-note bm-status-note-grey" data-site-styles>
+          <span>
+            This release has a newer <code>{styles.path}</code>. It sets how your site looks, so yours is left alone until you ask for the
+            new one.
+          </span>
+          <Command command={`npx bearminion@latest add site-files --styles${skip}`} tone="outline" />
+        </div>
+      )}
+      {(rows.length > 0 || styles) && (
         <ul class="bm-status-list bm-status-list-files">
           {rows.map((file) => {
             const flag = FLAGS[file.state]
@@ -222,6 +238,14 @@ function SiteFiles({ files }: { files: SiteFilesStatus }) {
               </li>
             )
           })}
+          {styles && (
+            <li class="bm-status-row">
+              <code class="bm-status-key">{styles.path}</code>
+              <span class="bm-status-end">
+                <span class="bm-status-flag bm-status-flag-grey">{styles.state === 'conflict' ? 'Changed' : 'Older, kept'}</span>
+              </span>
+            </li>
+          )}
         </ul>
       )}
     </div>
