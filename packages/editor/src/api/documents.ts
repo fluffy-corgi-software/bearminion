@@ -147,8 +147,7 @@ export function archiveDocument(context: EditorContext, taxonomy: Taxonomy): Sto
 }
 
 type ReadDocument =
-  | { document: unknown; stored: { sections: { id: string; type: string }[] } | null; response?: undefined }
-  | { response: Response }
+  { document: unknown; stored: { sections: { id: string; type: string }[] } | null; response?: undefined } | { response: Response }
 
 export async function readDocument(context: EditorContext, target: StoredDocument): Promise<ReadDocument> {
   const text = await context.store.read(target.key)

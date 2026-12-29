@@ -32,6 +32,8 @@
     }
   },
   "css": { "parser": { "tailwindDirectives": true } },
+  // Biome 2.6 formats Markdown too. It pads every table to its longest cell, hundreds of characters in the docs.
+  "markdown": { "formatter": { "enabled": false } },
   "assist": { "enabled": true, "actions": { "source": { "organizeImports": "off" } } },
   "linter": {
     "enabled": true,
@@ -44,6 +46,10 @@
       "style": {
         // Stylesheets are ordered by component, not by specificity.
         "noDescendingSpecificity": "off"
+      },
+      "performance": {
+        // An edited field is read with innerText on purpose: it keeps the line breaks, which textContent drops.
+        "useDomNodeTextContent": "off"
       },
       "a11y": {
         // ARIA widget roles (radiogroup, listbox, switch on a native checkbox) are deliberate and covered by the e2e suite.
