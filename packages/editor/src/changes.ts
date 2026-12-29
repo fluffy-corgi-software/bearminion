@@ -31,17 +31,18 @@ const SITE_AREAS: Record<string, string> = {
 
 const MAX_VALUE = 48
 
-function isRecord(value: Json): value is Record<string, Json> {
+export function isRecord(value: Json): value is Record<string, Json> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** Every leaf of a document keyed by its dot path. Empty objects and arrays count as leaves. */
-function leaves(value: Json, prefix: string, out: Map<string, string>): Map<string, string> {
+/** Every leaf of a document keyed by its dot path. Empty objects and arrays inside it count as leaves. */
+export function leaves(value: Json, prefix = '', out = new Map<string, string>()): Map<string, string> {
   if (Array.isArray(value) && value.length > 0) {
     for (const [index, item] of value.entries()) leaves(item, prefix ? `${prefix}.${index}` : String(index), out)
   } else if (isRecord(value) && Object.keys(value).length > 0) {
     for (const [key, item] of Object.entries(value)) leaves(item, prefix ? `${prefix}.${key}` : key, out)
-  } else if (value !== undefined) {
+  } else if (value !== undefined && !(prefix === '' && isRecord(value))) {
+    // A document that is not there, or has nothing in it, has no leaves: a row without a name would say nothing.
     out.set(prefix, Array.isArray(value) ? '[]' : isRecord(value) ? '{}' : typeof value === 'string' ? value : JSON.stringify(value))
   }
   return out
@@ -69,7 +70,8 @@ export function fieldLabel(path: string): string {
     .join(' › ')
 }
 
-function compare(
+/** The leaves that differ, in the order the documents have them. */
+export function compare(
   before: Map<string, string>,
   after: Map<string, string>,
 ): { path: string; kind: ChangeKind; before?: string; after?: string }[] {
@@ -115,7 +117,7 @@ export function describePageChanges(saved: Json, draft: Json, labels: Record<str
   const entries: ChangeEntry[] = []
   const savedRest = isRecord(saved) ? { ...saved, sections: undefined } : {}
   const draftRest = isRecord(draft) ? { ...draft, sections: undefined } : {}
-  for (const change of compare(leaves(savedRest, '', new Map()), leaves(draftRest, '', new Map()))) {
+  for (const change of compare(leaves(savedRest), leaves(draftRest))) {
     entries.push(entry('Page', change.path, change))
   }
 
@@ -141,7 +143,7 @@ export function describePageChanges(saved: Json, draft: Json, labels: Record<str
     const previous = savedSections.find((item) => item.id === next.id)
     if (!previous) continue
     const area = sectionName({ type: String(next.type), ...(typeof next.anchor === 'string' ? { anchor: next.anchor } : {}) }, labels)
-    for (const change of compare(leaves(previous, '', new Map()), leaves(next, '', new Map()))) {
+    for (const change of compare(leaves(previous), leaves(next))) {
       if (change.path === 'id') continue
       entries.push(entry(area, change.path, change))
     }
@@ -151,11 +153,10 @@ export function describePageChanges(saved: Json, draft: Json, labels: Record<str
 
 /** Differences in `site.json`, grouped as Brand, Header, Footer, Design and Site. */
 export function describeSiteChanges(saved: Json, draft: Json): ChangeEntry[] {
-  return compare(leaves(saved ?? {}, '', new Map()), leaves(draft ?? {}, '', new Map())).map((change) => {
-    const [top = '', ...rest] = change.path.split('.')
+  return compare(leaves(saved ?? {}), leaves(draft ?? {})).map((change) => {
     // The area heading already says "Header", "Footer" or "Design", so the label starts below it.
-    const path = (top === 'header' || top === 'footer' || top === 'theme') && rest.length > 0 ? rest.join('.') : change.path
-    return entry(SITE_AREAS[top] ?? 'Site', path, change)
+    const { area, inner } = siteArea(change.path)
+    return entry(area, inner, change)
   })
 }
 
@@ -195,6 +196,8 @@ export interface DocumentDiff {
 }
 
 const LONG_VALUE = 280
+/** Text kept in front of the first difference when a long value is cut. */
+const LEAD = 60
 
 /** Two-segment names first (`primary.href`), then one segment (`heading`). Anything else is shown by its key. */
 const FIELD_NAMES_2: Record<string, string> = {
@@ -274,21 +277,54 @@ function rowKind(path: string): DiffRow['is'] {
   return 'field'
 }
 
-function longValue(value: string): string {
-  const flat = value.replace(/\s+/g, ' ').trim()
+const flatten = (value: string): string => value.replace(/\s+/g, ' ').trim()
+
+/** At most {@link LONG_VALUE} characters of `flat`, starting at `from`, with an ellipsis where it is cut. */
+function cut(flat: string, from = 0): string {
   if (flat === '') return 'empty'
-  return flat.length > LONG_VALUE ? `${flat.slice(0, LONG_VALUE - 1)}…` : flat
+  const room = LONG_VALUE - 1 - (from > 0 ? 1 : 0)
+  const text = flat.slice(from, from + room)
+  return `${from > 0 ? '…' : ''}${text}${flat.length > from + room ? '…' : ''}`
+}
+
+/** One value, short enough to read in a row. */
+export const excerpt = (value: string): string => cut(flatten(value))
+
+/**
+ * Two values of one field, short enough to read side by side. Long ones are cut around the first difference, so an
+ * edit near the end of a long text is seen, not two equal beginnings.
+ */
+export function excerpts(before: string, after: string): [before: string, after: string] {
+  const [a, b] = [flatten(before), flatten(after)]
+  if (a.length <= LONG_VALUE && b.length <= LONG_VALUE) return [cut(a), cut(b)]
+  let same = 0
+  while (same < a.length && same < b.length && a[same] === b[same]) same += 1
+  // Seen from the start, with room for some of what follows it.
+  if (same <= LONG_VALUE - LEAD) return [cut(a), cut(b)]
+  const word = a.lastIndexOf(' ', same - LEAD)
+  const from = word === -1 ? same - LEAD : word + 1
+  return [cut(a, from), cut(b, from)]
+}
+
+/** "Hero · main button link", or "SEO title" for a field of the page itself. */
+export function rowLabel(area: string, name: string): string {
+  return area ? `${area} · ${name}` : name.replace(/^./, (first) => first.toUpperCase())
 }
 
 function diffRow(area: string, rawPrefix: string, path: string, change: { kind: ChangeKind; before?: string; after?: string }): DiffRow {
   const raw = fieldLabel(path)
+  const { before, after } = change
+  const values =
+    before !== undefined && after !== undefined
+      ? excerpts(before, after)
+      : [before === undefined ? before : excerpt(before), after === undefined ? after : excerpt(after)]
   return {
-    label: area ? `${area} · ${fieldName(path)}` : fieldName(path).replace(/^./, (first) => first.toUpperCase()),
+    label: rowLabel(area, fieldName(path)),
     path: rawPrefix ? `${rawPrefix} › ${raw}` : raw,
     kind: change.kind,
     is: rowKind(path),
-    ...(change.before === undefined ? {} : { before: longValue(change.before) }),
-    ...(change.after === undefined ? {} : { after: longValue(change.after) }),
+    ...(values[0] === undefined ? {} : { before: values[0] }),
+    ...(values[1] === undefined ? {} : { after: values[1] }),
   }
 }
 
@@ -316,7 +352,7 @@ export function describePageDiff(before: Json, after: Json, labels: Record<strin
   const rows: DiffRow[] = []
   const beforeRest = isRecord(before) ? { ...before, sections: undefined } : {}
   const afterRest = isRecord(after) ? { ...after, sections: undefined } : {}
-  for (const change of compare(leaves(beforeRest, '', new Map()), leaves(afterRest, '', new Map()))) {
+  for (const change of compare(leaves(beforeRest), leaves(afterRest))) {
     if (change.path === 'schemaVersion') continue
     rows.push(diffRow('', '', change.path, change))
   }
@@ -337,7 +373,7 @@ export function describePageDiff(before: Json, after: Json, labels: Record<strin
     if (!previous) continue
     const area = labels[String(section.type)] ?? String(section.type)
     const prefix = typeof section.anchor === 'string' && section.anchor !== '' ? `#${section.anchor}` : words(String(section.type))
-    for (const change of compare(leaves(previous, '', new Map()), leaves(section, '', new Map()))) {
+    for (const change of compare(leaves(previous), leaves(section))) {
       if (change.path === 'id') continue
       rows.push(diffRow(area, prefix, change.path, change))
     }
@@ -346,14 +382,19 @@ export function describePageDiff(before: Json, after: Json, labels: Record<strin
   return { ...diff, summary: summarize(diff) }
 }
 
+/** The area a site setting belongs to ("Header"), and its path below that area's name. */
+export function siteArea(path: string): { area: string; inner: string } {
+  const [top = '', ...rest] = path.split('.')
+  const below = (top === 'header' || top === 'footer' || top === 'theme') && rest.length > 0
+  return { area: SITE_AREAS[top] ?? 'Site', inner: below ? rest.join('.') : path }
+}
+
 /** What a version changed in `site.json`: each changed value, labelled by area (Brand, Header, Footer, Design). */
 export function describeSiteDiff(before: Json, after: Json): DocumentDiff {
-  const rows = compare(leaves(before ?? {}, '', new Map()), leaves(after ?? {}, '', new Map()))
+  const rows = compare(leaves(before ?? {}), leaves(after ?? {}))
     .filter((change) => change.path !== 'schemaVersion')
     .map((change) => {
-      const [top = '', ...rest] = change.path.split('.')
-      const area = SITE_AREAS[top] ?? 'Site'
-      const inner = (top === 'header' || top === 'footer' || top === 'theme') && rest.length > 0 ? rest.join('.') : change.path
+      const { area, inner } = siteArea(change.path)
       const row = diffRow(area, '', inner, change)
       return { ...row, path: fieldLabel(change.path) }
     })

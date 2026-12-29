@@ -5,6 +5,7 @@ import { imageMime } from '../upload-names.js'
 import { fieldIssues } from '../validate.js'
 import { isProjectPath, isSha, VersionError, type VersionsPort } from '../versions-types.js'
 import { json, methodNotAllowed, problem, readJsonBody, validation } from './body.js'
+import { undoRoute } from './undo.js'
 
 /*
  * `/git` and `/versions`: Commit changes, and the history of the content and the uploads.
@@ -58,8 +59,8 @@ function versionProblem(error: unknown): Response {
 }
 
 /**
- * `GET /versions` (`?cursor=`), `GET /versions/<sha>`, `GET /versions/<sha>/file?path=` and
- * `POST /versions/<sha>/restore`. A context without a version port (no repository behind it) answers 404 `no_versions`.
+ * `GET /versions` (`?cursor=`), `GET /versions/<sha>`, `GET /versions/<sha>/file?path=`, `/versions/<sha>/undo` and
+ * `POST /versions/<sha>/restore`, which the editor no longer uses. A context without a version port (no repository behind it) answers 404 `no_versions`.
  */
 export async function versionsRoute(
   request: Request,
@@ -76,7 +77,7 @@ export async function versionsRoute(
       if (method !== 'GET') return methodNotAllowed(['GET'])
       const cursor = url.searchParams.get('cursor') ?? undefined
       const page = await port.list({ limit: VERSION_PAGE_SIZE, also, ...(cursor ? { cursor } : {}) })
-      return json(200, page)
+      return json(200, { ...page, ...(port.undo ? { undo: true } : {}) })
     }
     const sha = parts[0] ?? ''
     if (!isSha(sha)) return problem(400, 'invalid_sha', 'Not a commit id.')
@@ -102,6 +103,10 @@ export async function versionsRoute(
           'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         },
       })
+    }
+    if (parts.length === 2 && parts[1] === 'undo') {
+      if (method !== 'GET' && method !== 'POST') return methodNotAllowed(['GET', 'POST'])
+      return await undoRoute(request, context, port, sha, also, url.searchParams.get('branch') ?? undefined)
     }
     if (parts.length === 2 && parts[1] === 'restore') {
       if (method !== 'POST') return methodNotAllowed(['POST'])

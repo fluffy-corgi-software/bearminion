@@ -56,8 +56,11 @@ export interface ContentStore {
    * A view of the store for editing one entry (`page:about`, `site`), for stores that keep each entry's pending edits
    * apart, such as `githubStore` in `pr` mode, where every scope is a branch and a pull request. Reads see the entry's
    * pending edits, writes go to them. Absent when every write goes to the same place.
+   *
+   * `from` is the scope an entry had until now, when a save changes its address. A scope with no pending edits of its own
+   * then starts from that one's, so they move along with the entry.
    */
-  scoped?(scope: string): ContentStore
+  scoped?(scope: string, from?: string): ContentStore
   /**
    * The repository's commits of the content and the uploads, for a store that is a repository (`githubStore`). The
    * local editor reads its own work tree instead.

@@ -6,9 +6,10 @@ import type { EntryTerms } from '../page.js'
 import { readSlug } from '../request-guards.js'
 import type { Site } from '../site.js'
 import { createTermSchema, type ResolvedBinding, type Term, termKey } from '../taxonomies.js'
+import { StoreError } from '../store-error.js'
 import { type FieldIssue, fieldIssues, validateSite } from '../validate.js'
 import { badSlug, json, problem, readJsonBody, tagIssues, validation } from './body.js'
-import { noun, taxonomiesOf, typesOf } from './context.js'
+import { entryScope, noun, scoped, taxonomiesOf, typesOf } from './context.js'
 import {
   addedOrphans,
   archiveDocument,
@@ -25,7 +26,9 @@ import { planSiteSave } from './site.js'
 import { entryTermIssues, readTerms } from './taxonomies.js'
 
 /*
- * `/save`: the page and the site of one draft, checked together and written together.
+ * `/save`: the page and the site of one draft, checked together and written together. A store that keeps the pending
+ * edits of each document apart (pull requests) gets each where the editor reads it back: the page in the page's own
+ * scope, with the tags and redirects that come with it, and the site in the site's.
  */
 
 const saveSchema = z
@@ -59,10 +62,47 @@ const saveSchema = z
   .strict()
   .refine((value) => value.page !== undefined || value.site !== undefined, { message: 'Nothing to save.' })
 
+type PageInput = NonNullable<z.infer<typeof saveSchema>['page']>
+
 /**
- * Save the editor draft in one request: a page (with its rename, when the slug changed) and the site. Every document is validated before anything is written, and all writes and
- * removals go to the store as one `apply`, so a failure never leaves a page renamed with stale content
- * or the page saved without the site.
+ * The context the document of a save is read and written in: the one the routes that open it use. An entry that changes
+ * its address is opened at the new one from then on, so it is saved there, with what was pending at the old one.
+ */
+function pageContext(context: EditorContext, { type: typeId, listing, archive, from, document }: PageInput): EditorContext {
+  if (archive !== undefined) return scoped(context, { kind: 'archive', taxonomy: archive })
+  const type = typeId === undefined ? typesOf(context).pages : typesOf(context).get(typeId)
+  if (type === undefined) return context
+  if (type.kind === 'single') return scoped(context, type.builtIn ? { kind: 'page', slug: type.slug } : { kind: 'single', type: type.id })
+  if (listing) return scoped(context, { kind: 'listing', type: type.id })
+  const before = readSlug(from ?? '')
+  if (before === null) return context
+  const slug = typeof document === 'object' && document !== null && 'slug' in document ? document.slug : undefined
+  const after = (typeof slug === 'string' ? readSlug(slug) : null) ?? before
+  return scoped(context, entryScope(type, after), after === before ? undefined : entryScope(type, before))
+}
+
+/** What a save writes in one scope. */
+interface Part {
+  context: EditorContext
+  writes: [key: string, value: unknown][]
+  removals: string[]
+}
+
+/** A file whose name does not match its slug can be both moved away from and written to; keep the write. */
+async function writePart({ context, writes, removals }: Part): Promise<void> {
+  const written = new Set(writes.map(([key]) => key))
+  await writeDocuments(
+    context,
+    writes,
+    removals.filter((key) => !written.has(key)),
+  )
+}
+
+/**
+ * Save the editor draft in one request: a page (with its rename, when the slug changed) and the site. Every document is
+ * validated before anything is written, and all writes and removals go to the store as one `apply`, so a failure never
+ * leaves a page renamed with stale content or the page saved without the site. Where the two are kept in pull requests
+ * of their own they are two writes, the page first.
  */
 export async function postSave(request: Request, context: EditorContext): Promise<Response> {
   const body = await readJsonBody(request)
@@ -70,8 +110,8 @@ export async function postSave(request: Request, context: EditorContext): Promis
   const parsed = saveSchema.safeParse(body.value)
   if (!parsed.success) return validation(fieldIssues(parsed.error))
 
-  const writes: [key: string, value: unknown][] = []
-  const removals: string[] = []
+  const forSite: Part = { context: scoped(context, { kind: 'site' }), writes: [], removals: [] }
+  const forPage: Part = { context: parsed.data.page ? pageContext(context, parsed.data.page) : context, writes: [], removals: [] }
   const result: { page?: unknown; site?: Site } = {}
 
   // Validate both documents before answering, so one failed save reports every problem in the page and the site.
@@ -84,14 +124,14 @@ export async function postSave(request: Request, context: EditorContext): Promis
       failures.push(...tagIssues([{ path: SCHEMA_VERSION_KEY, message: upgraded.message }], 'site'))
     } else {
       const site = validateSite(upgraded.value, context.site)
-      const missing = site.success ? await missingAssets(context, site.data) : []
+      const missing = site.success ? await missingAssets(forSite.context, site.data) : []
       if (!site.success) failures.push(...tagIssues(fieldIssues(site.error), 'site'))
       else if (missing.length > 0) failures.push(...tagIssues(missing, 'site'))
       else {
-        const planned = await planSiteSave(context, site.data)
+        const planned = await planSiteSave(forSite.context, site.data)
         if (planned.issues.length > 0) failures.push(...tagIssues(planned.issues, 'site'))
-        writes.push(...planned.writes)
-        removals.push(...planned.removals)
+        forSite.writes.push(...planned.writes)
+        forSite.removals.push(...planned.removals)
         result.site = planned.site
       }
     }
@@ -99,6 +139,7 @@ export async function postSave(request: Request, context: EditorContext): Promis
 
   if (parsed.data.page !== undefined) {
     const { type: typeId, listing, archive, from, redirect, document, newTerms } = parsed.data.page
+    const context = forPage.context
     const type = typeId === undefined ? typesOf(context).pages : typesOf(context).get(typeId)
     const taxonomy = archive === undefined ? undefined : taxonomiesOf(context).get(archive)
     let planned: PagePlan
@@ -121,21 +162,30 @@ export async function postSave(request: Request, context: EditorContext): Promis
       // A conflict or a missing page is not a validation problem; field errors from the site take precedence.
       if (failures.length === 0) return planned.response
     } else {
-      writes.push(...planned.writes)
-      removals.push(...planned.removals)
+      forPage.writes.push(...planned.writes)
+      forPage.removals.push(...planned.removals)
       result.page = planned.page
     }
   }
 
   if (failures.length > 0) return validation(failures)
 
-  // A file whose name does not match its slug can be both moved away from and written to; keep the write.
-  const written = new Set(writes.map(([key]) => key))
-  await writeDocuments(
-    context,
-    writes,
-    removals.filter((key) => !written.has(key)),
-  )
+  const both = parsed.data.page !== undefined && parsed.data.site !== undefined
+  if (!both || !context.store.scoped) {
+    await writePart({
+      context: parsed.data.page === undefined ? forSite.context : forPage.context,
+      writes: [...forSite.writes, ...forPage.writes],
+      removals: [...forSite.removals, ...forPage.removals],
+    })
+    return json(200, result)
+  }
+  await writePart(forPage)
+  try {
+    await writePart(forSite)
+  } catch (error) {
+    if (!(error instanceof StoreError)) throw error
+    throw new StoreError(error.status, error.code, `The page is saved, but the site settings are not. ${error.message}`)
+  }
   return json(200, result)
 }
 

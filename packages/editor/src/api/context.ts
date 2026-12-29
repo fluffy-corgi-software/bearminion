@@ -45,9 +45,9 @@ export const entryRoute = (type: MultiType, slug: string): string =>
 
 /**
  * The context for editing one entry. A store that keeps each entry's pending edits apart (`githubStore` in `pr` mode)
- * hands out a view of its own; every other store is used as it is.
+ * hands out a view of its own; every other store is used as it is. `from`: the entry's scope until this save moves it.
  */
-export function scoped(context: EditorContext, scope: PrScope): EditorContext {
-  const store = context.store.scoped?.(scopeKey(scope))
+export function scoped(context: EditorContext, scope: PrScope, from?: PrScope): EditorContext {
+  const store = context.store.scoped?.(scopeKey(scope), from && scopeKey(from))
   return store ? { ...context, store } : context
 }

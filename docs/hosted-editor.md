@@ -110,7 +110,7 @@ export default () =>
   })
 ```
 
-Each page then gets its own branch and pull request (`bearminion/page-about`), later saves to the same page join it, and nothing reaches main until someone merges on GitHub. The editor never merges. [Pull request mode](integration.md#pull-request-mode) lists what it changes, including one limit: a page that uses a newly uploaded image builds only after the uploads pull request is merged.
+Each page then gets its own branch and pull request (`bearminion/page-about`), later saves to the same page join it, a reload shows what you saved, and nothing reaches main until someone merges on GitHub. The site settings have a pull request of their own, so a page and the settings saved together are two. The editor never merges. [Pull request mode](integration.md#pull-request-mode) lists what it changes, including one limit: a page that uses a newly uploaded image builds only after the uploads pull request is merged.
 
 ## What differs from the editor on your computer
 
@@ -120,7 +120,7 @@ Editing is the same: text on the page, sections, the inspector, the listings and
 | --- | --- | --- |
 | A save | Writes files in your project | Commits to the repository |
 | History: this tab's undo steps | Yes | Yes |
-| History: commits and Restore | From the local git repository | From the repository on GitHub; a restore is a new commit |
+| History: commits, and undoing them | From the local git repository | From the repository on GitHub; an undo is a new commit |
 | Commit changes (`git: true`) | Optional | Not needed: every save is a commit |
 | Video uploads | Yes | Not yet. Link a video, or upload it locally |
 | A just-uploaded image | Read from disk | Served from the repository to signed-in people until the next build holds it |

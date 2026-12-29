@@ -583,11 +583,11 @@ POST /save {"page":{"from":"contact","document":{"slug":"contact","title":"Saved
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"site":{"name":"Saved","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}},"page":{"slug":"contact","title":"Saved","translation":"contact","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
 POST /save {"page":{"from":"copy","redirect":true,"document":{"slug":"copied","title":"Copied","seo":{"title":"Copied","description":"","noindex":false,"nofollow":false},"
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"not_found","message":"No page with slug \"copy\"."}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"page":{"slug":"copied","title":"Copied","seo":{"title":"Copied","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
 POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"tags","slug":"fresh","title":"Fresh"}],"document":{"slug":"second","title":"Second","seo":{"titl
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"not_found","message":"No entry with slug \"second\"."}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"page":{"slug":"second","title":"Second","status":"draft","terms":{"tags":["fresh"],"categories":["culture"]},"seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}],"fields":{"date":"2026-12-02"}}}
 POST /save {"page":{"type":"blog","listing":true,"document":{"title":"Posts","seo":{"title":"Posts","description":"","noindex":false,"nofollow":false},"sections":[]}}}
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"page":{"title":"Posts","seo":{"title":"Posts","description":"","noindex":false,"nofollow":false},"sections":[]}}
@@ -649,20 +649,20 @@ PUT /site?locale=de {"name":"Put de","url":"https://demo.example","lang":"en","s
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"name":"Put de","url":"https://demo.example","lang":"de","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
 POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"categories","slug":"made","title":"Made"}],"document":{"slug":"second","title":"Second","seo":{"
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"not_found","message":"No entry with slug \"second\"."}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.tags","message":"\"made\" is not a term of Tags.","file":"page"}]}
 POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"nope","slug":"made","title":"Made"}],"document":{"slug":"second","title":"Second","seo":{"title"
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"not_found","message":"No entry with slug \"second\"."}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.tags","message":"\"made\" is not a term of Tags.","file":"page"}]}
 POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"tags","slug":"Bad Slug","title":"Made"}],"document":{"slug":"second","title":"Second","seo":{"ti
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.tags.0","message":"Slug must be lowercase kebab-case (the home page uses \"index\")","file":"page"}]}
 POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"tags","slug":"premiere","title":"There already"}],"document":{"slug":"second","title":"Second","
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"not_found","message":"No entry with slug \"second\"."}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"page":{"slug":"second","title":"Second","status":"draft","terms":{"tags":["premiere"],"categories":["culture"]},"seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}],"fields":{"date":"2026-12-02"}}}
 POST /save {"page":{"type":"blog","from":"second","newTerms":[{"taxonomy":"tags","slug":"made","title":"Made"}],"document":{"slug":"second","title":"Second","seo":{"title"
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"not_found","message":"No entry with slug \"second\"."}
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"page":{"slug":"second","title":"Second","status":"draft","terms":{"tags":["made"],"categories":["culture"]},"seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}],"fields":{"date":"2026-12-02"}}}
 POST /save {"page":{"type":"blog","from":"second","document":{"slug":"second","title":"Second","seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"schemaVersion","message":"Written by a newer version of this site (schemaVersion 999; this site supports up to 1).","file":"page"}]}
@@ -670,11 +670,11 @@ POST /save {"page":{"type":"blog","from":"second","document":{"slug":"second","t
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"fields.cover.src","message":"Image file not found: src/assets/uploads/gone.png. Choose another image or upload it again.","file":"page"}]}
 POST /save {"page":{"type":"blog","from":"second","document":{"slug":"second","title":"Second","seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"not_found","message":"No entry with slug \"second\"."}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"sections.0.type","message":"Unknown section type \"gone\". Expected one of: hero, logoStrip, steps, gallery, features, text, textImage, stats, testimonials, pricing, media, codeTabs, compare, changelog, faq, cta, contact.","file":"page"}]}
 POST /save {"page":{"type":"blog","from":"second","document":{"slug":"second","title":"Second","seo":{"title":"Second","description":"","noindex":false,"nofollow":false},"
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"not_found","message":"No entry with slug \"second\"."}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"terms.categories","message":"Blog takes one term of Categories.","file":"page"}]}
 POST /save {"page":{"from":"contact","document":{"slug":"Bad Slug","title":"Contact us","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sec
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"slug","message":"Slug must be lowercase kebab-case (the home page uses \"index\")","file":"page"}]}
@@ -859,11 +859,11 @@ DELETE /pages/faq
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"deleted":true,"slug":"faq"}
 DELETE /pages/copied?redirect=/copied
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"not_found","message":"No page with slug \"copied\"."}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"redirect","message":"/copied ends up back at itself."}]}
 DELETE /pages/copied?redirect=nope
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"not_found","message":"No page with slug \"copied\"."}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"redirect","message":"Use an address on this site, such as /new-page, or a whole link starting with https://."}]}
 DELETE /pages/index
   409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"conflict","message":"Refusing to delete the index page."}
@@ -1066,7 +1066,7 @@ POST /git/commit {}
   {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"message","message":"Invalid input: expected string, received undefined"}]}
 GET /versions
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <9415 characters 19550c7e5120> commits branch restoreCommits
+  <10283 characters 60900cc4ec6b> commits branch restoreCommits undo
 GET /versions?cursor=bad
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"versions_invalid","message":"Not a history cursor."}
@@ -1134,13 +1134,37 @@ POST /versions/fffffff/restore {}
   {"error":"versions_not_found","message":"There is no such commit."}
 POST /versions/c000003/restore {}
   201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"commit":"c000108","written":["content/de/singles/about.json"],"removed":[]}
+  {"commit":"c000118","written":["content/de/singles/about.json"],"removed":[]}
 POST /versions/c000003/restore {"paths":["nope"]}
   409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"versions_empty","message":"That commit changed none of those files."}
 POST /versions/abcdef1/restore {"nope":1}
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"nope\""}]}
+GET /versions/abcdef1/undo
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no such commit."}
+GET /versions/c000003/undo
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"commit":{"sha":"c000003","short":"c000003","message":"Update content/de/singles/about.json","author":"Bot","at":"2026-01-01T00:01:00Z","parent":"c000001"},"fingerprint":"0cb547fa30126a434f1d0adc7abfd87c","files":[{"path":"content/de/singles/about.json","key":"de/singles/about.json","title":"About","changes":[{"id":"content/de/singles/about.json#page","kind":"page","label":"Added","state":"undone","deletes":true}]}]}
+GET /versions/fffffff/undo
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no such commit."}
+GET /versions/nope/undo
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_sha","message":"Not a commit id."}
+POST /versions/c000003/undo {}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"changes","message":"Invalid input: expected array, received undefined"},{"path":"fingerprint","message":"Invalid input: expected string, received undefined"}]}
+POST /versions/c000003/undo {"changes":["nope"],"fingerprint":"old"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"versions_moved","message":"These files changed after you opened this list. Open it again to see them as they are now."}
+POST /versions/fffffff/undo {"changes":["nope"],"fingerprint":"old"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no such commit."}
+POST /versions/abcdef1/undo {"changes":["nope"],"fingerprint":"old"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no such commit."}
 
 ## Methods, bodies and addresses
 PATCH /schema
@@ -1266,6 +1290,9 @@ PATCH /versions/abcdef1/file
 PATCH /versions/abcdef1/restore
   405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /versions/abcdef1/undo
+  405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, POST."}
 PATCH /status
   405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: GET."}
@@ -1441,6 +1468,12 @@ POST /versions/abcdef1/restore { not json
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Request body is not valid JSON."}
 POST /versions/abcdef1/restore x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /versions/abcdef1/undo { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /versions/abcdef1/undo x
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Request body is not valid JSON."}
 PUT /site {"name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -1711,7 +1744,7 @@ GET /pages
   {"error":"invalid_json","message":"Invalid JSON in broken.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
 GET /pages/contact
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"slug":"contact","title":"Contact us","translation":"contact","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+  {"slug":"contact","title":"Saved","translation":"contact","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
 GET /types
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"about","kind":"single","label":"About","fields":null,"sections":null,"path":"/about-us","builtIn":false},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":true,"delete":true,"taxonomies":[],"locales":{"de":{"path":"/de/{slug}","listing":null,"archives":{}}}},{"id":"blog","kind":"multi","label":"Blog","fields":[{"name":"date","required":true,"schema":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"readOnly":false},{"name":"excerpt","required":false,"schema":{"type":"string","maxLength":200},"readOnly":false},{"name":"cover","required":false,"schema":{"type":"object","properties":{"src":{"type":"string","minLength":1},"alt":{"type":"string"},"fit":{"type":"string","enum":["cover","contain","auto"]},"position":{"type":"string","enum":["top left","top","top right","left","center","right","bottom left","bottom","bottom right"]},"hidden":{"type":"boolean"}},"required":["src","alt"],"additionalProperties":false},"readOnly":false}],"sections":["hero","text","cta"],"path":"/blog/{slug}","builtIn":false,"template":["text"],"sort":{"by":"date","order":"desc"},"listing":{"slug":"blog","perPage":2,"path":"/blog"},"rename":true,"delete":true,"taxonomies":[{"taxonomy":"categories","required":true,"multiple":false,"archive":"category","noindex":false},{"taxonomy":"tags","required":false,"multiple":true,"archive":"tag","noindex":false}],"locales":{"de":{"path":"/de/beitraege/{slug}","listing":{"slug":"beitraege","path":"/de/beitraege"},"archives":{"categories":"kategorie","tags":"tag"}}}},{"id":"notes","kind":"multi","label":"Notes","fields":null,"sections":null,"path":"/notes/{slug}","builtIn":false,"sort":{"by":"title","order":"asc"},"listing":null,"rename":false,"delete":false,"taxonomies":[],"locales":{"de":{"path":"/de/notes/{slug}","listing":null,"archives":{}}}}]}
@@ -1723,7 +1756,7 @@ GET /images?usage=1
   {"images":[{"filename":"photo-1a2b3c4d.png","path":"src/assets/uploads/photo-1a2b3c4d.png","usages":["Home page › Hero"],"uses":[{"where":"Home page › Hero","path":"/","locale":"en","alt":"Photo"}]},{"filename":"spare-1a2b3c4d.png","path":"src/assets/uploads/spare-1a2b3c4d.png","usages":[],"uses":[]}],"limits":{"maxBytes":2000,"convert":null}}
 GET /document?path=/contact
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"type":"pages","kind":"entry","slug":"contact","document":{"slug":"contact","title":"Contact us","translation":"contact","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
+  {"type":"pages","kind":"entry","slug":"contact","document":{"slug":"contact","title":"Saved","translation":"contact","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
 GET /translations?slug=contact
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Invalid JSON in broken.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
@@ -1750,7 +1783,7 @@ GET /pages
   {"error":"validation","message":"Invalid content in broken.json.","issues":[{"path":"title","message":"Too small: expected string to have >=1 characters"},{"path":"seo","message":"Invalid input: expected object, received undefined"},{"path":"sections.0.id","message":"Invalid input: expected string, received undefined"},{"path":"sections.0.props","message":"Invalid input: expected object, received undefined"}]}
 GET /pages/contact
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"slug":"contact","title":"Contact us","translation":"contact","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+  {"slug":"contact","title":"Saved","translation":"contact","seo":{"title":"Contact us","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
 GET /pages
   422 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"validation","message":"Invalid content in broken.json.","issues":[{"path":"schemaVersion","message":"Written by a newer version of this site (schemaVersion 999; this site supports up to 1)."}]}
@@ -1786,10 +1819,10 @@ GET /redirects
   {"redirects":[{"from":"/old","to":"/contact"},{"from":"/a","to":"/contact","createdAt":"2026-12-24T09:00:00.000Z"}],"issues":[]}
 GET /types/blog/listing
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"title":"All posts","description":"Everything","seo":{"title":"All posts","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}
+  {"title":"Posts","seo":{"title":"Posts","description":"","noindex":false,"nofollow":false},"sections":[]}
 GET /document?path=/blog
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"type":"blog","kind":"listing","slug":"blog","page":1,"document":{"title":"All posts","description":"Everything","seo":{"title":"All posts","description":"","noindex":false,"nofollow":false},"sections":[{"id":"hero","type":"hero","variant":"centered","tone":"base","props":{"heading":"Hello","button":true,"code":"off","glow":false}}]}}
+  {"type":"blog","kind":"listing","slug":"blog","page":1,"document":{"title":"Posts","seo":{"title":"Posts","description":"","noindex":false,"nofollow":false},"sections":[]}}
 GET /taxonomies/tags/terms
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Invalid JSON in taxonomies/tags/bad.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)"}
@@ -1935,9 +1968,22 @@ GET /site
    "content/pages/team-copy.json"
   ],
   [
-   "Update 2 files",
-   "content/pages/contact.json",
+   "Update content/pages/contact.json",
+   "content/pages/contact.json"
+  ],
+  [
+   "Update content/site.json",
    "content/site.json"
+  ],
+  [
+   "Update 2 files",
+   "content/pages/copied.json",
+   "content/pages/copy.json"
+  ],
+  [
+   "Update 2 files",
+   "content/blog/second.json",
+   "content/taxonomies/tags/fresh.json"
   ],
   [
    "Update content/blog/_listing.json",
@@ -1962,6 +2008,15 @@ GET /site
   [
    "Update content/site.de.json",
    "content/site.de.json"
+  ],
+  [
+   "Update content/blog/second.json",
+   "content/blog/second.json"
+  ],
+  [
+   "Update 2 files",
+   "content/blog/second.json",
+   "content/taxonomies/tags/made.json"
   ],
   [
    "Update content/taxonomies/tags/family.json",
@@ -2171,7 +2226,7 @@ GET /site
    "content/pages/index.json a84b988f3546",
    "content/pages/team.json 98b80c825716",
    "content/redirects.json e42f1587a1b0",
-   "content/singles/about.json f8ecabf97a21",
+   "content/singles/about.json 7e444c0b88df",
    "content/site.json 5ee0b481e5bd",
    "content/taxonomies/categories/culture.json 7a665f36be07",
    "content/taxonomies/categories/theatre.json 6cceebc7e57f",
@@ -2204,7 +2259,7 @@ GET /site
   ],
   [
    "bearminion/blog-listing",
-   "content/blog/_listing.json a9d6a652902d",
+   "content/blog/_listing.json 3c3760bd8c48",
    "content/blog/opening.json 0a28e398f814",
    "content/de/pages/index.json 3c24200d79e7",
    "content/de/pages/kontakt.json 175f9acc4a8a",
@@ -2261,6 +2316,8 @@ GET /site
    "content/site.json 5ee0b481e5bd",
    "content/taxonomies/categories/culture.json 7a665f36be07",
    "content/taxonomies/categories/theatre.json 6cceebc7e57f",
+   "content/taxonomies/tags/fresh.json 3daae0ad7086",
+   "content/taxonomies/tags/made.json c6b263876887",
    "content/taxonomies/tags/premiere.json 67a0ac2234ef",
    "src/assets/uploads/photo-1a2b3c4d.png c414cd0e204d",
    "src/assets/uploads/spare-1a2b3c4d.png c414cd0e204d",
@@ -2333,7 +2390,6 @@ GET /site
   ],
   [
    "bearminion/edits",
-   "content/blog/_listing.json 3c3760bd8c48",
    "content/blog/opening.json 0a28e398f814",
    "content/de/pages/index.json 3c24200d79e7",
    "content/de/pages/kontakt.json 175f9acc4a8a",
@@ -2342,38 +2398,15 @@ GET /site
    "content/de/taxonomies/tags/premiere-de.json 6e867dafdf62",
    "content/notes/first.json 0835ec6c1f69",
    "content/pages/404.json 0a4194baf348",
-   "content/pages/contact.json fd4f6e0464fe",
-   "content/pages/index.json a84b988f3546",
-   "content/pages/team.json 98b80c825716",
-   "content/redirects.json e42f1587a1b0",
-   "content/singles/about.json 7e444c0b88df",
-   "content/site.json 6d40bc660136",
-   "content/taxonomies/categories/culture.json 7a665f36be07",
-   "content/taxonomies/categories/theatre.json 6cceebc7e57f",
-   "content/taxonomies/tags/_archive.json ea4ab05f21b1",
-   "content/taxonomies/tags/premiere.json 67a0ac2234ef",
-   "src/assets/uploads/photo-1a2b3c4d.png c414cd0e204d",
-   "src/assets/uploads/spare-1a2b3c4d.png c414cd0e204d",
-   "src/content/journal/day-one.md befe8358333c"
-  ],
-  [
-   "bearminion/edits-de",
-   "content/blog/opening.json 0a28e398f814",
-   "content/de/pages/index.json 3c24200d79e7",
-   "content/de/pages/kontakt.json 175f9acc4a8a",
-   "content/de/pages/mannschaft.json ebe0b57db170",
-   "content/de/taxonomies/tags/premiere-de.json 6e867dafdf62",
-   "content/notes/first.json 0835ec6c1f69",
-   "content/pages/404.json 0a4194baf348",
    "content/pages/contact.json 40f83af280cb",
    "content/pages/index.json a84b988f3546",
    "content/pages/team.json 98b80c825716",
    "content/redirects.json e42f1587a1b0",
-   "content/site.de.json c3e067ed772f",
    "content/site.json 5ee0b481e5bd",
    "content/taxonomies/categories/culture.json 7a665f36be07",
    "content/taxonomies/categories/theatre.json 6cceebc7e57f",
    "content/taxonomies/tags/premiere.json 67a0ac2234ef",
+   "public/videos/used-1a2b3c4d.mp4 50158d1fa959",
    "src/assets/uploads/photo-1a2b3c4d.png c414cd0e204d",
    "src/assets/uploads/spare-1a2b3c4d.png c414cd0e204d",
    "src/content/journal/day-one.md befe8358333c"
@@ -2408,7 +2441,29 @@ GET /site
    "content/de/taxonomies/tags/premiere-de.json 6e867dafdf62",
    "content/notes/first.json 0835ec6c1f69",
    "content/pages/404.json 0a4194baf348",
-   "content/pages/contact.json f4a79c0348cc",
+   "content/pages/contact.json fd4f6e0464fe",
+   "content/pages/index.json a84b988f3546",
+   "content/pages/team.json 98b80c825716",
+   "content/redirects.json e42f1587a1b0",
+   "content/site.json 5ee0b481e5bd",
+   "content/taxonomies/categories/culture.json 7a665f36be07",
+   "content/taxonomies/categories/theatre.json 6cceebc7e57f",
+   "content/taxonomies/tags/premiere.json 67a0ac2234ef",
+   "src/assets/uploads/photo-1a2b3c4d.png c414cd0e204d",
+   "src/assets/uploads/spare-1a2b3c4d.png c414cd0e204d",
+   "src/content/journal/day-one.md befe8358333c"
+  ],
+  [
+   "bearminion/page-copied",
+   "content/blog/opening.json 0a28e398f814",
+   "content/de/pages/index.json 3c24200d79e7",
+   "content/de/pages/kontakt.json 175f9acc4a8a",
+   "content/de/pages/mannschaft.json ebe0b57db170",
+   "content/de/taxonomies/tags/premiere-de.json 6e867dafdf62",
+   "content/notes/first.json 0835ec6c1f69",
+   "content/pages/404.json 0a4194baf348",
+   "content/pages/contact.json 40f83af280cb",
+   "content/pages/copied.json fdbb8530ad58",
    "content/pages/index.json a84b988f3546",
    "content/pages/team.json 98b80c825716",
    "content/redirects.json e42f1587a1b0",
@@ -2926,25 +2981,25 @@ GET /site
    ]
   },
   {
-   "head": "bearminion/edits",
-   "title": "Edit page: contact",
-   "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/site.json\n- content/pages/contact.json\n\nLater saves from the editor are added to this pull request.",
-   "labels": [
-    "bearminion"
-   ]
-  },
-  {
-   "head": "bearminion/edits-de",
-   "title": "Edit content (de)",
-   "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/site.de.json\n\nLater saves from the editor are added to this pull request.",
-   "labels": [
-    "bearminion"
-   ]
-  },
-  {
    "head": "bearminion/site",
    "title": "Edit site",
    "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/site.json\n\nLater saves of the same entry are added to this pull request.",
+   "labels": [
+    "bearminion"
+   ]
+  },
+  {
+   "head": "bearminion/page-copied",
+   "title": "Edit page: copied",
+   "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/pages/copied.json\n- content/pages/copy.json (removed)\n\nLater saves of the same entry are added to this pull request.\n\nThe address changed: everything in `bearminion/page-copy` is in here too, so its pull request can be closed.",
+   "labels": [
+    "bearminion"
+   ]
+  },
+  {
+   "head": "bearminion/archive-tags",
+   "title": "Edit archive: tags",
+   "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/taxonomies/tags/_archive.json\n\nLater saves of the same entry are added to this pull request.",
    "labels": [
     "bearminion"
    ]
@@ -2977,14 +3032,6 @@ GET /site
    "head": "bearminion/term/categories/theatre",
    "title": "Edit term: categories/theatre",
    "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/taxonomies/categories/theatre.json\n\nLater saves of the same entry are added to this pull request.",
-   "labels": [
-    "bearminion"
-   ]
-  },
-  {
-   "head": "bearminion/archive-tags",
-   "title": "Edit archive: tags",
-   "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/taxonomies/tags/_archive.json\n\nLater saves of the same entry are added to this pull request.",
    "labels": [
     "bearminion"
    ]
@@ -3041,6 +3088,14 @@ GET /site
    "head": "bearminion/media",
    "title": "Edit images",
    "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/pages/index.json\n\nLater changes to images are added to this pull request.",
+   "labels": [
+    "bearminion"
+   ]
+  },
+  {
+   "head": "bearminion/edits",
+   "title": "Edit singles: about",
+   "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/de/singles/about.json\n\nLater saves from the editor are added to this pull request.",
    "labels": [
     "bearminion"
    ]

@@ -1121,6 +1121,30 @@ POST /versions/c000003/restore {"paths":["nope"]}
 POST /versions/abcdef1/restore {"nope":1}
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"nope\""}]}
+GET /versions/abcdef1/undo
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"no_undo","message":"Commits cannot be undone here: the store has no undo."}
+GET /versions/c000003/undo
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"no_undo","message":"Commits cannot be undone here: the store has no undo."}
+GET /versions/fffffff/undo
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"no_undo","message":"Commits cannot be undone here: the store has no undo."}
+GET /versions/nope/undo
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_sha","message":"Not a commit id."}
+POST /versions/c000003/undo {}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"no_undo","message":"Commits cannot be undone here: the store has no undo."}
+POST /versions/c000003/undo {"changes":["nope"],"fingerprint":"old"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"no_undo","message":"Commits cannot be undone here: the store has no undo."}
+POST /versions/fffffff/undo {"changes":["nope"],"fingerprint":"old"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"no_undo","message":"Commits cannot be undone here: the store has no undo."}
+POST /versions/abcdef1/undo {"changes":["nope"],"fingerprint":"old"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"no_undo","message":"Commits cannot be undone here: the store has no undo."}
 
 ## Methods, bodies and addresses
 PATCH /schema
@@ -1246,6 +1270,9 @@ PATCH /versions/abcdef1/file
 PATCH /versions/abcdef1/restore
   405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /versions/abcdef1/undo
+  405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, POST."}
 PATCH /status
   405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: GET."}
@@ -1423,6 +1450,12 @@ POST /versions/abcdef1/restore { not json
 POST /versions/abcdef1/restore x
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /versions/abcdef1/undo { not json
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"no_undo","message":"Commits cannot be undone here: the store has no undo."}
+POST /versions/abcdef1/undo x
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"no_undo","message":"Commits cannot be undone here: the store has no undo."}
 PUT /site {"name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   413 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"too_large","message":"JSON body exceeds 1MB."}

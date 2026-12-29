@@ -12,6 +12,7 @@ import {
   isSha,
   planRestore,
   restoreMessage,
+  type UndoSpace,
   type VersionCommit,
   VersionError,
   type VersionFile,
@@ -401,11 +402,15 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     return pulls.length > 0 ? 'closed' : 'none'
   }
 
-  /** One commit on the target's branch holding all of `changes`. Its sha, or undefined when nothing changed. */
+  /**
+   * One commit on the target's branch holding all of `changes`. Its sha, or undefined when nothing changed. `once` for
+   * changes worked out from the files as they were read: they are not written over a commit someone else made meanwhile.
+   */
   async function commitOn(
     target: Target,
     changes: readonly Change[],
     describe: (applied: readonly Change[]) => string,
+    once = false,
   ): Promise<string | undefined> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const name = await target.writeBranch()
@@ -465,7 +470,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
       }
       // Someone pushed between reading the branch and moving it. The commit above is unreachable now; start again once
       // from the new head. Changes are whole files, so this never merges two edits of the same file.
-      if (update.status === 422 && attempt === 0) continue
+      if (update.status === 422 && attempt === 0 && !once) continue
       if (update.status === 422) {
         throw new StoreError(409, 'branch_moved', 'The branch changed while saving. Reload the editor and try again.')
       }
@@ -527,12 +532,14 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
       'list pull requests',
     )
     const found: VersionCommit[] = []
-    for (const pull of pulls.filter((item) => item.head.ref.startsWith('bearminion/'))) {
+    const ours = pulls.filter((item) => item.head.ref.startsWith('bearminion/')).sort((a, b) => b.number - a.number)
+    for (const pull of ours) {
       const commits = await json<ApiCommit[]>(
         send('GET', `/repos/${repo}/pulls/${pull.number}/commits?per_page=100`),
         'list the commits of a pull request',
       )
-      for (const item of commits) found.push(toCommit(item, pull.head.ref))
+      // An entry that moved has its earlier commits on two branches. The newer one is where it is edited.
+      for (const item of commits) if (!found.some(({ sha }) => sha === item.sha)) found.push(toCommit(item, pull.head.ref))
     }
     return found.sort((a, b) => b.at.localeCompare(a.at))
   }
@@ -554,13 +561,46 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     return scopes.size === 1 && only ? only : 'edits'
   }
 
-  function versionsOn(targetFor: (scope: string) => Target): VersionsPort {
+  /** The bytes of a project file at `ref`. JSON comes from what is in memory, where the store keeps files there. */
+  async function bytesAt(file: string, ref: string): Promise<Uint8Array | undefined> {
+    if (options.perRequest && file.endsWith('.json')) {
+      const text = await readText(inRepo(file), ref)
+      return text === undefined ? undefined : new TextEncoder().encode(text)
+    }
+    const reply = await limited(() => fetchBytes(contentsRoute(inRepo(file), ref)))
+    if (reply.status === 404) return undefined
+    if (reply.status !== 200) throw failure({ status: reply.status, headers: new Headers(), text: reply.text }, `read ${file}`)
+    return reply.bytes
+  }
+
+  /** The place of an undo that reads and writes on `target`. */
+  function undoSpace(target: Target, pending?: UndoSpace['pending']): UndoSpace {
+    let ref: Promise<string> | undefined
+    return {
+      store: view(target),
+      async read(file) {
+        if (!isProjectPath(file)) return undefined
+        ref ??= target.readRef()
+        return bytesAt(file, await ref)
+      },
+      ...(pending ? { pending } : {}),
+      async write(changes, message) {
+        const created = await commitOn(
+          target,
+          changes.map((change) =>
+            'remove' in change ? { path: inRepo(change.path), remove: true } : { path: inRepo(change.path), bytes: change.bytes },
+          ),
+          () => message,
+          true,
+        )
+        return { ...(created ? { commit: created.slice(0, 7) } : {}), ...changeSummary(changes) }
+      },
+    }
+  }
+
+  function versionsOn(targetFor: (scope: string) => Target, undo: NonNullable<VersionsPort['undo']>): VersionsPort {
     async function read(sha: string, file: string): Promise<Uint8Array | undefined> {
-      if (!isSha(sha) || !isProjectPath(file)) return undefined
-      const reply = await fetchBytes(contentsRoute(inRepo(file), sha))
-      if (reply.status === 404) return undefined
-      if (reply.status !== 200) throw failure({ status: reply.status, headers: new Headers(), text: reply.text }, `read ${file}`)
-      return reply.bytes
+      return isSha(sha) && isProjectPath(file) ? bytesAt(file, sha) : undefined
     }
 
     async function get(sha: string, also?: readonly string[]) {
@@ -591,6 +631,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     return {
       read,
       get,
+      undo,
 
       async list({ cursor, limit, also }) {
         const base = await baseBranch()
@@ -773,7 +814,15 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     refs: async () => [await baseBranch()],
     writeBranch: baseBranch,
   }
-  if (!prMode) return { ...view(direct), versions: versionsOn(() => direct) }
+  if (!prMode) {
+    return {
+      ...view(direct),
+      versions: versionsOn(
+        () => direct,
+        async () => undoSpace(direct),
+      ),
+    }
+  }
 
   /** The branch of one entry's pull request: `bearminion/<scope>`, then `-2`, `-3` once earlier pull requests are closed. */
   async function activeBranch(scope: string): Promise<{ name: string; exists: boolean }> {
@@ -813,7 +862,12 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     return `Edit ${name}${locale ? ` (${locale})` : ''}`
   }
 
-  async function openPullRequest(scope: string, name: string, change: { written: string[]; removed: string[] }): Promise<void> {
+  async function openPullRequest(
+    scope: string,
+    name: string,
+    change: { written: string[]; removed: string[] },
+    movedFrom?: string,
+  ): Promise<void> {
     if ((await pullState(name)) === 'open') return
     const [head, collectionId, entrySlug] = scope.split(':')
     const kind =
@@ -837,7 +891,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
           : head === 'media' && !collectionId
             ? 'Later changes to images are added to this pull request.'
             : 'Later saves of the same entry are added to this pull request.'
-      }`,
+      }${movedFrom ? `\n\nThe address changed: everything in \`${movedFrom}\` is in here too, so its pull request can be closed.` : ''}`,
     }
     const reply = await send('POST', `/repos/${repo}/pulls`, {
       body: { title: text.title, head: name, base: await baseBranch(), body: text.body },
@@ -850,41 +904,59 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     await send('POST', `/repos/${repo}/issues/${number}/labels`, { body: { labels: [labelName] } })
   }
 
-  function scopeTarget(scope: string): Target {
+  /** Where a scope without a branch of its own starts: at the pending edits of `from`, when it has any, or the base. */
+  async function startOf(from: string | undefined): Promise<string> {
+    const before = from === undefined ? undefined : await activeBranch(from)
+    return before?.exists ? before.name : baseBranch()
+  }
+
+  /** Where an upload may be, seen from the branch `own`: there, in the uploads pull request, or merged. */
+  async function refsBeside(own: string): Promise<string[]> {
+    const uploads = await remembered('uploads branch', () => activeBranch('uploads'))
+    return [...new Set([own, ...(uploads.exists ? [uploads.name] : []), await baseBranch()])]
+  }
+
+  /** An open pull request, whatever it is about. */
+  const branchTarget = (name: string): Target => ({
+    readRef: async () => name,
+    refs: () => refsBeside(name),
+    writeBranch: async () => name,
+  })
+
+  /** A commit that waits on a pull request is undone there: nowhere else has it. Any other, where its entry is edited. */
+  async function undoIn({ scope, from, branch }: { scope: string; from?: string; branch?: string }): Promise<UndoSpace> {
+    const waits = branch?.startsWith('bearminion/') && (await branchHead(branch)) !== undefined && (await pullState(branch)) === 'open'
+    return undoSpace(waits && branch ? branchTarget(branch) : scopeTarget(scope, from), async (other) => (await activeBranch(other)).exists)
+  }
+
+  function scopeTarget(scope: string, from?: string): Target {
+    /** The branch this scope's own was started from, when that is another scope's. */
+    let movedFrom: string | undefined
     const readRef = (): Promise<string> =>
-      remembered(`ref ${scope}`, async () => {
+      remembered(`ref ${scope} ${from ?? ''}`, async () => {
         const active = await activeBranch(scope)
-        return active.exists ? active.name : baseBranch()
+        return active.exists ? active.name : startOf(from)
       })
     return {
       readRef,
-      refs: async () => {
-        const own = await readRef()
-        const refs = [own]
-        if (scope !== 'uploads') {
-          const uploads = await remembered('uploads branch', () => activeBranch('uploads'))
-          if (uploads.exists) refs.push(uploads.name)
-        }
-        const base = await baseBranch()
-        if (!refs.includes(base)) refs.push(base)
-        return refs
-      },
+      refs: async () => refsBeside(await readRef()),
       async writeBranch() {
         const active = await activeBranch(scope)
         if (active.exists) return active.name
-        const base = await baseBranch()
-        const sha = await branchHead(base)
-        if (sha === undefined) throw failure({ status: 404, headers: new Headers(), text: '' }, `read the branch "${base}"`)
+        const start = await startOf(from)
+        const sha = await branchHead(start)
+        if (sha === undefined) throw failure({ status: 404, headers: new Headers(), text: '' }, `read the branch "${start}"`)
+        if (start !== (await baseBranch())) movedFrom = start
         const created = await send('POST', `/repos/${repo}/git/refs`, { body: { ref: `refs/heads/${active.name}`, sha } })
         // 422: someone created it a moment ago. Use theirs.
         if (created.status !== 201 && created.status !== 422) throw failure(created, `create the branch "${active.name}"`)
         return active.name
       },
-      committed: (name, change) => openPullRequest(scope, name, change),
+      committed: (name, change) => openPullRequest(scope, name, change, movedFrom),
     }
   }
 
-  const scoped = (scope: string): ContentStore => view(scopeTarget(scope))
+  const scoped = (scope: string, from?: string): ContentStore => view(scopeTarget(scope, from))
   const base = view(direct)
   const edits = scoped('edits')
   const uploadScope = scoped('uploads')
@@ -900,6 +972,6 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     // An image uploaded in pull request mode lives on the uploads branch until it is merged, so look there as well.
     readAsset: uploadScope.readAsset,
     scoped,
-    versions: versionsOn(scopeTarget),
+    versions: versionsOn((scope) => scopeTarget(scope), undoIn),
   }
 }

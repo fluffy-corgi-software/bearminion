@@ -1,4 +1,5 @@
 import { isAssetPath } from './asset-paths.js'
+import type { ContentStore } from './store-core.js'
 
 /*
  * Version history from the repository: the commits that touched the content, the uploads and the videos, what each
@@ -40,8 +41,10 @@ export interface VersionPage {
   cursor?: string
   /** The published branch. */
   branch?: string
-  /** Restore makes a commit. False for a local project with `git` off, where it only writes the files. */
+  /** Restore and undo make a commit. False for a local project with `git` off, where they only write the files. */
   restoreCommits: boolean
+  /** Commits can be undone, part by part (`/versions/<sha>/undo`). The editor API sets it. */
+  undo?: true
 }
 
 export interface RestoreResult {
@@ -72,6 +75,27 @@ export interface VersionsPort {
    * they point at that are gone since, as one new commit.
    */
   restore(sha: string, options: { paths?: readonly string[]; also?: readonly string[] }): Promise<RestoreResult>
+  /**
+   * Where the undo of a commit is read and written. Optional: without it the History screen has no Undo button.
+   * `scope` is the pull-request scope of what the commit changed (`page:about`, or `edits` for several documents),
+   * `from` the one its entry has until the undo moves it, and `branch` the open pull request the commit is on. A store
+   * that keeps no edits apart has one place and needs none of them.
+   */
+  undo?(where: { scope: string; from?: string; branch?: string }): Promise<UndoSpace>
+}
+
+/** The files as they are where an undo goes, and the way to write them. */
+export interface UndoSpace {
+  /** The content there: an undo is checked against all of it before anything is written. */
+  store: ContentStore
+  /** The bytes of the project file `path`, or undefined when there is none. */
+  read(path: string): Promise<Uint8Array | undefined>
+  /** Those of `paths` with changes that are in no commit, which an undo would mix into its own. */
+  uncommitted?(paths: readonly string[]): Promise<string[]>
+  /** Whether what belongs to `scope` waits in a pull request of its own, so that it does not show here. */
+  pending?(scope: string): Promise<boolean>
+  /** Make all of `changes` in one commit, or only write the files where there are no commits. */
+  write(changes: readonly RestoreChange[], message: string): Promise<RestoreResult>
 }
 
 const SHA = /^[0-9a-f]{7,64}$/

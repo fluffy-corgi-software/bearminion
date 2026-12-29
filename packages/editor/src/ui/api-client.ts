@@ -12,7 +12,6 @@ import type {
   CreateEntryRequest,
   PageListItem,
   RedirectList,
-  RestoreResult,
   SiteStatus,
   SavedImageAlt,
   SaveImageAltRequest,
@@ -23,6 +22,9 @@ import type {
   ReplacedImage,
   UploadedImage,
   UploadedVideo,
+  UndoPlan,
+  UndoRequest,
+  UndoResult,
   VersionCommit,
   VersionFile,
   VersionPage,
@@ -284,6 +286,11 @@ export async function getVersionText(sha: string, path: string): Promise<string 
   }
 }
 
-/** Put the files of `sha` (all, or `paths`) back as they were there, as a new commit. */
-export const restoreVersion = (sha: string, paths?: readonly string[]) =>
-  request<RestoreResult>(`/versions/${segment(sha)}/restore`, sendJson('POST', paths ? { paths } : {}))
+/** A commit that waits on a pull request is undone in it, so its branch goes along. */
+const undoPath = ({ sha, branch }: Pick<VersionCommit, 'sha' | 'branch'>) =>
+  `/versions/${segment(sha)}/undo${branch === undefined ? '' : `?branch=${segment(branch)}`}`
+/** What `commit` changed, against the files as they are now. */
+export const getUndo = (commit: Pick<VersionCommit, 'sha' | 'branch'>) => request<UndoPlan>(undoPath(commit))
+/** Undo the picked changes of `commit`, in one new commit. */
+export const undoVersion = (commit: Pick<VersionCommit, 'sha' | 'branch'>, body: UndoRequest) =>
+  request<UndoResult>(undoPath(commit), sendJson('POST', body))

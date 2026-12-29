@@ -180,7 +180,8 @@ function entryFailure(error: unknown): Failure {
   throw error
 }
 
-async function validate(collection: Collection, source: string): Promise<FieldIssue[]> {
+/** What stops the file `source` from being an entry of the collection. */
+export async function sourceIssues(collection: Collection, source: string): Promise<FieldIssue[]> {
   const parts = splitEntry(source)
   const result = await collection.schema.safeParseAsync(hasFrontmatter(parts) ? readFields(parts.frontmatter) : {})
   if (result.success) return []
@@ -262,7 +263,7 @@ export async function updateEntry(store: ContentStore, collection: Collection, s
     }
 
     const next = joinEntry({ ...parts, head, frontmatter, tail, body })
-    const issues = await validate(collection, next)
+    const issues = await sourceIssues(collection, next)
     if (issues.length > 0) return fail(400, 'validation', 'The entry failed schema validation.', issues)
     if (next !== source) await store.apply([{ type: 'write', key, text: next }])
     return { ok: true, value: describe(collection, slug, next) }
@@ -292,7 +293,7 @@ export async function createEntry(store: ContentStore, collection: Collection, i
     }
     const body = (input.body ?? '').replace(/(?:\r?\n)+$/, '')
     const source = `---\n${frontmatter}---\n${body === '' ? '' : `\n${body}\n`}`
-    const issues = await validate(collection, source)
+    const issues = await sourceIssues(collection, source)
     if (issues.length > 0) return fail(400, 'validation', 'The entry failed schema validation.', issues)
     await store.apply([{ type: 'write', key, text: source }])
     return { ok: true, value: describe(collection, input.slug, source) }

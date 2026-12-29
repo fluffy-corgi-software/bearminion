@@ -367,6 +367,7 @@ const PATHS = [
   '/versions/abcdef1',
   '/versions/abcdef1/file',
   '/versions/abcdef1/restore',
+  '/versions/abcdef1/undo',
   '/status',
 ]
 /** Addresses close to a route that are none. */
@@ -926,6 +927,14 @@ async function script({ send, put }: World): Promise<string[]> {
     ['abcdef1', { nope: 1 }],
   ] as const)
     await step('POST', `/versions/${sha}/restore`, body)
+  for (const sha of ['abcdef1', 'c000003', 'fffffff', 'nope']) await step('GET', `/versions/${sha}/undo`)
+  for (const [sha, body] of [
+    ['c000003', {}],
+    ['c000003', { changes: ['nope'], fingerprint: 'old' }],
+    ['fffffff', { changes: ['nope'], fingerprint: 'old' }],
+    ['abcdef1', { changes: ['nope'], fingerprint: 'old' }],
+  ] as const)
+    await step('POST', `/versions/${sha}/undo`, body)
 
   title('Methods, bodies and addresses')
   for (const route of PATHS) await step('PATCH', route)

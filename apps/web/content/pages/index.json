@@ -7,7 +7,7 @@
       "props": {
         "badge": {
           "href": "https://github.com/fluffy-corgi-software/bearminion/releases",
-          "tag": "BearMinion 1.32",
+          "tag": "BearMinion 1.32.1",
           "text": "Section spacing: None, Half or Full"
         },
         "button": false,
@@ -168,14 +168,14 @@
             "title": "Menus, footer and SEO"
           },
           {
-            "description": "Every save is kept. Made a mess? Restore yesterday with one click.",
+            "description": "Every save is kept. Made a mess? Tick the changes you regret and undo just those. What you fixed since stays fixed.",
             "image": {
-              "alt": "Version history with a Restore button on each save",
+              "alt": "Choose what to undo: the changes of one save, each with a checkbox and its value now and after the undo",
               "fit": "cover",
               "position": "center",
               "src": "src/assets/uploads/editor-version-history.png"
             },
-            "title": "Undo, history, restore"
+            "title": "Undo, even last week"
           }
         ],
         "marks": [
@@ -421,6 +421,19 @@
         "releases": [
           {
             "items": [
+              "Undo what a save did, not what came after it. Tick the changes you regret, keep the rest, get one new commit.",
+              "Deleted a page last Tuesday? It comes back to its address, with its images, and the redirect steps aside.",
+              "In pull request mode a reload shows what you just saved, not what is still live. One pull request per page, as promised."
+            ],
+            "link": {
+              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1321",
+              "label": "Read more on GitHub"
+            },
+            "title": "Undo that undoes the right thing",
+            "version": "1.32.1"
+          },
+          {
+            "items": [
               "One command updates the starter files you never touched, and leaves the ones you did alone. Copying files by hand is over.",
               "New posts start with the sections you chose for them, not with a blank stare.",
               "Describe an image once, and its alt text comes along wherever you use it. Swap it everywhere in one commit, then delete the leftovers."
@@ -444,19 +457,6 @@
             },
             "title": "Posts you edit where they live",
             "version": "1.31"
-          },
-          {
-            "items": [
-              "A redirect to an address with a colon or brackets in it, say a Wikipedia page, no longer stops a deploy on Vercel. Run npx bearminion add redirects once more to get the fix.",
-              "A space, a quote or an invisible character in the new address is refused on the spot, before it can reach a build.",
-              "Type /pocałunek-łez and it is saved as /pocalunek-lez, the way your pages spell it. Links to other sites stay as typed."
-            ],
-            "link": {
-              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1301",
-              "label": "Read more on GitHub"
-            },
-            "title": "Redirects that survive a deploy",
-            "version": "1.30.1"
           }
         ]
       },

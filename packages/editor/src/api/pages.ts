@@ -279,13 +279,15 @@ export async function takenSlug(
   return null
 }
 
-function locked(operation: 'rename' | 'delete', type: MultiType): Response {
+export function lockedMessage(operation: 'rename' | 'delete', type: MultiType): string {
   const what = operation === 'rename' ? 'Renaming' : 'Deleting'
-  const message = isPages(type)
+  return isPages(type)
     ? `${what} pages is turned off for this site (pages.${operation} in the bearminion() options).`
     : `${what} entries is turned off for ${type.label} (${operation}: false in its type options).`
-  return problem(409, 'operation_locked', message)
 }
+
+const locked = (operation: 'rename' | 'delete', type: MultiType): Response =>
+  problem(409, 'operation_locked', lockedMessage(operation, type))
 
 /**
  * Deletes an entry. `redirect` (an address) sends visitors of the deleted one there, in the same write: one commit, so

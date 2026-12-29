@@ -5,7 +5,7 @@
   "ignore": [],
   "fixed": [["bearminion", "create-bearminion"]],
   "linked": [],
-  "format": "auto",
+  "format": false,
   "updateInternalDependencies": "patch",
   "privatePackages": { "version": false, "tag": false },
   "commit": false,

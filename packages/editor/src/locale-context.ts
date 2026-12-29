@@ -43,7 +43,8 @@ export function localeStore(store: ContentStore, code: string): ContentStore {
   }
   if (store.scoped) {
     const scoped = store.scoped.bind(store)
-    wrapped.scoped = (scope) => localeStore(scoped(localizeScope(scope, code)), code)
+    wrapped.scoped = (scope, from) =>
+      localeStore(scoped(localizeScope(scope, code), from === undefined ? undefined : localizeScope(from, code)), code)
   }
   return wrapped
 }
