@@ -28,10 +28,10 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@storybook-astro/framework": "^1.13.0",
-    "@storybook/builder-vite": "^10.6.2",
+    "@storybook-astro/framework": "^2.2.0",
+    "@storybook/builder-vite": "^11.1.2",
     "@types/node": "^22.20.8",
-    "storybook": "^10.6.2",
+    "storybook": "^11.1.2",
     "typescript": "~5.9.3"
   }
 }

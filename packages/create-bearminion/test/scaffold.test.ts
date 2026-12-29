@@ -46,6 +46,15 @@ describe('copyTemplate', () => {
     expect(files).toContain('content/site.json')
   })
 
+  it("leaves out Storybook's record of this repository, so a site gets its own", () => {
+    const from = path.join(work, 'storybook-ran-here')
+    const to = path.join(work, 'storybook-copied')
+    mkdirSync(path.join(from, '.storybook'), { recursive: true })
+    for (const file of ['package.json', '.storybook/main.ts', '.storybook/storybook.lock']) writeFileSync(path.join(from, file), '{}')
+    copyTemplate(from, to)
+    expect(walk(to).sort()).toEqual(['.storybook/main.ts', 'package.json'])
+  })
+
   it('asks for the bearminion version being released', () => {
     expect(() => assertTemplateRange(template, editorVersion)).not.toThrow()
     expect(() => assertTemplateRange(template, '9.9.9')).toThrow(/Expected "\^9\.9\.9"/)
