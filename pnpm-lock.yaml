@@ -265,8 +265,8 @@ importers:
         specifier: ^22.20.8
         version: 22.20.8
       tsdown:
-        specifier: 0.23.12
-        version: 0.23.12(@volar/typescript@2.4.36(typescript@5.9.3))(typescript@5.9.3)
+        specifier: 0.23.13
+        version: 0.23.13(@volar/typescript@2.4.36(typescript@5.9.3))(typescript@5.9.3)
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
@@ -329,8 +329,8 @@ importers:
         specifier: ^1.45.0
         version: 1.45.0
       tsdown:
-        specifier: 0.23.12
-        version: 0.23.12(@volar/typescript@2.4.36(typescript@5.9.3))(typescript@5.9.3)
+        specifier: 0.23.13
+        version: 0.23.13(@volar/typescript@2.4.36(typescript@5.9.3))(typescript@5.9.3)
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
@@ -3700,14 +3700,14 @@ packages:
     resolution: {integrity: sha512-JfJeIHke7y2egdGGgRAvpCwYFUsHlM2gPcrVOxFkznt/4uzQ7HFmvE63iFHVLBJNDuyDOQgijDK/tXH/f6Msjg==}
     engines: {node: '>=6.10'}
 
-  tsdown@0.23.12:
-    resolution: {integrity: sha512-WTzOcIIaQJtrJEgclNUz9pIzBrUZOtb5qjX+0cK+WibMETdwd5GybihvTJkWpqRwtRYB1E6vBs8jCCowKCMCIQ==}
+  tsdown@0.23.13:
+    resolution: {integrity: sha512-7xwZtXbEtvHYRJw72asmg1y3Z4Yv+4g6j6ASt4lfudkyHYOBAXno7AgXxVZZtDV1VP2AesKEKpBsi3UE3rUgrg==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
       '@arethetypeswrong/core': ^0.18.1
-      '@tsdown/css': 0.23.12
-      '@tsdown/exe': 0.23.12
+      '@tsdown/css': 0.23.13
+      '@tsdown/exe': 0.23.13
       '@vitejs/devtools': '*'
       publint: ^0.3.8
       tsx: '*'
@@ -7781,7 +7781,7 @@ snapshots:
 
   ts-dedent@2.3.0: {}
 
-  tsdown@0.23.12(@volar/typescript@2.4.36(typescript@5.9.3))(typescript@5.9.3):
+  tsdown@0.23.13(@volar/typescript@2.4.36(typescript@5.9.3))(typescript@5.9.3):
     dependencies:
       cac: 7.1.1
       defu: 6.1.7
