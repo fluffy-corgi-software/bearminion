@@ -34,3 +34,4 @@ Update every starter file with two commands, start new entries from a template, 
 
 - Duplicating, publishing or deleting in a list while the open page had unsaved edits made the browser ask "Reload site?" on `astro dev`. Nothing asks now, and the edits stay. When a file changes outside the editor, the editor asks in its own dialog, with Save, Cancel and Discard.
 - The "Add section" picker always opens whole. From the inspector it was cut off behind it, and low on the screen at the bottom.
+- In the SEO and cookie banner dialogs, text typed the moment they opened could land in the first field instead of the one you clicked.

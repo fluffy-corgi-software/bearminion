@@ -1528,8 +1528,27 @@ describe('editor overlay', () => {
     await untilQuiet(page)
     await openInspector(page)
     await page.getByRole('tab', { name: 'Page', exact: true }).click()
-    await page.getByRole('button', { name: 'Edit SEO' }).click()
+    const open = page.getByRole('button', { name: 'Edit SEO' })
     const dialog = page.getByRole('dialog', { name: 'Edit SEO' })
+    // A field reached the moment the dialog is there keeps the focus: the dialog's own first focus comes before that.
+    const kept = await open.evaluate(async (button) => {
+      const root = button.getRootNode() as ShadowRoot
+      const field = new Promise<HTMLTextAreaElement>((resolve) => {
+        const observer = new MutationObserver(() => {
+          const found = root.querySelector<HTMLTextAreaElement>('[data-seo="search"] textarea')
+          if (!found) return
+          observer.disconnect()
+          resolve(found)
+        })
+        observer.observe(root, { childList: true, subtree: true })
+      })
+      ;(button as HTMLButtonElement).click()
+      const description = await field
+      description.focus()
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      return root.activeElement === description
+    })
+    expect(kept).toBe(true)
     await dialog.locator('label', { hasText: 'Description' }).locator('textarea').fill('A custom description.')
     // The counter is rendered from the dialog's state, so it shows the edit has reached it before Apply copies the state.
     await dialog.getByText('21 / 160', { exact: true }).waitFor()
