@@ -195,7 +195,7 @@ A content listing, Media and the settings screens cover the page and the inspect
 **Pages** lists every page, the home and 404 pages and the site's singles. Every declared multi type has a listing of its own, with its entries and its listing page.
 
 - **New** asks for a title, a slug and the section the document starts from, then opens it. It starts as a draft unless you turn that off.
-- **Search** matches the title and the slug.
+- **Search** matches the title and the slug, with accents and case aside.
 - **All, Published, Draft, Unsaved** filter by status, each with a count. Unsaved is the document open on the page while it has unsaved changes. In a language other than the site's own, a single nobody has written there yet reads **Not translated**.
 - Click a column header to sort by it. The default is Last updated, newest first. The time is the file's, so it shows what changed on disk.
 - Hover a row for **Edit**, **Duplicate** (a draft copy called “… (copy)” at `<slug>-copy`), **View** (the page in a new tab) and **Delete**. Select rows with their checkboxes for a bar that acts on all of them: **Publish**, **Unpublish** and **Delete**. Publish and Unpublish write each selected file at once (the status, or the type's own `draft` field). They leave out what has no status to change (the 404 page, listing pages, a single that is not translated and, in the site's own language, the home page and singles) and the open document, whose status is changed on its Page tab. The home and 404 pages, singles and listing pages are never deleted, and a type that turns deleting off has no Delete at all. Deleting asks first and removes the file at once, not on the next save. The open document can be deleted too: the dialog says that its unsaved changes are lost, and the editor then opens the type's list page, or the home page. For published entries the same dialog has **Redirect the old address**, off until you tick it, to send its visitors to another page.
@@ -215,13 +215,15 @@ A term that pages or entries use is not deleted, and its key does not change: th
 
 #### Media
 
-![The Media screen: a grid of uploaded images, each with where it is used.](images/editor-media.webp)
+![The Media screen: a search, and a grid of uploaded images, each with where it is used.](images/editor-media.webp)
 
 Every uploaded image in `src/assets/uploads`, with where the saved content uses it ("Used on Home page › Hero") or "Not used". Pages and site settings of every language count, and so do taxonomy archive pages and terms; a use that is only in your unsaved edits is marked "not saved yet". **Upload**, or images dropped anywhere on the screen, adds them. The same rules as the [image picker](#images) apply.
 
 **Grid** or **List**: the list adds each file's size and when it changed (online, GitHub does not say when). The choice is kept in `localStorage` as `bearminion:media-view`. A large library is shown in parts, so its files are not all loaded at once: the grid starts with 40 images and **Load more** adds 40, with the number left on the button; the list has ten rows a page, like the [content listings](#content-listings). After an upload, the view goes to where the new image is.
 
-**One image.** Click a picture or its name for its window: the whole picture, its type, dimensions, size and date, its path with a Copy button, and every place that uses it with the alt text it has there. A place opens its page. The arrows, on screen or on the keyboard, go through the library; Escape closes the window. Replace everywhere and Delete are here too.
+**Search** looks for every word you type in the file name and in the library's alt texts, of every language, with accents and case aside: `lodz office` finds the picture described as "Our office in Łódź". The grid, the list, the arrows of an image's window and **Select all** then go through what was found. Typing clears the ticks, so **Delete selected** never takes an image you do not see, and an upload clears the search.
+
+**One image.** Click a picture or its name for its window: the whole picture, its type, dimensions, size and date, its path with a Copy button, and every place that uses it with the alt text it has there. A place opens its page. The arrows, on screen or on the keyboard, go through the images the screen lists; Escape closes the window. Replace everywhere and Delete are here too.
 
 **Alt text.** The window keeps an alt text for the image, one per language of the site. Picking the image anywhere fills it in, and it can be changed there: the right words depend on the place, so each place has its own copy. When some places have no alt text of their own, a tick (on by default) writes it there as well, with the library's in one commit or pull request. "No alt text of their own" means empty, the word "Image" that the editor wrote before 1.32, or the library's text from before you changed it; words written for one place are never replaced. Removing the text from the library leaves the pages as they are. The texts live in `content/media.json`, and `content/media.<code>.json` for another language. Only the editor reads them.
 
@@ -381,12 +383,12 @@ Every image field is the same control: sections, logo, OG images.
 
 Click the slot, or Change image, to open the picker. On the page, click an image slot (the image, its frame or an empty placeholder) to open the same picker over the page. The [Media](#media) screen shows the whole library.
 
-![The image picker with the Upload and Library tabs.](images/editor-image-picker.webp)
+![The image picker with the Upload and Library tabs, and a search over the library.](images/editor-image-picker.webp)
 
 - **Upload.** Drop a file or click to browse. New files go to `src/assets/uploads` and show in the library immediately.
   - **Size limit.** An image over the limit (5 MB by default, `maxImageBytes`) is refused in the browser before anything is uploaded, and the message gives its size and the limit.
   - **Conversion.** With `imageConvert` set in the `bearminion()` options, the editor scales a wide image down to `maxWidth` and saves it as WebP before it uploads, so a 12 MB phone photo arrives as a few hundred KB. Re-encoding also removes the photo's metadata, including the GPS position, and applies its rotation. A GIF is never converted, an image that would come out larger is kept as it is, and a browser that cannot encode WebP uploads the original. See [Integration](integration.md).
-- **Library.** Pick an upload, or delete one from disk after a confirm. It starts with 24 images, and **Load more** adds the next. An image that saved content still uses cannot be deleted, and the error names where it is used.
+- **Library.** Pick an upload, or delete one from disk after a confirm. **Search** finds images the way [Media](#media) does; Escape clears it first, and closes the picker after that. The tab starts with 24 images, and **Load more** adds the next. An image that saved content still uses cannot be deleted, and the error names where it is used.
 
 
 ### Videos
