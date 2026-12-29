@@ -12,8 +12,5 @@ export default {
 }
 
 export const Home = {
-  args: {
-    section: entry.section,
-    index: entry.index,
-  },
+  args: { section: entry.section, index: entry.index, motion: false },
 }
