@@ -182,8 +182,8 @@ importers:
         specifier: ^0.43.4
         version: 0.43.4(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(astro@7.5.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@5.9.3)
       '@fontsource-variable/bricolage-grotesque':
-        specifier: ^5.3.2
-        version: 5.3.2
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
@@ -210,8 +210,8 @@ importers:
         specifier: ^3.7.8
         version: 3.7.8
       '@fontsource-variable/bricolage-grotesque':
-        specifier: ^5.3.2
-        version: 5.3.2
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/instrument-serif':
         specifier: ^5.3.1
         version: 5.3.1
@@ -350,8 +350,8 @@ importers:
         specifier: ^3.7.8
         version: 3.7.8
       '@fontsource-variable/bricolage-grotesque':
-        specifier: ^5.3.2
-        version: 5.3.2
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/instrument-serif':
         specifier: ^5.3.1
         version: 5.3.1
@@ -1083,8 +1083,8 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.2':
     resolution: {integrity: sha512-SNI7EgUSiADqbqUzzMbj1ZeC/r2pa5eg3KyFOGAd3a7EsIA4qzjXQLp+ODWQtHVDKFCdGs4J3ovSJUqvKIK96g==}
 
-  '@fontsource-variable/bricolage-grotesque@5.3.2':
-    resolution: {integrity: sha512-Q4zdPkiFwxUc4xSvYU5fUrmBErcyiB/Il1ovE91Esz5GG/IzVHRK5GJsYmc/TINqlWnoM8UVqJkpjP7x2awYIQ==}
+  '@fontsource-variable/bricolage-grotesque@6.0.0':
+    resolution: {integrity: sha512-9A6haun74vEn924iMR46VtYZMO1wtHG3RLl6UK4g1Wd+1PP2ZIYzDz8do2VvQ75+12tywg4o8qHcCMIh9G4NIg==}
 
   '@fontsource/instrument-serif@5.3.1':
     resolution: {integrity: sha512-Z1xRLMeqGfl774ebhwMG7LeOjheQVb/y8vonL7stYirkT/tKA506JJr2Pa0gwHBaiYMMf6CN+cw9bpPhBKdhHQ==}
@@ -4876,7 +4876,7 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.2
 
-  '@fontsource-variable/bricolage-grotesque@5.3.2': {}
+  '@fontsource-variable/bricolage-grotesque@6.0.0': {}
 
   '@fontsource/instrument-serif@5.3.1': {}
 
