@@ -1,4 +1,4 @@
-import { compare, excerpt, excerpts, fieldLabel, fieldName, isRecord, leaves, rowLabel, siteArea } from './changes.js'
+import { compare, excerpt, excerpts, fieldLabel, fieldName, isRecord, leaves, rowLabel, settingWords, siteArea } from './changes.js'
 import { stableStringify } from './stable-json.js'
 
 /*
@@ -528,16 +528,20 @@ export function undoChanges(source: UndoSource): UndoChange[] {
   const [old, next] = [fieldsOf(before), fieldsOf(after)]
   for (const unit of changedUnits(old, next)) {
     const path = unitPath(unit)
-    const value = pick(holderOf(here?.value, unit.at), unit)
-    const target = pick(holderOf(old, unit.at), unit)
+    const [target, left, value] = [old, next, here?.value].map((document) => pick(holderOf(document, unit.at), unit))
     const { area, inner } = shape === 'site' || shape === 'overlay' ? siteArea(path) : { area: '', inner: path }
+    // A setting has a value where the file leaves it out: a page without a status is published.
+    const setting = settingWords(path, [target, left, value])
+    const [was, is, says] = setting?.words ?? []
+    if (setting && was === is) continue
     changes.push({
       id: `field/${path}`,
       kind: 'field',
-      label: rowLabel(area, unitName(inner)),
+      label: rowLabel(area, setting?.name ?? unitName(inner)),
       path: fieldLabel(path),
-      state: stateOf(target, pick(holderOf(next, unit.at), unit), value),
-      ...unitTexts(unit, value, target),
+      ...(setting
+        ? { state: stateOf(was, is, says), now: says, after: was }
+        : { state: stateOf(target, left, value), ...unitTexts(unit, value, target) }),
     })
   }
   if (shape === 'page') changes.push(...sectionChanges(source, here?.value))

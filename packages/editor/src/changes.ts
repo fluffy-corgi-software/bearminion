@@ -70,13 +70,54 @@ export function fieldLabel(path: string): string {
     .join(' › ')
 }
 
+/** A setting the editor has other words for than its file, which leaves it out while it is as usual. */
+interface Setting {
+  name: string
+  /** What it is when the file does not say. */
+  usual: string
+  /** The file's values in words. */
+  words: ReadonlyMap<string, string>
+}
+
+const setting = (name: string, usual: string, words: Record<string, string>): Setting => ({
+  name,
+  usual,
+  words: new Map(Object.entries(words)),
+})
+
+/** By their path in the file of a page or an entry, and in `site.json`. */
+const SETTINGS = new Map([
+  ['status', setting('status', 'published', { published: 'published', draft: 'draft' })],
+  // A content type's own draft switch, which the Page tab shows as the same Status.
+  ['fields.draft', setting('status', 'published', { false: 'published', true: 'draft' })],
+  ['seo.robots', setting('search engines', 'on', { true: 'on', false: 'off' })],
+  ['seo.sitemap', setting('sitemap', 'on', { true: 'on', false: 'off' })],
+])
+
+/**
+ * A setting by its name, with its values in words: "published" for a page whose file has no status. Null for any other
+ * field, and for one that only shares the path, which a value the setting does not know gives away.
+ */
+export function settingWords(path: string, values: readonly unknown[]): { name: string; words: string[] } | null {
+  const found = SETTINGS.get(path)
+  if (!found) return null
+  const words = values.map((value) => (value === undefined ? found.usual : found.words.get(String(value))))
+  return words.every((word) => word !== undefined) ? { name: found.name, words } : null
+}
+
+interface LeafChange {
+  path: string
+  kind: ChangeKind
+  /** A setting's name. Any other field is named by its path. */
+  name?: string
+  before?: string
+  after?: string
+}
+
 /** The leaves that differ, in the order the documents have them. */
-export function compare(
-  before: Map<string, string>,
-  after: Map<string, string>,
-): { path: string; kind: ChangeKind; before?: string; after?: string }[] {
+export function compare(before: Map<string, string>, after: Map<string, string>): LeafChange[] {
   const paths = [...new Set([...before.keys(), ...after.keys()])]
-  const result: { path: string; kind: ChangeKind; before?: string; after?: string }[] = []
+  const result: LeafChange[] = []
   for (const path of paths) {
     const a = before.get(path)
     const b = after.get(path)
@@ -88,10 +129,29 @@ export function compare(
   return result
 }
 
-function entry(area: string, path: string, change: { kind: ChangeKind; before?: string; after?: string }): ChangeEntry {
+/** A document's own fields: a page without its sections. Undefined for one that is not there. */
+const ownFields = (document: Json): Json => (isRecord(document) ? { ...document, sections: undefined } : undefined)
+
+/**
+ * The fields that differ between two versions of a document. A setting is told in words, and a version that leaves it
+ * out says what that means: "published → draft". Where there is only one version, only what that one has is told.
+ */
+function documentChanges(before: Json, after: Json): LeafChange[] {
+  const both = isRecord(before) && isRecord(after)
+  return compare(leaves(before ?? undefined), leaves(after ?? undefined)).flatMap((change): LeafChange[] => {
+    const found = settingWords(change.path, both ? [change.before, change.after] : [change.before ?? change.after])
+    if (!found) return [change]
+    const { name, words } = found
+    const [old, next] = words
+    if (!both) return [{ ...change, name, ...(change.before === undefined ? { after: old } : { before: old }) }]
+    return old === next ? [] : [{ path: change.path, kind: 'changed', name, before: old, after: next }]
+  })
+}
+
+function entry(area: string, path: string, change: LeafChange): ChangeEntry {
   return {
     area,
-    field: fieldLabel(path),
+    field: change.name ?? fieldLabel(path),
     kind: change.kind,
     ...(change.before === undefined ? {} : { before: shorten(change.before) }),
     ...(change.after === undefined ? {} : { after: shorten(change.after) }),
@@ -115,9 +175,7 @@ function sectionName(section: { type: string; anchor?: string }, labels: Record<
 /** Differences in a page file: its own fields, then each section. */
 export function describePageChanges(saved: Json, draft: Json, labels: Record<string, string> = {}): ChangeEntry[] {
   const entries: ChangeEntry[] = []
-  const savedRest = isRecord(saved) ? { ...saved, sections: undefined } : {}
-  const draftRest = isRecord(draft) ? { ...draft, sections: undefined } : {}
-  for (const change of compare(leaves(savedRest), leaves(draftRest))) {
+  for (const change of documentChanges(ownFields(saved), ownFields(draft))) {
     entries.push(entry('Page', change.path, change))
   }
 
@@ -153,7 +211,7 @@ export function describePageChanges(saved: Json, draft: Json, labels: Record<str
 
 /** Differences in `site.json`, grouped as Brand, Header, Footer, Design and Site. */
 export function describeSiteChanges(saved: Json, draft: Json): ChangeEntry[] {
-  return compare(leaves(saved ?? {}), leaves(draft ?? {})).map((change) => {
+  return documentChanges(saved, draft).map((change) => {
     // The area heading already says "Header", "Footer" or "Design", so the label starts below it.
     const { area, inner } = siteArea(change.path)
     return entry(area, inner, change)
@@ -311,7 +369,7 @@ export function rowLabel(area: string, name: string): string {
   return area ? `${area} · ${name}` : name.replace(/^./, (first) => first.toUpperCase())
 }
 
-function diffRow(area: string, rawPrefix: string, path: string, change: { kind: ChangeKind; before?: string; after?: string }): DiffRow {
+function diffRow(area: string, rawPrefix: string, path: string, change: LeafChange): DiffRow {
   const raw = fieldLabel(path)
   const { before, after } = change
   const values =
@@ -319,7 +377,7 @@ function diffRow(area: string, rawPrefix: string, path: string, change: { kind: 
       ? excerpts(before, after)
       : [before === undefined ? before : excerpt(before), after === undefined ? after : excerpt(after)]
   return {
-    label: rowLabel(area, fieldName(path)),
+    label: rowLabel(area, change.name ?? fieldName(path)),
     path: rawPrefix ? `${rawPrefix} › ${raw}` : raw,
     kind: change.kind,
     is: rowKind(path),
@@ -350,9 +408,7 @@ function summarize(diff: Omit<DocumentDiff, 'summary'>): string {
 /** What a version changed in a page file: sections added, removed or moved, and each changed value. */
 export function describePageDiff(before: Json, after: Json, labels: Record<string, string> = {}): DocumentDiff {
   const rows: DiffRow[] = []
-  const beforeRest = isRecord(before) ? { ...before, sections: undefined } : {}
-  const afterRest = isRecord(after) ? { ...after, sections: undefined } : {}
-  for (const change of compare(leaves(beforeRest), leaves(afterRest))) {
+  for (const change of documentChanges(ownFields(before), ownFields(after))) {
     if (change.path === 'schemaVersion') continue
     rows.push(diffRow('', '', change.path, change))
   }
@@ -391,7 +447,7 @@ export function siteArea(path: string): { area: string; inner: string } {
 
 /** What a version changed in `site.json`: each changed value, labelled by area (Brand, Header, Footer, Design). */
 export function describeSiteDiff(before: Json, after: Json): DocumentDiff {
-  const rows = compare(leaves(before ?? {}), leaves(after ?? {}))
+  const rows = documentChanges(before, after)
     .filter((change) => change.path !== 'schemaVersion')
     .map((change) => {
       const { area, inner } = siteArea(change.path)
