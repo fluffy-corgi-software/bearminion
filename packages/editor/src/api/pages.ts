@@ -16,6 +16,7 @@ import {
 } from '../content-types.js'
 import { createEntryBodySchema, type CreateEntryRequest } from '../create-entry.js'
 import { nextSectionId, type SectionDraft } from '../draft.js'
+import { hasDraftField, withDraft } from '../draft-status.js'
 import type { EditorContext } from '../editor-context.js'
 import type { SectionRegistry } from '../model.js'
 import { isSystemPage } from '../page.js'
@@ -414,19 +415,15 @@ function draftPage(
   const slug = readSlug(input.slug)
   if (slug === null) return { response: badSlug() }
   const seo = { title: input.title, description: '', noindex: false, nofollow: false }
-  const status = input.status === 'draft' ? { status: 'draft' as const } : {}
+  const ownField = type.fields !== null && hasDraftField(fieldDefinitions(type.fields))
+  // A draft is written the way its type keeps one. A copied entry brings its own fields, a published one's `draft: false` too.
+  const started = <TPage extends object>(page: TPage): TPage => (input.status === 'draft' ? withDraft(page, true, ownField) : page)
   // A new entry starts with something in each required field, so it can be created from a title alone and filled in
   // afterwards. What the body sends wins; the type's schema still has the last word.
   const fields = type.fields || input.fields ? { fields: { ...(type.fields ? starterFields(type.fields) : {}), ...input.fields } } : {}
   const allowed = (name: string): boolean => type.sections === null || type.sections.includes(name)
-  const drafted = (...definitions: SectionRegistry[string][]) => ({
-    slug,
-    title: input.title,
-    seo,
-    sections: startingSections(definitions),
-    ...status,
-    ...fields,
-  })
+  const drafted = (...definitions: SectionRegistry[string][]) =>
+    started({ slug, title: input.title, seo, sections: startingSections(definitions), ...fields })
 
   if (input.template === undefined) {
     // The names were checked against the registry when the content model loaded.
@@ -464,14 +461,13 @@ function draftPage(
     }
   }
   return {
-    page: {
+    page: started({
       slug,
       title: input.title,
-      ...status,
       seo,
       sections: structuredClone(source.page.sections),
       ...(input.fields === undefined && source.page.fields ? { fields: structuredClone(source.page.fields) } : fields),
-    },
+    }),
   }
 }
 

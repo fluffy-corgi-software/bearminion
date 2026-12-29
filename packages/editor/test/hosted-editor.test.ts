@@ -976,7 +976,7 @@ describe('a save in pull request mode', () => {
   })
 })
 
-describe('publishing a translation', () => {
+describe('drafts', () => {
   const seo = (title: string) => ({ title, description: '', noindex: false, nofollow: false })
   const document = (slug: string, extra: Record<string, unknown> = {}) => ({ slug, title: slug, seo: seo(slug), sections: [], ...extra })
   const model = {
@@ -988,7 +988,7 @@ describe('publishing a translation', () => {
   }
 
   it.each(['direct', 'pr'] as const)(
-    'puts the home page, a single and a post in the build of another language, in %s mode',
+    'a published translation of the home page, a single and a post is in the build of its language, in %s mode',
     async (mode) => {
       const { github, signIn, call, same } = world({ model, store: { mode } })
       github.push({
@@ -1056,6 +1056,19 @@ describe('publishing a translation', () => {
       expect(JSON.stringify(published)).not.toMatch(/"draft":true|"singles"/)
     },
   )
+
+  it.each(['direct', 'pr'] as const)('a copy of a published post is a draft, in %s mode', async (mode) => {
+    const { github, signIn, call, same } = world({ model, store: { mode } })
+    const post = document('opening', { fields: { date: '2026-12-01', draft: false } })
+    github.push({ 'content/blog/opening.json': stableStringify(post) })
+    const { session } = await signIn('tok-ann')
+    const body = { slug: 'opening-copy', title: 'Opening (copy)', template: 'opening', status: 'draft' }
+    const response = await call('POST', `${API_PREFIX}/types/blog/entries`, { cookie: session ?? '', headers: same, body })
+    expect(response.status).toBe(201)
+    const branch = mode === 'pr' ? 'bearminion/blog-opening-copy' : undefined
+    const copy = JSON.parse(github.text('content/blog/opening-copy.json', branch) ?? '{}') as Entry
+    expect([copy.status, copy.fields]).toEqual([undefined, { date: '2026-12-01', draft: true }])
+  })
 })
 
 describe('live preview', () => {

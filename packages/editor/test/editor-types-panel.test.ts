@@ -404,8 +404,31 @@ describe('the Pages tab on a site with content types', () => {
     expect(sent.find((call) => call.url === '/types/blog/entries')).toEqual({
       url: '/types/blog/entries',
       method: 'POST',
-      // Blog keeps its status in its own `draft` field, so "Start as a draft" (on by default) sets that field.
-      body: { slug: 'third-post', title: 'Third post', template: 'hero', fields: { draft: true } },
+      // "Start as a draft" is on by default. The server writes it the way the type keeps its drafts.
+      body: { slug: 'third-post', title: 'Third post', template: 'hero', status: 'draft' },
+    })
+  })
+
+  it('asks for every copy to be a draft, also in a type with a draft field of its own', async () => {
+    await open('/blog/first', { type: 'blog', kind: 'entry', slug: 'first', document: entry })
+    const duplicate = async (index: number, title: string) => {
+      const row = [...(container.querySelectorAll('.bm-listing')[index]?.querySelectorAll('.bm-tr') ?? [])].find(
+        (node) => node.querySelector('.bm-row-title')?.textContent === title,
+      )
+      ;[...(row?.querySelectorAll('button') ?? [])].find((button) => button.textContent?.trim() === 'Duplicate')?.click()
+      await vi.waitFor(() => expect(sent.at(-1)?.body).toMatchObject({ title: `${title} (copy)` }))
+      return sent.at(-1)
+    }
+    expect(await duplicate(1, 'Second')).toEqual({
+      url: '/types/blog/entries',
+      method: 'POST',
+      body: { slug: 'second-copy', title: 'Second (copy)', template: 'second', status: 'draft' },
+    })
+    expect((await duplicate(0, 'Contact'))?.body).toEqual({
+      slug: 'contact-copy',
+      title: 'Contact (copy)',
+      template: 'contact',
+      status: 'draft',
     })
   })
 })

@@ -74,8 +74,6 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
   const label = pagesType ? 'Pages' : (info?.label ?? type)
   const noun = pagesType ? 'page' : 'entry'
   const storage = pagesType ? 'content/pages/{slug}.json' : `content/${info?.id ?? type}/{slug}.json`
-  /** A type with its own `draft` field keeps the status there; the others store it as a page status. */
-  const draftField = !pagesType && hasDraftField(info?.fields)
   const canDelete = pagesType ? catalog.pageRules?.delete !== false : info?.delete !== false
   const ref = doc.ref.value
   const savedSlug = doc.savedSlug.value
@@ -139,7 +137,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
         slug,
         title: `${item.title} (copy)`,
         template: item.slug,
-        ...(draftField ? {} : { status: 'draft' as const }),
+        status: 'draft',
       })
       if (!result.ok) ui.toasts.error(`Could not duplicate ${item.title}.`, { lines: [result.message] })
     })
@@ -283,7 +281,6 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
             taken={taken}
             labels={templates}
             template={info?.template}
-            draftField={draftField}
             onNavigate={open}
           />
         </FormDialog>
