@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import type { Browser, Page } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -18,8 +19,15 @@ let browser: Browser
 beforeAll(async () => {
   site = copyStarter({
     label: 'locales-ui',
-    imports: "import { defineLocales } from 'bearminion'",
-    model: "  locales: defineLocales({ default: 'en', list: ['en', 'de'] }),",
+    imports: "import { defineLocales, defineTypes, multi, single } from 'bearminion'\nimport { z } from 'zod'",
+    model: [
+      "  locales: defineLocales({ default: 'en', list: ['en', 'de'] }),",
+      '  types: defineTypes({',
+      // The blog `add blog` makes: it keeps an entry's status in a field of its own.
+      '    blog: multi({ fields: z.object({ date: z.iso.date(), draft: z.boolean().default(false) }), listing: {} }),',
+      "    company: single({ path: '/company' }),",
+      '  }),',
+    ].join('\n'),
   })
   site.writeJson('content/site.json', { ...site.readJson('content/site.json'), lang: 'en' })
   const about = site.readJson('content/pages/about.json')
@@ -27,6 +35,11 @@ beforeAll(async () => {
   site.writeJson('content/de/pages/index.json', { ...site.readJson('content/pages/index.json'), title: 'Start' })
   site.writeJson('content/de/pages/uber-uns.json', { ...about, slug: 'uber-uns', title: 'Über uns', translation: 'about' })
   site.writeJson('content/de/pages/nur-deutsch.json', { ...about, slug: 'nur-deutsch', title: 'Nur Deutsch' })
+  site.writeJson('content/singles/company.json', { ...about, slug: 'company', title: 'Company' })
+  const post = { ...about, fields: { date: '2026-12-01', draft: false } }
+  site.writeJson('content/blog/opening.json', { ...post, slug: 'opening', title: 'Opening' })
+  // A translation as releases before made it: a status the blog's own field did not change.
+  site.writeJson('content/de/blog/premiere.json', { ...post, slug: 'premiere', title: 'Premiere', status: 'draft' })
   server = await startDevServer({
     port,
     root: site.root,
@@ -137,6 +150,110 @@ describe('locales in the editor UI', () => {
     expect(site.readJson('content/de/pages/kontakt.json')).toMatchObject({ status: 'draft', title: 'Kontakt' })
     await next.close()
   }, 60_000)
+
+  const shot = async (page: Page, name: string) => {
+    if (process.env.BEARMINION_E2E_SHOTS) await page.screenshot({ path: path.join(process.env.BEARMINION_E2E_SHOTS, name) })
+  }
+  const status = (page: Page, name: 'Published' | 'Draft') =>
+    page.getByRole('radiogroup', { name: 'Status' }).getByRole('radio', { name, exact: true })
+  /** The two marks a file can have: its `status`, and the blog's own field. */
+  const marks = (file: string) => {
+    const document = site.readJson(file) as { status?: string; fields?: { draft?: boolean } }
+    return [document.status, document.fields?.draft]
+  }
+  /** The status a list shows for a document, and the bar that changes the ones ticked. */
+  const listed = (page: Page, screen: 'Pages' | 'Blog') => {
+    const list = page.locator('.bm-listing').first()
+    return {
+      open: () => nav(page).getByRole('button', { name: screen, exact: true }).click(),
+      status: (title: string) =>
+        list
+          .getByRole('row', { name: `Select ${title}` })
+          .locator('.bm-status')
+          .innerText(),
+      act: async (titles: string[], action: 'Publish' | 'Unpublish') => {
+        for (const title of titles) await list.getByRole('checkbox', { name: `Select ${title}`, exact: true }).check()
+        await list.getByRole('region', { name: 'Selection' }).getByRole('button', { name: action, exact: true }).click()
+      },
+    }
+  }
+
+  it('publishes the home page and a single of another language, on the Page tab and from the list', async () => {
+    const [home, company] = ['content/de/pages/index.json', 'content/de/singles/company.json']
+    // As `add locale` leaves the home page.
+    site.writeJson(home, { ...site.readJson(home), status: 'draft' })
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await openClean(page, origin, '/de')
+    await pageTab(page)
+    expect(await status(page, 'Draft').getAttribute('aria-checked')).toBe('true')
+    await shot(page, 'locale-home-draft.png')
+    await status(page, 'Published').click()
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => marks(home)).toEqual([undefined, undefined])
+    // In the site's own language the home page is always published.
+    await openClean(page, origin, '/')
+    await pageTab(page)
+    expect(await page.getByRole('radiogroup', { name: 'Status' }).count()).toBe(0)
+
+    await openClean(page, origin, '/de/uber-uns')
+    const pages = listed(page, 'Pages')
+    await pages.open()
+    await expect.poll(() => pages.status('Start')).toBe('Published')
+    expect(await pages.status('Company')).toBe('Not translated')
+    await shot(page, 'locale-list.png')
+    // Nothing is written there yet, so there is nothing to unpublish: only the home page changes.
+    await pages.act(['Start', 'Company'], 'Unpublish')
+    await expect.poll(() => pages.status('Start')).toBe('Draft')
+    expect(marks(home)).toEqual(['draft', undefined])
+    expect(fs.existsSync(path.join(site.root, company))).toBe(false)
+
+    await openClean(page, origin, '/company')
+    const row = (await pageTab(page)).locator('[data-locale="de"]')
+    await row.getByRole('button', { name: 'Add translation' }).click()
+    await page.locator('[data-add-translation="de"]').getByRole('button', { name: 'Create draft' }).click()
+    await page.waitForURL(`${origin}/de/company`)
+    await expect.poll(() => status(page, 'Draft').getAttribute('aria-checked')).toBe('true')
+    await openClean(page, origin, '/de/uber-uns')
+    await pages.open()
+    await expect.poll(() => pages.status('Company')).toBe('Draft')
+    await pages.act(['Start', 'Company'], 'Publish')
+    await expect.poll(() => pages.status('Company')).toBe('Published')
+    expect([await pages.status('Start'), marks(home), marks(company)]).toEqual([
+      'Published',
+      [undefined, undefined],
+      [undefined, undefined],
+    ])
+    await page.close()
+  }, 120_000)
+
+  it('publishes a translated post with one change, also one an earlier release made', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await openClean(page, origin, '/blog/opening')
+    const row = (await pageTab(page)).locator('[data-locale="de"]')
+    await row.getByRole('button', { name: 'Add translation' }).click()
+    const form = page.locator('[data-add-translation="de"]')
+    await form.getByRole('textbox', { name: 'Title' }).fill('Eröffnung')
+    await form.getByRole('button', { name: 'Create draft' }).click()
+    await page.waitForURL(`${origin}/de/blog/eroffnung`)
+    const translation = 'content/de/blog/eroffnung.json'
+    expect(marks(translation)).toEqual([undefined, true])
+    await expect.poll(() => status(page, 'Draft').getAttribute('aria-checked')).toBe('true')
+    await status(page, 'Published').click()
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => marks(translation)).toEqual([undefined, false])
+
+    const premiere = 'content/de/blog/premiere.json'
+    expect(marks(premiere)).toEqual(['draft', false])
+    await openClean(page, origin, '/de/uber-uns')
+    const blog = listed(page, 'Blog')
+    await blog.open()
+    await expect.poll(() => blog.status('Premiere')).toBe('Draft')
+    expect(await blog.status('Eröffnung')).toBe('Published')
+    await blog.act(['Premiere'], 'Publish')
+    await expect.poll(() => blog.status('Premiere')).toBe('Published')
+    expect(marks(premiere)).toEqual([undefined, false])
+    await page.close()
+  }, 120_000)
 
   it('keeps an alt text per language for one image, and gives each page the one of its language', async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })

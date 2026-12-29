@@ -179,7 +179,8 @@ export function relativeTime(iso: string | undefined, now: number = Date.now()):
 
 // ---------- content listings ----------
 
-export type RowStatus = 'published' | 'draft' | 'unsaved'
+/** `missing`: a single nobody has written in the language being edited, so there is nothing to publish yet. */
+export type RowStatus = 'published' | 'draft' | 'unsaved' | 'missing'
 
 export interface ListingRow {
   slug: string
@@ -200,7 +201,7 @@ export interface ListingRow {
   fixed?: boolean
 }
 
-export type ListingFilter = 'all' | RowStatus
+export type ListingFilter = 'all' | Exclude<RowStatus, 'missing'>
 export type ListingSortKey = 'title' | 'path' | 'status' | 'indexed' | 'updatedAt'
 export interface ListingSort {
   key: ListingSortKey
@@ -217,7 +218,7 @@ export function canDeleteRow(row: ListingRow): boolean {
 
 export function statusCounts(rows: readonly ListingRow[]): Record<ListingFilter, number> {
   const counts: Record<ListingFilter, number> = { all: rows.length, published: 0, draft: 0, unsaved: 0 }
-  for (const row of rows) counts[row.status] += 1
+  for (const row of rows) if (row.status !== 'missing') counts[row.status] += 1
   return counts
 }
 
@@ -237,7 +238,7 @@ export function filterRows<T extends ListingRow>(rows: readonly T[], query: stri
   )
 }
 
-const STATUS_ORDER: Record<RowStatus, number> = { unsaved: 0, draft: 1, published: 2 }
+const STATUS_ORDER: Record<RowStatus, number> = { unsaved: 0, draft: 1, missing: 2, published: 3 }
 
 /** A stable sort: rows that compare equal keep their order. A row with no update time sorts last either way. */
 export function sortRows<T extends ListingRow>(rows: readonly T[], sort: ListingSort, locale = 'en'): T[] {

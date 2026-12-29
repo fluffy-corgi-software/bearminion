@@ -161,7 +161,8 @@ Buttons and labels the theme draws itself (Skip to content, Previous, Next, Back
 ## What gets published
 
 - A draft page is left out of the build in every language, as before.
-- A language whose home page is a draft is not published, and the switcher does not offer it.
+- The home page of a language opens it to visitors. While it is a draft, `/de/` is not built and the switcher does not offer German. German pages that are published themselves are built all the same, so publish the home page first or keep the others as drafts until then.
+- A single is published in another language once it is written there and its status is Published.
 - A content type's listing page appears in another language once that language has an entry of the type, or its own listing page.
 - The 404 page is the site's own language's: a static host serves one. The German 404 file is kept for later.
 

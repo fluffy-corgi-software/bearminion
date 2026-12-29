@@ -1,9 +1,10 @@
 import { z } from 'zod'
-import type { ListMeta } from '../api-types.js'
+import type { ListMeta, UnpublishedSingles } from '../api-types.js'
 import { fieldDefinitions } from '../collections.js'
 import {
   type ContentType,
   createEntrySchema,
+  type Entry,
   entryKey,
   entryPath,
   HOME_SLUG,
@@ -25,7 +26,7 @@ import { isDraft } from '../routing.js'
 import { fieldIssues } from '../validate.js'
 import { badSlug, json, problem, readJsonBody, validation } from './body.js'
 import { at, contextIn, entryRoute, isPages, noun, rootOf, scoped, taxonomiesOf, typesOf } from './context.js'
-import { addedOrphans, entriesIn, loadStoredPages, missingAssets, type StoredPage, writeDocuments } from './documents.js'
+import { addedOrphans, entriesIn, loadStoredPages, missingAssets, readStoredJson, type StoredPage, writeDocuments } from './documents.js'
 import { movedRedirects, publishedAddresses, readRedirects, redirectWrites } from './redirects.js'
 import { siteLang } from './site.js'
 import { entryTermIssues } from './taxonomies.js'
@@ -125,11 +126,27 @@ async function entryTranslations(
     )
 }
 
+/** The declared singles a build leaves out in the language the request edits: see {@link UnpublishedSingles}. */
+async function unpublishedSingles(context: EditorContext): Promise<UnpublishedSingles> {
+  if (context.locale === undefined) return {}
+  const declared = typesOf(context).singles.filter((type) => !type.builtIn)
+  const states = await Promise.all(
+    declared.map(async (type): Promise<[string, 'draft' | 'missing'][]> => {
+      const unreadable: string[] = []
+      const stored = await readStoredJson(context, type.key, 'page', unreadable, type.id)
+      if (stored === undefined) return unreadable.length === 0 ? [[type.id, 'missing']] : []
+      return isDraft(stored as Entry) ? [[type.id, 'draft']] : []
+    }),
+  )
+  return Object.fromEntries(states.flat())
+}
+
 export async function getPages(context: EditorContext): Promise<Response> {
   const loaded = await loadStoredPages(context)
   if (loaded.response) return loaded.response
   const linked = await entryTranslations(context, typesOf(context).pages)
   if (linked instanceof Response) return linked
+  const singles = await unpublishedSingles(context)
   return json(200, {
     pages: await Promise.all(
       loaded.pages.map(async (entry) => ({
@@ -145,6 +162,7 @@ export async function getPages(context: EditorContext): Promise<Response> {
         ...(await listMeta(context, entry)),
       })),
     ),
+    ...(Object.keys(singles).length > 0 ? { singles } : {}),
   })
 }
 

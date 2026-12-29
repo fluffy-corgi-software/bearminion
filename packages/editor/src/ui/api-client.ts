@@ -19,6 +19,7 @@ import type {
   SaveResponse,
   SitePreview,
   TranslationsInfo,
+  UnpublishedSingles,
   ReplacedImage,
   UploadedImage,
   UploadedVideo,
@@ -99,7 +100,7 @@ const segment = encodeURIComponent
 
 export const getCatalog = () => request<Catalog>('/schema')
 export const getSite = () => request<SiteDraft>('/site')
-export const getPages = () => request<{ pages: PageListItem[] }>('/pages')
+export const getPages = () => request<{ pages: PageListItem[]; singles?: UnpublishedSingles }>('/pages')
 /** The document the address shows, and of which content type it is. A listing page's document has no slug. */
 export const getDocumentAt = (pathname: string) => request<DocumentAt<PageDraft>>(`/document?path=${segment(pathname)}`)
 export const getTypes = () => request<{ types: ContentTypeInfo[] }>('/types')
@@ -111,6 +112,9 @@ export const createEntry = (type: string, body: CreateEntryRequest) => request<P
 export const getEntry = (type: string, slug: string) => request<PageDraft>(`${entriesPath(type)}/${segment(slug)}`)
 export const putEntry = (type: string, slug: string, page: PageDraft) =>
   request<PageDraft>(`${entriesPath(type)}/${segment(slug)}`, sendJson('PUT', page))
+/** The same for the one document of a single. */
+export const getSingle = (type: string) => request<PageDraft>(`/types/${segment(type)}/document`)
+export const putSingle = (type: string, page: PageDraft) => request<PageDraft>(`/types/${segment(type)}/document`, sendJson('PUT', page))
 /** Delete an entry; with `redirect`, its address leads there from then on. */
 export const deleteEntry = (type: string, slug: string, redirect?: string) =>
   request<{ deleted: true; slug: string }>(

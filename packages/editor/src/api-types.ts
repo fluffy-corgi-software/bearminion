@@ -50,6 +50,12 @@ export interface PageListItem extends ListMeta {
   translations?: Record<string, string | null>
 }
 
+/**
+ * `singles` in `GET /pages`, in another language than the site's own: the declared singles that are not published there,
+ * by type id. `missing`: nobody has written it in that language yet. In the site's own language each is published.
+ */
+export type UnpublishedSingles = Record<string, 'draft' | 'missing'>
+
 /** One type in `GET /types`. */
 export interface ContentTypeInfo {
   id: string

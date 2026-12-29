@@ -4576,6 +4576,7 @@ tbody .bm-tr-on:hover {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
 }
 .bm-status .bm-dot {
   width: 6px;
@@ -4588,11 +4589,13 @@ tbody .bm-tr-on:hover {
 .bm-status-published .bm-dot {
   background: oklch(0.55 0.14 145);
 }
-.bm-status-draft {
+.bm-status-draft,
+.bm-status-missing {
   background: var(--bm-fill);
   color: var(--bm-help);
 }
-.bm-status-draft .bm-dot {
+.bm-status-draft .bm-dot,
+.bm-status-missing .bm-dot {
   background: oklch(0.65 0.01 255);
 }
 .bm-status-unsaved {
@@ -6723,6 +6726,10 @@ tbody .bm-tr-on:hover {
 
 .bm-table-langs {
   min-width: 1056px;
+}
+/* Room for "Not translated", which only a site in several languages has. */
+.bm-table-langs .bm-col-status {
+  width: 152px;
 }
 .bm-td-slug {
   overflow: hidden;

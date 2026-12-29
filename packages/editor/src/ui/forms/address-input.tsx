@@ -46,7 +46,7 @@ export function AddressInput({
   const [typed, setTyped] = useState(false)
   const [active, setActive] = useState(-1)
   const options = pages
-    .filter((item) => !item.draft && !item.system && !except.includes(item))
+    .filter((item) => !item.draft && !item.missing && !item.system && !except.includes(item))
     .map((item) => ({ title: item.title, path: publicPath(documentHref(item)) }))
   const needle = typed ? fold(value.trim()) : ''
   const matches = options.filter((option) => fold(`${option.title} ${option.path}`).includes(needle))
