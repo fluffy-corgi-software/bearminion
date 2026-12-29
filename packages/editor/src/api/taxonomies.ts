@@ -108,7 +108,7 @@ export async function readTerms(context: EditorContext, taxonomy: Taxonomy): Pro
  * types that bind the taxonomy, and any other type whose documents still name it, so an unbound taxonomy's terms are
  * not deleted from under entries that keep them.
  */
-async function termUses(context: EditorContext, taxonomy: Taxonomy): Promise<Map<string, TermUse[]> | Response> {
+export async function termUses(context: EditorContext, taxonomy: Taxonomy): Promise<Map<string, TermUse[]> | Response> {
   const uses = new Map<string, TermUse[]>()
   for (const type of typesOf(context).multi) {
     const loaded = await loadStoredPages(context, { allowMissing: true }, type)
@@ -125,10 +125,10 @@ async function termUses(context: EditorContext, taxonomy: Taxonomy): Promise<Map
 }
 
 /** A store that keeps each entry's edits on its own branch (pull-request mode) cannot see terms used by open pull requests. */
-const pendingUsesHidden = (context: EditorContext): boolean => context.store.scoped !== undefined
+export const pendingUsesHidden = (context: EditorContext): boolean => context.store.scoped !== undefined
 
 /** `hidden`: the store keeps edits in pull requests, whose uses of the term were not counted. */
-function inUse(slug: string, operation: 'delete' | 'rename' | 'move', uses: readonly TermUse[], hidden: boolean): Response {
+export function inUse(slug: string, operation: 'delete' | 'rename' | 'move', uses: readonly TermUse[], hidden: boolean): Response {
   const verb = operation === 'delete' ? 'deleted' : operation === 'rename' ? 'renamed' : 'moved under another parent'
   const count = uses.length === 1 ? '1 entry uses it' : `${uses.length} entries use it`
   // Moving changes the archive address of the term and of the terms under it, so their entries count too.
@@ -144,7 +144,7 @@ function inUse(slug: string, operation: 'delete' | 'rename' | 'move', uses: read
 }
 
 /** Why `term` cannot be stored among `others` (the taxonomy's other terms), as field issues: parent and translation key. */
-function termConflicts(taxonomy: Taxonomy, term: Term, others: readonly Term[]): FieldIssue[] {
+export function termConflicts(taxonomy: Taxonomy, term: Term, others: readonly Term[]): FieldIssue[] {
   const issues: FieldIssue[] = []
   if (term.translation !== undefined) {
     const holder = others.find((other) => other.translation === term.translation)
@@ -324,7 +324,7 @@ async function putTerm(request: Request, context: EditorContext, taxonomy: Taxon
 }
 
 /** `slug` and every term below it. */
-function subtree(terms: readonly Term[], slug: string): Set<string> {
+export function subtree(terms: readonly Term[], slug: string): Set<string> {
   const below = new Set([slug])
   for (let grew = true; grew; ) {
     grew = false

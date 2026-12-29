@@ -1,4 +1,6 @@
 import type { CreateEntryRequest } from './create-entry.js'
+import type { UndoChange } from './undo-plan.js'
+import type { RestoreResult, VersionCommit } from './versions-types.js'
 
 /**
  * Request and response bodies of the dev editor API (`/__bearminion/api`). The server handlers and the
@@ -18,6 +20,8 @@ export interface ApiIssue {
   message: string
   /** Present on `POST /save`, which validates the page and the site together. */
   file?: 'page' | 'site'
+  /** Present on an undo: the path of the file. */
+  document?: string
 }
 
 /** `GET /pages`. */
@@ -270,6 +274,40 @@ export interface UploadedVideo {
 }
 
 export type { RestoreResult, VersionCommit, VersionFile, VersionPage } from './versions-types.js'
+export type { UndoChange, UndoState } from './undo-plan.js'
+
+/** One file of a commit, with what the commit changed in it. */
+export interface UndoFile {
+  path: string
+  /** The commit moved the document from here. */
+  from?: string
+  /** As in `VersionFile`. */
+  key?: string
+  asset?: true
+  /** The document's title. */
+  title?: string
+  changes: UndoChange[]
+}
+
+/** `GET /versions/<sha>/undo`: each change of the commit against the files as they are now. */
+export interface UndoPlan {
+  commit: VersionCommit
+  files: UndoFile[]
+  /** Sent back with the picked changes: the undo is refused when one of the files changed in between. */
+  fingerprint: string
+}
+
+/** `POST /versions/<sha>/undo`. */
+export interface UndoRequest {
+  /** Ids of the changes to undo. */
+  changes: string[]
+  fingerprint: string
+}
+
+export interface UndoResult extends RestoreResult {
+  /** How many changes were undone. */
+  changes: number
+}
 export type { SectionState, SiteFilesStatus, SiteStatus, StatusSection } from './site-status.js'
 
 /** `POST /save`. At least one of `page` and `site`. */

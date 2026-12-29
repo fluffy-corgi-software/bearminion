@@ -66,7 +66,12 @@ export async function readStoredJson(
   return undefined
 }
 
-/** Write documents in the layout every file uses (sorted keys, two spaces, trailing newline). */
+/** A document as its file holds it: sorted keys, two spaces, a trailing newline, and its version where it has one. */
+export function documentText(context: EditorContext, key: string, value: unknown): string {
+  return stableStringify(UNVERSIONED_KEY.test(key) ? value : context.migrator.stamp(value as object))
+}
+
+/** Write documents in the layout every file uses, and remove others, as one change. */
 export async function writeDocuments(
   context: EditorContext,
   documents: readonly (readonly [key: string, value: unknown])[],
@@ -76,7 +81,7 @@ export async function writeDocuments(
     ...documents.map(([key, value]) => ({
       type: 'write' as const,
       key,
-      text: stableStringify(UNVERSIONED_KEY.test(key) ? value : context.migrator.stamp(value as object)),
+      text: documentText(context, key, value),
     })),
     ...removals.map((key) => ({ type: 'remove' as const, key })),
   ])

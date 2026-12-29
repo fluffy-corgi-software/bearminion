@@ -476,11 +476,26 @@ function wholeChange(source: UndoSource): UndoChange {
   }
 }
 
+/** A file taken whole that got another name. It goes back as it was, while it is as the commit left it. */
+function movedFile({ before, after, now, nowFrom, path, from = path, address = (value) => value }: UndoSource): UndoChange {
+  const back = now === undefined && same(nowFrom, before)
+  const ready = same(now, after) && nowFrom === undefined
+  return {
+    id: FILE,
+    kind: 'file',
+    label: 'Moved',
+    ...(back || ready ? { state: back ? 'undone' : 'ready' } : { state: 'blocked', reason: 'This file was changed since.' }),
+    now: address(back ? from : path),
+    after: address(from),
+  }
+}
+
 /** Each part of the file that the commit changed, and what undoing it would do to the file as it is now. */
 export function undoChanges(source: UndoSource): UndoChange[] {
   const { shape, before, after } = source
   if (shape === 'redirects' || shape === 'media') return rowChanges(shape, source)
   if (shape === 'file') {
+    if (source.from !== undefined) return [movedFile(source)]
     if (same(before, after)) return []
     const state = stateOf(before, after, source.now)
     const made = before === undefined
@@ -539,6 +554,7 @@ export function undoFile(source: UndoSource, picked: ReadonlySet<string>): Undon
     const value = undoRows(shape, source, picked)
     return before === undefined && rowsOf(shape, value).size === 0 ? { remove: path } : { write: { path, value } }
   }
+  if (picked.has(FILE) && source.from !== undefined) return { write: { path: source.from, value: before }, remove: path }
   if (picked.has(FILE) || picked.has(PAGE)) return before === undefined ? { remove: path } : { write: { path, value: before } }
   const here = placeNow(source)
   if (!here) return {}

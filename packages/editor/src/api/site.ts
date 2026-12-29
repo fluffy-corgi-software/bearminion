@@ -196,7 +196,7 @@ export async function siteLang(context: EditorContext): Promise<string> {
   }
 }
 
-async function readSite(context: EditorContext): Promise<Site> {
+export async function readSite(context: EditorContext): Promise<Site> {
   if (context.locale !== undefined && context.defaultContext) return readLocaleSite(context, context.locale)
   const raw = await context.store.read(SITE_KEY)
   if (raw === undefined) {

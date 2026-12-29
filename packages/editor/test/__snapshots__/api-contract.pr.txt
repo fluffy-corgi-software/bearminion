@@ -1066,7 +1066,7 @@ POST /git/commit {}
   {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"message","message":"Invalid input: expected string, received undefined"}]}
 GET /versions
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  <10269 characters 8bb4b9b8c45c> commits branch restoreCommits
+  <10283 characters 60900cc4ec6b> commits branch restoreCommits undo
 GET /versions?cursor=bad
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"versions_invalid","message":"Not a history cursor."}
@@ -1141,6 +1141,30 @@ POST /versions/c000003/restore {"paths":["nope"]}
 POST /versions/abcdef1/restore {"nope":1}
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"nope\""}]}
+GET /versions/abcdef1/undo
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no such commit."}
+GET /versions/c000003/undo
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"commit":{"sha":"c000003","short":"c000003","message":"Update content/de/singles/about.json","author":"Bot","at":"2026-01-01T00:01:00Z","parent":"c000001"},"fingerprint":"0cb547fa30126a434f1d0adc7abfd87c","files":[{"path":"content/de/singles/about.json","key":"de/singles/about.json","title":"About","changes":[{"id":"content/de/singles/about.json#page","kind":"page","label":"Added","state":"undone","deletes":true}]}]}
+GET /versions/fffffff/undo
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no such commit."}
+GET /versions/nope/undo
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_sha","message":"Not a commit id."}
+POST /versions/c000003/undo {}
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"changes","message":"Invalid input: expected array, received undefined"},{"path":"fingerprint","message":"Invalid input: expected string, received undefined"}]}
+POST /versions/c000003/undo {"changes":["nope"],"fingerprint":"old"}
+  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"versions_moved","message":"These files changed after you opened this list. Open it again to see them as they are now."}
+POST /versions/fffffff/undo {"changes":["nope"],"fingerprint":"old"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no such commit."}
+POST /versions/abcdef1/undo {"changes":["nope"],"fingerprint":"old"}
+  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"not_found","message":"There is no such commit."}
 
 ## Methods, bodies and addresses
 PATCH /schema
@@ -1266,6 +1290,9 @@ PATCH /versions/abcdef1/file
 PATCH /versions/abcdef1/restore
   405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: POST."}
+PATCH /versions/abcdef1/undo
+  405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"method_not_allowed","message":"Allowed: GET, POST."}
 PATCH /status
   405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: GET."}
@@ -1441,6 +1468,12 @@ POST /versions/abcdef1/restore { not json
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Request body is not valid JSON."}
 POST /versions/abcdef1/restore x
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /versions/abcdef1/undo { not json
+  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"error":"invalid_json","message":"Request body is not valid JSON."}
+POST /versions/abcdef1/undo x
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Request body is not valid JSON."}
 PUT /site {"name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
