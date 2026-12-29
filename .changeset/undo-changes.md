@@ -18,7 +18,9 @@ No file of your site changes with this release: install it, and that is all. The
 **Pull request mode** (`store: { mode: 'pr' }`)
 
 - **A save goes to the pull request of its page**, as the docs said. It went to a shared one, `bearminion/edits`, which the editor does not read: after a reload the page showed its old content, and the next save wrote that over the first one.
-- **A page that exists only in a pull request can be saved.** It was answered with "not found".
+- **The page is drawn from its pull request too**, and the header and footer from the one of the site settings. They came from the main branch.
+- **A page that exists only in a pull request can be opened at its address and saved.** It was answered with "not found".
+- The first save of a page no longer fails now and then with "GitHub could not find …": GitHub needs a moment to know a new branch.
 - A page and the site settings saved together are two pull requests. A page that changes its address gets one under the new address, with everything that was pending at the old one.
 - **If you have an open `bearminion/edits` pull request, merge or close it before you go on editing:** the editor does not show what is in it.
 

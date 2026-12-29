@@ -1,6 +1,6 @@
 import { isAssetPath } from './asset-paths.js'
 import { branchFor, scopeKey } from './pr-scope.js'
-import { cacheFor, indexTree, limiter, type RepoTree } from './github-snapshot.js'
+import { NOWHERE, cacheFor, indexTree, limiter, type RepoTree } from './github-snapshot.js'
 import type { ListedImage, SavedImage } from './images.js'
 import { StoreError } from './store-error.js'
 import { parseKey } from './store-core.js'
@@ -121,8 +121,11 @@ interface Target {
   readRef(): Promise<string>
   /** Every ref an upload may live on, nearest first. */
   refs(): Promise<string[]>
-  /** The branch a commit goes to; creates it first when it does not exist yet. */
-  writeBranch(): Promise<string>
+  /**
+   * The branch a commit goes to; creates it first when it does not exist yet. `head`, the commit it was created at, only
+   * then: for a moment GitHub answers that a new branch is not there.
+   */
+  writeBranch(): Promise<{ name: string; head?: string }>
   /** Runs after a commit landed on `branch`. */
   committed?(branch: string, change: { written: string[]; removed: string[] }): Promise<void>
 }
@@ -384,7 +387,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
 
   async function branchHead(name: string): Promise<string | undefined> {
     const reply = await send('GET', `/repos/${repo}/git/ref/heads/${encodePath(name)}`)
-    if (reply.status === 404) return undefined
+    if (reply.status === 404) return options.perRequest ? shared.created(`${site} ${name}`) : undefined
     if (reply.status !== 200) throw failure(reply, `read the branch "${name}"`)
     const { sha } = (JSON.parse(reply.text) as { object: { sha: string } }).object
     return options.perRequest ? shared.latest(`${site} ${name}`, sha) : sha
@@ -413,8 +416,8 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     once = false,
   ): Promise<string | undefined> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const name = await target.writeBranch()
-      const headSha = await branchHead(name)
+      const { name, head } = await target.writeBranch()
+      const headSha = head ?? (await branchHead(name))
       if (headSha === undefined) throw failure({ status: 404, headers: new Headers(), text: '' }, `read the branch "${name}"`)
       const parent = await json<{ tree: { sha: string } }>(send('GET', `/repos/${repo}/git/commits/${headSha}`), 'read the latest commit')
 
@@ -812,7 +815,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
   const direct: Target = {
     readRef: baseBranch,
     refs: async () => [await baseBranch()],
-    writeBranch: baseBranch,
+    writeBranch: async () => ({ name: await baseBranch() }),
   }
   if (!prMode) {
     return {
@@ -920,7 +923,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
   const branchTarget = (name: string): Target => ({
     readRef: async () => name,
     refs: () => refsBeside(name),
-    writeBranch: async () => name,
+    writeBranch: async () => ({ name }),
   })
 
   /** A commit that waits on a pull request is undone there: nowhere else has it. Any other, where its entry is edited. */
@@ -942,7 +945,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
       refs: async () => refsBeside(await readRef()),
       async writeBranch() {
         const active = await activeBranch(scope)
-        if (active.exists) return active.name
+        if (active.exists) return { name: active.name }
         const start = await startOf(from)
         const sha = await branchHead(start)
         if (sha === undefined) throw failure({ status: 404, headers: new Headers(), text: '' }, `read the branch "${start}"`)
@@ -950,7 +953,9 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
         const created = await send('POST', `/repos/${repo}/git/refs`, { body: { ref: `refs/heads/${active.name}`, sha } })
         // 422: someone created it a moment ago. Use theirs.
         if (created.status !== 201 && created.status !== 422) throw failure(created, `create the branch "${active.name}"`)
-        return active.name
+        if (created.status === 422) return { name: active.name }
+        shared.moved(`${site} ${active.name}`, NOWHERE, sha)
+        return { name: active.name, head: sha }
       },
       committed: (name, change) => openPullRequest(scope, name, change, movedFrom),
     }

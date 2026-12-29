@@ -3,13 +3,14 @@ import { entryKey, type MultiType } from '../content-types.js'
 import type { EditorContext } from '../editor-context.js'
 import { SCHEMA_VERSION_KEY } from '../migrate.js'
 import type { EntryTerms } from '../page.js'
+import { entryScope, singleScope } from '../pr-scope.js'
 import { readSlug } from '../request-guards.js'
 import type { Site } from '../site.js'
 import { createTermSchema, type ResolvedBinding, type Term, termKey } from '../taxonomies.js'
 import { StoreError } from '../store-error.js'
 import { type FieldIssue, fieldIssues, validateSite } from '../validate.js'
 import { badSlug, json, problem, readJsonBody, tagIssues, validation } from './body.js'
-import { entryScope, noun, scoped, taxonomiesOf, typesOf } from './context.js'
+import { noun, scoped, taxonomiesOf, typesOf } from './context.js'
 import {
   addedOrphans,
   archiveDocument,
@@ -72,7 +73,7 @@ function pageContext(context: EditorContext, { type: typeId, listing, archive, f
   if (archive !== undefined) return scoped(context, { kind: 'archive', taxonomy: archive })
   const type = typeId === undefined ? typesOf(context).pages : typesOf(context).get(typeId)
   if (type === undefined) return context
-  if (type.kind === 'single') return scoped(context, type.builtIn ? { kind: 'page', slug: type.slug } : { kind: 'single', type: type.id })
+  if (type.kind === 'single') return scoped(context, singleScope(type))
   if (listing) return scoped(context, { kind: 'listing', type: type.id })
   const before = readSlug(from ?? '')
   if (before === null) return context

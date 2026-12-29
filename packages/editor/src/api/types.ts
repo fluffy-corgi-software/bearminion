@@ -2,10 +2,11 @@ import type { LocalizedTypeInfo } from '../api-types.js'
 import { fieldDefinitions } from '../collections.js'
 import { type ContentType, entryPath, HOME_SLUG, listingPath, type MultiType } from '../content-types.js'
 import type { EditorContext } from '../editor-context.js'
+import { entryScope, singleScope } from '../pr-scope.js'
 import { readSlug } from '../request-guards.js'
 import { matchPath } from '../routing.js'
 import { badSlug, decodeSegment, json, methodNotAllowed, problem } from './body.js'
-import { at, contextIn, entryScope, isPages, noun, rootOf, scoped, taxonomiesOf, typeIn, typesOf } from './context.js'
+import { at, contextIn, isPages, noun, rootOf, scoped, taxonomiesOf, typeIn, typesOf } from './context.js'
 import { archiveDocument, getDocument, listingDocument, loadStoredPages, putDocument, readDocument, singleDocument } from './documents.js'
 import { createPage, deletePage, entryRules, getEntries, getPage, putPage, renamePage } from './pages.js'
 
@@ -97,7 +98,7 @@ export async function getDocumentAt(context: EditorContext, requested: string): 
   }
   if (match.kind === 'single' && !match.type.builtIn) {
     const { type } = match
-    const read = await readDocument(scoped(context, { kind: 'single', type: type.id }), singleDocument(context, type))
+    const read = await readDocument(scoped(context, singleScope(type)), singleDocument(context, type))
     if (read.response) return read.response
     return json(200, { type: type.id, kind: 'single', slug: type.slug, document: read.document })
   }
@@ -126,7 +127,7 @@ export async function typeRoute(request: Request, context: EditorContext, parts:
 
   if (type.kind === 'single') {
     if (parts.length !== 2 || parts[1] !== 'document') return problem(404, 'not_found', 'Unknown editor API route.')
-    const entry = scoped(context, type.builtIn ? { kind: 'page', slug: type.slug } : { kind: 'single', type: type.id })
+    const entry = scoped(context, singleScope(type))
     const target = singleDocument(entry, type)
     if (method === 'GET') return getDocument(entry, target)
     if (method === 'PUT') return putDocument(request, entry, target, type.slug)

@@ -33,11 +33,7 @@ export function DeviceFrame({ viewport }: { viewport: Exclude<Viewport, 'desktop
         page: page ? pruneDraft(page, doc.catalog.peek()?.optionalContent) : null,
         site: doc.site.peek(),
         ...(kind === 'listing' || kind === 'archive' ? {} : { docType: type }),
-        // With a pull request per entry the draft starts from its branch, which is not what the site drew.
-        served:
-          doc.catalog.peek()?.separateDrafts === true
-            ? { page: false, site: false }
-            : { page: !doc.pageDirty.peek(), site: !doc.siteDirty.peek() },
+        served: { page: !doc.pageDirty.peek(), site: !doc.siteDirty.peek() },
       }
       target.postMessage(message, location.origin)
     }
