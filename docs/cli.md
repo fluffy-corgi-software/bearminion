@@ -32,6 +32,8 @@ It knows an earlier release's file because `bearminion` carries the hash of ever
 
 An `update` is the one to look at: other sections use the same shared file, and the new version may look a little different. `add` says so, and a `git diff` and your build show the rest. Commit before you add, so git is the undo.
 
+When sections you did not name are still an earlier release's, `add` lists them and prints one command that updates them too. They keep building either way, but the new shared files go under them, so a page can mix two looks. A section you changed is listed apart, with the command that shows how it differs.
+
 When a file conflicts:
 
 ```sh
@@ -40,6 +42,16 @@ npx bearminion add gallery --overwrite   # replace your version with this releas
 ```
 
 `--overwrite` is the only way `add` replaces a file you changed.
+
+### Your stylesheet
+
+`src/styles/global.css` sets your site's fonts, colours, corners and spacing, and a release can redraw it. So no command replaces it unasked, even when you never changed it. `add type`, `add blog`, `add locale`, `add taxonomy` and `add site-files` list it as `keep` and go on. When this release has a newer one, they and `status` print the command that takes it:
+
+```sh
+npx bearminion add site-files --styles
+```
+
+`--overwrite` replaces it too, with every other file you changed.
 
 ### Everything that follows
 
@@ -66,7 +78,7 @@ It never edits `definitions.ts`, `astro.config.ts` or a content file.
 
 Exit code `0` is a section added, or already there. `1` is a conflict, an unknown section, a site `add` cannot work on, or a failed install. `2` is a command that was not understood.
 
-With `--json` the document has `ok`, `version`, `sections`, `files` (each with its `path` and `action`), `npm` (what is missing), `dirty` (files to be overwritten that git shows as changed), and, after a write, `written`.
+With `--json` the document has `ok`, `version`, `sections`, `files` (each with its `path` and `action`), `olderSections` (other sections that are still an earlier release's), `npm` (what is missing), `dirty` (files to be overwritten that git shows as changed), and, after a write, `written`.
 
 ## Add a form handler
 
@@ -196,12 +208,13 @@ First it brings the starter's files that draw archive and entry pages up to this
 
 ## Update the site files
 
-The layouts, the header and footer, the page routes, `src/lib` and `global.css` belong to no section. When a release changes one of them, this brings your site's copy up to it:
+The layouts, the header and footer, the page routes and `src/lib` belong to no section. When a release changes one of them, this brings your site's copy up to it:
 
 ```sh
 npx bearminion add site-files                    # update the ones you never changed
 npx bearminion add site-files --dry-run          # show what would be written, write nothing
 npx bearminion add site-files --skip-changed     # leave the files you both changed, update the rest
+npx bearminion add site-files --styles           # take this release's stylesheet too
 ```
 
 | It says | Because | What it does |
@@ -209,9 +222,12 @@ npx bearminion add site-files --skip-changed     # leave the files you both chan
 | `update` | The file is an earlier release's and you did not change it | Replaces it |
 | `create` | The file is new, and a file of your site needs it | Writes it |
 | `keep` | You changed it, and this release has nothing newer | Leaves it, also with `--overwrite` |
+| `keep` | It is `src/styles/global.css`, [your stylesheet](#your-stylesheet) | Leaves it, unless you pass `--styles` or `--overwrite` |
 | `conflict` | You and the release both changed it, or there is no lock file to say who did | Stops. Nothing is written |
 
-`--diff` shows how the files in conflict differ from the release. `--skip-changed` leaves them for you to merge and updates the others; `--overwrite` takes the release's copies instead. A file you deleted is not brought back unless another file in your site uses it.
+`--diff` shows how the files in conflict, and a stylesheet it keeps, differ from the release. `--skip-changed` leaves them for you to merge and updates the others; `--overwrite` takes the release's copies instead. A file you deleted is not brought back unless another file in your site uses it.
+
+With `--styles` the stylesheet is a file like the others: one you never changed is replaced, and one you changed is a conflict. Commit first and look at your pages after. Like `add` for a section, the command lists the sections that are still an earlier release's when it replaces files under them.
 
 The files your site owns from the start are never touched: the content model, your types and taxonomies, `site-definition.ts`, `definitions.ts`, your translations and uploads ([the full list](updating.md#what-the-commands-do-not-update)). `--install`, `--yes`, `--json` and `--cwd` work as for sections.
 
@@ -249,9 +265,11 @@ Each file is in one of these states:
 | `differs` | It is not this release's, and there is no lock file to say who changed it | Stops |
 | `missing` | Your site does not have it, and one of its files needs it | Writes it |
 
+The one exception is `src/styles/global.css`, [your stylesheet](#your-stylesheet): whatever its state, `add` leaves it alone.
+
 It then counts the files outside the sections: all of them (**Site files**), and the ones the hosted editor, content types, locales and taxonomies each need, which are part of the same list.
 
-`status` ends with the commands that bring the outdated sections and site files up to date. A section with a `conflict` or `differs` file is left out of that command, because `add` would stop on it: look at it with `add <name> --diff`.
+`status` ends with the commands that bring the outdated sections and site files up to date, and the one that takes this release's stylesheet when yours is an earlier one you never changed. A section with a `conflict` or `differs` file is left out, because `add` would stop on it: look at it with `add <name> --diff`.
 
 ## Versions and updates
 

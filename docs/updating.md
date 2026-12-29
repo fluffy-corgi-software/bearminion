@@ -8,7 +8,7 @@ A BearMinion site has two parts that update separately:
 - **The library**: the `bearminion` package in your `package.json`. It holds the editor, the content model and the Astro integration. `npm install` updates it.
 - **Your site's own files**: the sections, components, `src/lib` helpers and page routes that were copied from the starter when the site was created. They are your code from then on, so no package update changes them. A release that fixes one of them, such as a section that draws differently, only reaches your site when you copy the new version in.
 
-The commands below do that copying. They replace a file only when you never changed it, so your own edits are never lost.
+The commands below do that copying. They replace a file only when you never changed it, so your own edits are never lost. Your stylesheet, `src/styles/global.css`, stays even then: it sets how the site looks, and [you ask for a new one](#your-stylesheet).
 
 ## Update
 
@@ -47,6 +47,8 @@ Run these in your site's folder.
 
    They write the missing files, replace the outdated ones and leave everything else alone. If one lists npm packages the files now need, run the install command it prints, or pass `--install`.
 
+   Update the sections in one go, as `status` prints them. They share the type, the spacing and the buttons, and a page with some sections of this release and some of an earlier one can mix two looks. `add` names the ones it leaves behind.
+
 5. **Look at the files you changed.** A section with a `conflict` or `differs` file is left out of that command, because `add` would stop on it:
 
    ```sh
@@ -73,6 +75,17 @@ Run these in your site's folder.
    ```
 
    Open the site with `npm run dev`, look at the pages that use the updated sections, and commit.
+
+## Your stylesheet
+
+`src/styles/global.css` holds your site's fonts, colours, corners and spacing. A release can redraw it, and an update should not redraw your site without asking, so every command leaves it alone, whether you changed it or not. When the release has a newer one, `status` says so.
+
+```sh
+npx bearminion add site-files --diff --dry-run   # how yours differs from this release's
+npx bearminion add site-files --styles           # take this release's
+```
+
+`--styles` replaces a stylesheet you never changed and stops on one you did: merge what you want by hand, or pass `--overwrite` to take the release's and drop your changes. Nothing else needs the new one. The other files of a release work with an older stylesheet.
 
 ## What the commands do not update
 
