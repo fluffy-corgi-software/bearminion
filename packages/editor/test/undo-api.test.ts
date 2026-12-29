@@ -403,6 +403,16 @@ describe('undoing a commit of a local project', () => {
       expect((await refused(() => undo(sha, [`${ABOUT}#sections/hero/props.heading`]))).status).toBe(409)
     })
 
+    it('over uncommitted redirects, when a row there would follow the page', async () => {
+      const { undo } = world()
+      const sha = commit({ [ABOUT]: null, 'content/pages/team.json': stored(page('team', { title: 'about', seo: seo('about') })) })
+      put({ [REDIRECTS]: rows(['/crew', '/team']) })
+      expect(await refused(() => undo(sha))).toMatchObject({
+        status: 409,
+        body: { error: 'versions_dirty', message: expect.stringContaining(`the changes to ${REDIRECTS} first`) },
+      })
+    })
+
     it('that the locks of the site refuse', async () => {
       const { undo, plan } = world({ pageRules: { rename: false, delete: false } })
       const [news, team] = ['content/pages/news.json', 'content/pages/team.json']

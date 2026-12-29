@@ -94,5 +94,4 @@ Last checked at 1.32.2, December 2026. `packages/editor/CHANGELOG.md` has the de
 
 - **Works:** pages, sections, media with alt texts per language, content types with listings, taxonomies with archives, locales, redirects, drafts, forms with Resend, a cookie banner, History with undo of single changes, the online editor on Vercel, and updates of a site's own files through `status` and `add`.
 - **Experimental:** Markdown collections. They have an API but no screen in the editor (`docs/collections.md`).
-- **On its way out:** `POST /versions/:sha/restore`. The editor no longer calls it.
 - **Known limits of pull request mode:** the page list and listing pages come from the main branch, so a page that exists only in a pull request is opened by its address. When a page changes its address, the pull request of the old address stays open. An undo of several documents goes to a shared pull request that the editor does not read until it is merged.

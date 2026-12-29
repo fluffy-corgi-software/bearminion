@@ -1103,24 +1103,6 @@ GET /versions/abcdef1/file?path=../x
 GET /versions/abcdef1/file
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_path","message":"Not a file in the project."}
-POST /versions/abcdef1/restore {}
-  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"written":["all"],"removed":[]}
-POST /versions/abcdef1/restore {"paths":["content/site.json"]}
-  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"written":["content/site.json"],"removed":[]}
-POST /versions/fffffff/restore {}
-  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_dirty","message":"Uncommitted changes."}
-POST /versions/c000003/restore {}
-  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_dirty","message":"Uncommitted changes."}
-POST /versions/c000003/restore {"paths":["nope"]}
-  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_dirty","message":"Uncommitted changes."}
-POST /versions/abcdef1/restore {"nope":1}
-  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"nope\""}]}
 GET /versions/abcdef1/undo
   404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"no_undo","message":"Commits cannot be undone here: the store has no undo."}
@@ -1267,9 +1249,6 @@ PATCH /versions/abcdef1
 PATCH /versions/abcdef1/file
   405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: GET."}
-PATCH /versions/abcdef1/restore
-  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: POST."}
 PATCH /versions/abcdef1/undo
   405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: GET, POST."}
@@ -1442,12 +1421,6 @@ POST /preview/site { not json
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Request body is not valid JSON."}
 POST /preview/site x
-  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"invalid_json","message":"Request body is not valid JSON."}
-POST /versions/abcdef1/restore { not json
-  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"invalid_json","message":"Request body is not valid JSON."}
-POST /versions/abcdef1/restore x
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Request body is not valid JSON."}
 POST /versions/abcdef1/undo { not json

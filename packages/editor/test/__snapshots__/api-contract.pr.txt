@@ -1123,24 +1123,6 @@ GET /versions/abcdef1/file?path=../x
 GET /versions/abcdef1/file
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_path","message":"Not a file in the project."}
-POST /versions/abcdef1/restore {}
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_not_found","message":"There is no such commit."}
-POST /versions/abcdef1/restore {"paths":["content/site.json"]}
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_not_found","message":"There is no such commit."}
-POST /versions/fffffff/restore {}
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_not_found","message":"There is no such commit."}
-POST /versions/c000003/restore {}
-  201 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"commit":"c000118","written":["content/de/singles/about.json"],"removed":[]}
-POST /versions/c000003/restore {"paths":["nope"]}
-  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_empty","message":"That commit changed none of those files."}
-POST /versions/abcdef1/restore {"nope":1}
-  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"nope\""}]}
 GET /versions/abcdef1/undo
   404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"not_found","message":"There is no such commit."}
@@ -1287,9 +1269,6 @@ PATCH /versions/abcdef1
 PATCH /versions/abcdef1/file
   405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: GET."}
-PATCH /versions/abcdef1/restore
-  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: POST."}
 PATCH /versions/abcdef1/undo
   405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: GET, POST."}
@@ -1462,12 +1441,6 @@ POST /preview/site { not json
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Request body is not valid JSON."}
 POST /preview/site x
-  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"invalid_json","message":"Request body is not valid JSON."}
-POST /versions/abcdef1/restore { not json
-  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"invalid_json","message":"Request body is not valid JSON."}
-POST /versions/abcdef1/restore x
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Request body is not valid JSON."}
 POST /versions/abcdef1/undo { not json
@@ -1852,9 +1825,9 @@ GET /site
   {"name":"Put","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
 
 ## The undo of a page set to draft
-GET /versions/c000145/undo
+GET /versions/c000143/undo
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"commit":{"sha":"c000145","short":"c000145","message":"Someone else","author":"Bot","at":"2026-01-01T01:24:00Z","parent":"c000144"},"fingerprint":"85f74023c10e3fe9fa4875c0fdf0ccfb","files":[{"path":"content/pages/shown.json","key":"pages/shown.json","title":"Shown","changes":[{"id":"content/pages/shown.json#field/status","kind":"field","label":"Status","path":"status","state":"ready","now":"draft","after":"published","publishes":true}]}]}
+  {"commit":{"sha":"c000143","short":"c000143","message":"Someone else","author":"Bot","at":"2026-01-01T01:23:00Z","parent":"c000142"},"fingerprint":"85f74023c10e3fe9fa4875c0fdf0ccfb","files":[{"path":"content/pages/shown.json","key":"pages/shown.json","title":"Shown","changes":[{"id":"content/pages/shown.json#field/status","kind":"field","label":"Status","path":"status","state":"ready","now":"draft","after":"published","publishes":true}]}]}
 
 ## Left behind
 {
@@ -2129,10 +2102,6 @@ GET /versions/c000145/undo
    "content/pages/clip.json"
   ],
   [
-   "Restore content/de/singles/about.json from c000003",
-   "content/de/singles/about.json"
-  ],
-  [
    "Someone else",
    "content/pages/broken.json"
   ],
@@ -2404,29 +2373,6 @@ GET /versions/c000145/undo
    "src/assets/uploads/spare-1a2b3c4d.png c414cd0e204d",
    "src/content/journal/day-one.md befe8358333c",
    "src/content/journal/day-two.md 6b7064717fac"
-  ],
-  [
-   "bearminion/edits",
-   "content/blog/opening.json 0a28e398f814",
-   "content/de/pages/index.json 3c24200d79e7",
-   "content/de/pages/kontakt.json 175f9acc4a8a",
-   "content/de/pages/mannschaft.json ebe0b57db170",
-   "content/de/singles/about.json cd2d28a4ed8d",
-   "content/de/taxonomies/tags/premiere-de.json 6e867dafdf62",
-   "content/notes/first.json 0835ec6c1f69",
-   "content/pages/404.json 0a4194baf348",
-   "content/pages/contact.json 40f83af280cb",
-   "content/pages/index.json a84b988f3546",
-   "content/pages/team.json 98b80c825716",
-   "content/redirects.json e42f1587a1b0",
-   "content/site.json 5ee0b481e5bd",
-   "content/taxonomies/categories/culture.json 7a665f36be07",
-   "content/taxonomies/categories/theatre.json 6cceebc7e57f",
-   "content/taxonomies/tags/premiere.json 67a0ac2234ef",
-   "public/videos/used-1a2b3c4d.mp4 50158d1fa959",
-   "src/assets/uploads/photo-1a2b3c4d.png c414cd0e204d",
-   "src/assets/uploads/spare-1a2b3c4d.png c414cd0e204d",
-   "src/content/journal/day-one.md befe8358333c"
   ],
   [
    "bearminion/media",
@@ -3107,14 +3053,6 @@ GET /versions/c000145/undo
    "head": "bearminion/media",
    "title": "Edit images",
    "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/pages/index.json\n\nLater changes to images are added to this pull request.",
-   "labels": [
-    "bearminion"
-   ]
-  },
-  {
-   "head": "bearminion/edits",
-   "title": "Edit singles: about",
-   "body": "Opened by the BearMinion editor. Merge it to publish the change.\n\nFirst save changed:\n- content/de/singles/about.json\n\nLater saves from the editor are added to this pull request.",
    "labels": [
     "bearminion"
    ]
