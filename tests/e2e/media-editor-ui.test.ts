@@ -500,4 +500,34 @@ describe('the Media screen', () => {
     await expect.poll(() => page.locator('[data-section-id="hero"] img').getAttribute('alt'), { timeout: 20_000 }).toBe('A new picture')
     await page.close()
   }, 120_000)
+
+  it('keeps the keyboard in the window of an image when Save alt text is clicked: Escape closes the window only', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route(`**/images/${SPARE_ONE}*`, async (route) => {
+      if (route.request().method() === 'PUT') await held
+      await route.continue()
+    })
+    await openClean(page, origin, '/')
+    const media = await openMedia(page)
+    await media.getByRole('button', { name: `Details of ${SPARE_ONE}` }).click()
+    const window = page.getByRole('dialog', { name: SPARE_ONE })
+    await window.getByRole('textbox', { name: 'Alt text' }).fill('A spare picture')
+    await window.getByRole('button', { name: 'Save alt text' }).click()
+    // While it is being written, the window stays, and so does the screen behind it.
+    await window.getByRole('button', { name: 'Saving…' }).waitFor()
+    await page.keyboard.press('Escape')
+    expect([await window.isVisible(), await media.isVisible()]).toEqual([true, true])
+    release()
+    // Nothing is left to save, so the button that was clicked is disabled.
+    await expect.poll(() => window.getByRole('button', { name: 'Save alt text' }).isDisabled()).toBe(true)
+    await page.keyboard.press('Escape')
+    await window.waitFor({ state: 'detached' })
+    expect(await media.isVisible()).toBe(true)
+    fs.rmSync(path.join(site.root, 'content/media.json'), { force: true })
+    await page.close()
+  }, 60_000)
 })
