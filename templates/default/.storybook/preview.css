@@ -6,3 +6,9 @@ body,
   color: var(--t-base-fg);
   font-family: var(--font-sans);
 }
+
+/* A section with motion on stays hidden until a script in the page layout reveals it. A story has no page layout. */
+[data-motion="true"] > [data-reveal] {
+  opacity: 1;
+  transform: none;
+}
