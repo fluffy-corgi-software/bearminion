@@ -6,7 +6,7 @@ import { applyPlan, SECTIONS_PATH } from './add/apply.js'
 import { formatCommand, detectPackageManager, installCommand, missingPackages, runInstall, type Exec } from './add/packages.js'
 import { checkForm } from './add/check-form.js'
 import { applyForm, detectHost, GLUE, HANDLER_PATH, HANDLERS, planForm } from './add/forms.js'
-import { applyHosted, BUILD_SCRIPT, checklist, HOSTS, planHosted, writesHosted, type HostedAction } from './add/hosted.js'
+import { applyHosted, BUILD_SCRIPT, checklist, HOSTS, planHosted, writesHosted } from './add/hosted.js'
 import { readLock, writeLock } from './add/lock.js'
 import {
   CONTENT_MODEL_PATH,
@@ -39,7 +39,7 @@ import {
 } from './add/taxonomy.js'
 import { applySiteFiles, planSiteFiles, type SiteFileAction, writesSiteFile } from './add/site-files.js'
 import { applyTypes, nextSteps, planTypes, writesTypes } from './add/types.js'
-import { dirtyFiles, isPresent, planAdd, writesFile, type FileAction, type Plan } from './add/plan.js'
+import { dirtyFiles, isPresent, LOOK_FILE, planAdd, writesFile, type FileAction, type Plan } from './add/plan.js'
 import { statusOf, type FileState } from './add/status.js'
 import { SITE_GROUP } from './registry/group-names.js'
 import { REGISTRY_SCHEMA_VERSION, type Registry, type RegistryItem } from './registry/types.js'
@@ -272,13 +272,21 @@ const LABELS: Record<FileAction, string> = {
   update: 'update',
   conflict: 'conflict',
   overwrite: 'overwrite',
+  keep: 'keep',
 }
 
 const NOTES: Partial<Record<FileAction, string>> = {
   update: 'an earlier release that you did not change',
   conflict: 'you changed it',
   overwrite: 'you changed it',
+  keep: 'yours, left alone',
 }
+
+/** Says why the stylesheet stayed, when a command left it alone. */
+const lookNote = (files: ReadonlyArray<{ path: string; action: FileAction }>): string | undefined =>
+  files.some((file) => file.path === LOOK_FILE && file.action === 'keep')
+    ? `${LOOK_FILE} sets your site's look, so it was left as it is. --overwrite takes this release's instead.`
+    : undefined
 
 function diffAgainstRelease(root: string, registryDir: string, file: string): string {
   const result = spawnSync(
@@ -671,14 +679,13 @@ async function runAddHosted(root: string, names: string[], values: Values, io: I
       null,
       2,
     )
-  const label = (action: HostedAction) => (LABELS as Record<string, string>)[action] ?? action
 
   if (!json) {
     log(`${values['dry-run'] ? 'Would set up' : 'Setting up'} the hosted editor for ${host.name} (bearminion ${registry.version})`)
     log('')
     for (const file of changes) {
-      const note = file.action === 'keep' ? 'yours, left alone' : NOTES[file.action as FileAction]
-      log(`  ${label(file.action).padEnd(9)} ${file.path}${note ? `  (${note})` : ''}`)
+      const note = NOTES[file.action]
+      log(`  ${LABELS[file.action].padEnd(9)} ${file.path}${note ? `  (${note})` : ''}`)
     }
     if (plan.script === 'add') log(`  ${'add'.padEnd(9)} package.json  (script "${BUILD_SCRIPT}": ${plan.scriptCommand})`)
     const same = plan.files.length - changes.length
@@ -1054,6 +1061,8 @@ async function writeDeclaration(root: string, values: Values, io: Io, feature: F
   if (!json && plan.files.some((file) => file.action === 'update')) {
     log("The starter's files that you did not change are replaced by this release. Read the diff and run your build.")
   }
+  const look = lookNote(plan.files)
+  if (!json && look) log(look)
   if (!json && plan.dirty.length > 0) log(`Uncommitted changes in ${plan.dirty.join(', ')} will be overwritten.`)
 
   if (values['dry-run']) {
