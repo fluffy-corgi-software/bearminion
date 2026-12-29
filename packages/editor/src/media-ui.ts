@@ -2,6 +2,7 @@ import type { ImageUse, UploadedImage } from './api-types.js'
 import { draftImageUsages } from './asset-paths.js'
 import type { KeyValueStorage } from './draft-store.js'
 import { cleanAlt, followsLibrary, isBlankAlt } from './image-alts.js'
+import { foldText } from './slugify.js'
 
 /* What the Media screen works out without a browser: which view it opens in, where an image is used, what may go. */
 
@@ -54,6 +55,26 @@ export function writeOpenImage(storage: Pick<KeyValueStorage, 'setItem' | 'remov
   } catch {
     // Storage blocked: the window stays closed after a reload.
   }
+}
+
+/**
+ * The images `query` finds, in the order they come: each of its words is in the file's name or in an alt text the library
+ * has for it, in any language, with accents and case aside. All of them for an empty query. The image at `open` stays among
+ * them whatever it says, so that saving another alt text does not close the window it was written in.
+ */
+export function filterImages<TImage extends Pick<UploadedImage, 'filename' | 'path' | 'alt' | 'alts'>>(
+  images: readonly TImage[],
+  query: string,
+  open: string | null = null,
+): TImage[] {
+  const words = foldText(query)
+    .split(/\s+/)
+    .filter((word) => word !== '')
+  return images.filter((image) => {
+    if (image.path === open) return true
+    const text = foldText([image.filename, image.alt ?? '', ...Object.values(image.alts ?? {})].join(' '))
+    return words.every((word) => text.includes(word))
+  })
 }
 
 /** The library's alt texts of one image by language code. A site in one language has the one key `''`. */

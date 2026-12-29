@@ -4,6 +4,7 @@ import {
   batchesTo,
   fileTypeOf,
   fillableUses,
+  filterImages,
   keptImagesLine,
   libraryTexts,
   mediaDeletePlan,
@@ -44,6 +45,38 @@ describe('the Media view', () => {
     expect(() => writeMediaLayout(blocked, 'list')).not.toThrow()
     expect(readMediaLayout(null)).toBe('grid')
     expect(readMediaLayout({ getItem: () => 'rows' })).toBe('grid')
+  })
+})
+
+describe('searching the library', () => {
+  const library = [
+    { ...image('biuro-1a2b3c4d'), alt: 'Our office', alts: { en: 'Our office', pl: 'Nasze biuro w Łodzi' } },
+    { ...image('team-photo-5e6f7a8b'), alt: 'Five people at a table' },
+    image('table-9c0d1e2f'),
+  ]
+  const found = (query: string, open?: string) => filterImages(library, query, open).map((item) => item.filename.split('-')[0])
+
+  it('looks in the file name and in the alt text of every language, accents and case aside', () => {
+    expect(found('')).toEqual(['biuro', 'team', 'table'])
+    expect(found('  ')).toEqual(['biuro', 'team', 'table'])
+    expect(found('OFFICE')).toEqual(['biuro'])
+    expect(found('lodzi')).toEqual(['biuro'])
+    expect(found('Łodzi')).toEqual(['biuro'])
+    expect(found('.png')).toHaveLength(3)
+    expect(found('sunset')).toEqual([])
+  })
+
+  it('finds an image that has every word, wherever each is', () => {
+    expect(found('table')).toEqual(['team', 'table'])
+    expect(found('photo people')).toEqual(['team'])
+    expect(found('photo office')).toEqual([])
+    // A file name has hyphens where a person types spaces.
+    expect(found('team photo')).toEqual(['team'])
+  })
+
+  it('keeps the image whose window is open, in its place', () => {
+    expect(found('table', library[0]?.path)).toEqual(['biuro', 'team', 'table'])
+    expect(found('sunset', library[1]?.path)).toEqual(['team'])
   })
 })
 

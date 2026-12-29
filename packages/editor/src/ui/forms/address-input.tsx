@@ -1,6 +1,7 @@
 import type { RefObject } from 'preact'
 import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import { publicPath } from '../../public-path.js'
+import { foldText } from '../../slugify.js'
 import { Icon } from '../icons.js'
 import type { PageSummary } from '../types.js'
 import { documentHref } from './pages-form.js'
@@ -8,8 +9,6 @@ import { usePanelBox } from './panel-box.js'
 
 /** More than anyone reads: typing narrows the list, and a large site is not drawn at every key. */
 const SHOWN = 50
-
-const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 /**
  * Where a redirect leads: an address typed by hand, or a published page picked from the list under the field, which
@@ -48,8 +47,8 @@ export function AddressInput({
   const options = pages
     .filter((item) => !item.draft && !item.missing && !item.system && !except.includes(item))
     .map((item) => ({ title: item.title, path: publicPath(documentHref(item)) }))
-  const needle = typed ? fold(value.trim()) : ''
-  const matches = options.filter((option) => fold(`${option.title} ${option.path}`).includes(needle))
+  const needle = typed ? foldText(value) : ''
+  const matches = options.filter((option) => foldText(`${option.title} ${option.path}`).includes(needle))
   const shown = matches.slice(0, SHOWN)
   // A whole link is typed or pasted, never picked.
   const elsewhere = /^https?:/i.test(value.trim())

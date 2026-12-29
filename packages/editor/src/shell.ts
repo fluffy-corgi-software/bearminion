@@ -4,6 +4,7 @@
  */
 import { DEFAULT_REDIRECT_STATUS, type RedirectStatus } from './redirects.js'
 import { formatJsonLd, jsonLdWarnings, parseJsonLdInput, type JsonLdBlock } from './json-ld.js'
+import { foldText } from './slugify.js'
 
 export const NAV_OPEN_WIDTH = 248
 /** A column of squares as wide as the top bar is high. */
@@ -222,19 +223,11 @@ export function statusCounts(rows: readonly ListingRow[]): Record<ListingFilter,
   return counts
 }
 
-/** Without accents and case, for searching. */
-const fold = (value: string) =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-
 /** Rows whose title or slug holds the query (case and accents ignored), with the given status. */
 export function filterRows<T extends ListingRow>(rows: readonly T[], query: string, filter: ListingFilter): T[] {
-  const needle = fold(query.trim())
+  const needle = foldText(query)
   return rows.filter(
-    (row) =>
-      (filter === 'all' || row.status === filter) && (needle === '' || fold(row.title).includes(needle) || fold(row.slug).includes(needle)),
+    (row) => (filter === 'all' || row.status === filter) && (foldText(row.title).includes(needle) || foldText(row.slug).includes(needle)),
   )
 }
 
@@ -328,8 +321,10 @@ export const DEFAULT_REDIRECT_SORT: RedirectSort = { key: 'created', dir: 'desc'
 export const redirectDate = (row: RedirectRow): string | undefined => row.updatedAt ?? row.createdAt
 
 export function filterRedirects<T extends RedirectRow>(rows: readonly T[], query: string, broken: boolean): T[] {
-  const needle = fold(query.trim())
-  return rows.filter((row) => (!broken || row.problem !== undefined) && (fold(row.from).includes(needle) || fold(row.to).includes(needle)))
+  const needle = foldText(query)
+  return rows.filter(
+    (row) => (!broken || row.problem !== undefined) && (foldText(row.from).includes(needle) || foldText(row.to).includes(needle)),
+  )
 }
 
 /** A stable sort. Rows without a date come last either way. */

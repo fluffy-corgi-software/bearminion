@@ -173,6 +173,16 @@ describe('editor overlay', () => {
     await page.getByRole('option', { name: '#features' }).first().waitFor()
     await page.getByRole('option', { name: '#faq' }).first().waitFor()
     await shot(page, 'link_picker_anchors.png')
+    // As in every list of the editor, accents make no difference to the search.
+    await page.getByRole('searchbox', { name: 'Search link targets' }).fill('Féatures')
+    await expect
+      .poll(() =>
+        page
+          .getByRole('option')
+          .allInnerTexts()
+          .then((options) => options.join()),
+      )
+      .toContain('#features')
     await page.close()
   }, 90_000)
 
