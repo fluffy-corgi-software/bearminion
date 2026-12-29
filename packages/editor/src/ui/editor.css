@@ -2375,6 +2375,16 @@ details[open] > summary .bm-chevron {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
+/* The search of the picker's Library tab, above the part that scrolls. */
+.bm-modal > .bm-listing-search {
+  flex: none;
+  width: auto;
+  margin: 16px 20px 10px;
+}
+/* Just the room the frame of the image in use takes. */
+.bm-modal > .bm-listing-search + .bm-modal-body {
+  padding-top: 2px;
+}
 .bm-library-item {
   position: relative;
 }

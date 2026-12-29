@@ -259,6 +259,49 @@ describe('the Media screen', () => {
     await page.close()
   }, 90_000)
 
+  it('searches the picker: Escape clears the search first, and closes the window after that', async () => {
+    const extra = Array.from({ length: 30 }, (_, index) => `p-${String(index).padStart(2, '0')}-1a2b3c4d.png`)
+    for (const [index, name] of extra.entries()) fs.writeFileSync(upload(name), pixel(index))
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    try {
+      await openClean(page, origin, '/')
+      const media = await openMedia(page)
+      await media.getByRole('button', { name: `Replace ${OLD} everywhere` }).click()
+      const picker = page.getByRole('dialog', { name: `Replace ${OLD}` })
+      await picker.getByRole('tab', { name: /Library/ }).click()
+      const field = picker.getByRole('searchbox', { name: 'Search images' })
+      const items = picker.getByRole('listitem')
+      const more = picker.getByRole('button', { name: /^Load more/ })
+      while ((await more.count()) > 0) await more.click()
+      expect(await items.count()).toBeGreaterThan(24)
+
+      // Each search starts with its first images.
+      await field.fill('p 1a2b3c4d')
+      await expect.poll(() => items.count()).toBe(24)
+      expect(await more.count()).toBe(1)
+      await field.fill('p-1')
+      await expect.poll(() => items.count()).toBe(10)
+      expect(await more.count()).toBe(0)
+      if (process.env.BEARMINION_E2E_SHOTS)
+        await page.screenshot({ path: path.join(process.env.BEARMINION_E2E_SHOTS, 'picker-search.png') })
+      await field.fill('sunset')
+      await picker.getByText('Nothing matches “sunset”.').waitFor()
+
+      // From a result too, which is gone once the search is cleared or is one of many.
+      await field.fill(extra[29] as string)
+      await picker.locator(`button[title="${srcOf(extra[29] as string)}"]`).focus()
+      await page.keyboard.press('Escape')
+      await expect.poll(() => items.count()).toBe(24)
+      expect(await field.inputValue()).toBe('')
+      await page.keyboard.press('Escape')
+      await picker.waitFor({ state: 'detached' })
+      expect(await media.isVisible()).toBe(true)
+    } finally {
+      for (const name of extra) fs.rmSync(upload(name), { force: true })
+      await page.close()
+    }
+  }, 60_000)
+
   it('deletes the selected images nothing uses, after one question, and names the one that stays', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     await openClean(page, origin, '/')
