@@ -25,7 +25,8 @@ export function applyPlan(root: string, registryDir: string, registry: Registry,
   const lock = recordFiles(
     readLock(root, registry.template),
     registry,
-    plan.files.map((file) => file.path),
+    // A kept file is not this release's, and the lock must not say it is.
+    plan.files.filter((file) => file.action !== 'keep').map((file) => file.path),
   )
   writeLock(root, lock)
   return written

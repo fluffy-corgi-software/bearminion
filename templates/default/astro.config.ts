@@ -91,5 +91,10 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss()],
+    build: {
+      // Vite writes small files into the stylesheet, and a page is not drawn before that has loaded. Fonts stay files of
+      // their own, so a visitor's browser loads only the ones with letters the page uses.
+      assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
+    },
   },
 })

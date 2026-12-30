@@ -271,16 +271,18 @@ The editor's end-to-end tests and this template's unit tests live in the monorep
 <!-- storybook:start -->
 ## Storybook
 
-Storybook uses `@storybook-astro/framework` (Storybook 10). It renders the `.astro` files on the server with Astro’s container API, so the components stay Astro. Tailwind and the design tokens come from `src/styles/global.css`, imported in `.storybook/preview.css`. The Tailwind Vite plugin is the one already set in `astro.config.ts`.
+Storybook 11 with `@storybook-astro/framework`, which renders the `.astro` files on the server, so the components stay Astro. Tailwind and the design tokens come from `src/styles/global.css`, imported in `.storybook/preview.css`. The Tailwind Vite plugin is the one already set in `astro.config.ts`.
 
 ```bash
 npm run storybook
 npm run build-storybook
 ```
 
-`storybook` opens the dev server at `http://localhost:6006`. Controls re-render Astro stories there. `build-storybook` writes a static site to `storybook-static/`. That build pre-renders each story with its saved args, and the Controls panel in the static site does not apply new values.
+`storybook` serves it at `http://localhost:6006`, where Controls re-render Astro stories. `build-storybook` writes a static site to `storybook-static/`. That build pre-renders each story with its saved args, so its Controls panel is off.
 
-Stories live next to the component as `Component.stories.ts`. The `title` sets the sidebar group: `Atoms/Button`, `Molecules/SectionShell`, `Organisms/Header`, `Sections/Hero`. Props are `args`. Children go in `args.slots.default` (a string, another `.astro` component, or `{ component, props, slots }`). Named slots use the same shape. Section stories pass the matching block from `content/pages/index.json`.
+The framework needs Node.js 22.19 or newer, or 24 and up. It does not support 23, which the site itself runs on. The first run writes `.storybook/storybook.lock`: commit it.
+
+Stories live next to the component as `Component.stories.ts`. The `title` sets the sidebar group: `Atoms/Button`, `Molecules/SectionShell`, `Organisms/Header`, `Sections/Hero`. Props are `args`. Children go in `args.slots.default` (a string, another `.astro` component, or `{ component, props, slots }`). Named slots use the same shape. Section stories pass the matching block from `content/pages/index.json`, or the section’s own defaults when the home page has none.
 
 ```ts
 import Button from './Button.astro'
@@ -300,5 +302,7 @@ export const Playground = {
 }
 ```
 
-A few limits of this renderer: Astro `<script>` tags are not run, so the mobile menu toggle works on the built site and the canvas shows the menu markup. Local images use Vite `/@fs` URLs, which resolve while `storybook dev` is running. Astro’s image optimizer still runs in `astro build`. The static Storybook output keeps those `/@fs` URLs, so image stories in `storybook-static` do not load the files on their own.
+A section takes one object, so its Controls are named by a path in it, such as `section.variant`. `sectionArgTypes()` in `src/stories/options.ts` lists them, and `renderWithPaths` from the same file puts each value in its place. The story of a section you add needs both.
+
+A component’s own `<script>` runs in a story; the page layout’s scripts do not, so a section with motion on shows at once. The editor opens on pages only. Images show as uploaded, without Astro’s optimizer, which runs in `astro build`. `build-storybook` can log `Failed to create the dev server app: transport was disconnected`. The renderer closes a helper server before Astro has finished starting it, and the stories come out complete.
 <!-- storybook:end -->

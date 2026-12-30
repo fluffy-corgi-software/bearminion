@@ -1,10 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { hashContent } from '../registry/hash.js'
 import type { LockFile, Registry } from '../registry/types.js'
 import { recordFiles } from './lock.js'
 import { sitemapNote } from './locale.js'
-import type { FileAction } from './plan.js'
+import { fileAction, type FileAction } from './plan.js'
 
 /*
  * `bearminion add type` (and `--files-only` alone): brings the files of a site made before content types up to the ones that publish declared
@@ -45,16 +44,7 @@ export function planTypes(
   for (const file of [...group.files, ...(group.needs ?? [])]) {
     const entry = registry.files[file]
     if (entry === undefined) throw new Error(`The registry lists ${file} for content types but holds no copy of it.`)
-    const target = path.join(root, file)
-    let action: FileAction
-    if (!fs.existsSync(target)) action = 'create'
-    else {
-      const hash = hashContent(file, fs.readFileSync(target))
-      if (hash === entry.hash) action = 'same'
-      else if (entry.history.includes(hash) || lock.files[file]?.hash === hash) action = 'update'
-      else action = overwrite ? 'overwrite' : 'conflict'
-    }
-    files.push({ path: file, action })
+    files.push({ path: file, action: fileAction(root, file, entry, lock, overwrite) })
   }
 
   const notes: string[] = []
@@ -94,7 +84,7 @@ export function applyTypes(
     lock: recordFiles(
       lock,
       registry,
-      plan.files.map((file) => file.path),
+      plan.files.filter((file) => file.action !== 'keep').map((file) => file.path),
     ),
   }
 }

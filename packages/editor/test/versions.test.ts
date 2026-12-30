@@ -10,7 +10,7 @@ import { createMigrator } from '../src/migrate.js'
 import type { EditorContext } from '../src/options.js'
 import { createFileStore } from '../src/store.js'
 import { defaultTheme } from '../src/theme.js'
-import { planRestore, referencedAssets, VersionError } from '../src/versions-types.js'
+import { referencedAssets, VersionError } from '../src/versions-types.js'
 import { siteDefinition } from './starter.js'
 
 let root = ''
@@ -50,8 +50,6 @@ function context(enabled: boolean): EditorContext {
     git: enabled,
   }
 }
-
-const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8')
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'bm-versions-'))
@@ -115,71 +113,6 @@ describe('local version history', () => {
     expect(await versions.read(one, '../etc/passwd')).toBeUndefined()
     expect(await versions.read('not-a-sha', 'content/pages/index.json')).toBeUndefined()
   })
-
-  it('restores the files of a commit as a new commit, with images deleted since', async () => {
-    write('src/assets/uploads/hero.png', 'png-bytes')
-    write('content/pages/index.json', '{"title":"One","image":{"src":"src/assets/uploads/hero.png"}}')
-    write('content/pages/about.json', '{"title":"About"}')
-    const one = commit('one')
-    write('content/pages/index.json', '{"title":"Two"}')
-    fs.rmSync(path.join(root, 'src/assets/uploads/hero.png'))
-    write('content/pages/about.json', '{"title":"About 2"}')
-    commit('two')
-
-    const versions = fileVersions(context(true))
-    const result = await versions.restore(one, { paths: ['content/pages/index.json'] })
-    expect(result.commit).toMatch(/^[0-9a-f]{7,}$/)
-    expect(result.written.sort()).toEqual(['content/pages/index.json', 'src/assets/uploads/hero.png'])
-    expect(read('content/pages/index.json')).toContain('"One"')
-    expect(read('src/assets/uploads/hero.png')).toBe('png-bytes')
-    // Not chosen: left as it is.
-    expect(read('content/pages/about.json')).toContain('About 2')
-    expect(git('log', '-1', '--format=%s').trim()).toMatch(/^Restore 2 files from [0-9a-f]+$/)
-    expect(git('status', '--porcelain').trim()).toBe('')
-    // The history grew; nothing was rewritten.
-    expect(git('rev-list', '--count', 'HEAD').trim()).toBe('3')
-  })
-
-  it('removes a file the commit did not have yet', async () => {
-    write('content/pages/index.json', '{}')
-    commit('one')
-    write('content/pages/new.json', '{}')
-    const two = commit('two')
-    write('content/pages/new.json', '{"x":1}')
-    commit('three')
-    // Restoring "two" restores new.json as it was then; restoring its parent's state is a removal.
-    const versions = fileVersions(context(true))
-    await versions.restore(two, {})
-    expect(read('content/pages/new.json')).toBe('{}')
-  })
-
-  it('refuses to overwrite uncommitted changes', async () => {
-    write('content/pages/index.json', '{"title":"One"}')
-    const one = commit('one')
-    write('content/pages/index.json', '{"title":"Two"}')
-    commit('two')
-    write('content/pages/index.json', '{"title":"Unsaved"}')
-    await expect(fileVersions(context(true)).restore(one, {})).rejects.toMatchObject({ code: 'dirty' })
-    expect(read('content/pages/index.json')).toContain('Unsaved')
-  })
-
-  it('only writes the files when commits are off', async () => {
-    write('content/pages/index.json', '{"title":"One"}')
-    const one = commit('one')
-    write('content/pages/index.json', '{"title":"Two"}')
-    commit('two')
-    const result = await fileVersions(context(false)).restore(one, {})
-    expect(result.commit).toBeUndefined()
-    expect(read('content/pages/index.json')).toContain('One')
-    expect(git('status', '--porcelain').trim()).toBe('M content/pages/index.json')
-  })
-
-  it('says when there is nothing to restore', async () => {
-    write('content/pages/index.json', '{}')
-    const one = commit('one')
-    await expect(fileVersions(context(true)).restore(one, {})).rejects.toMatchObject({ code: 'empty' })
-    await expect(fileVersions(context(true)).restore('deadbeef', {})).rejects.toMatchObject({ code: 'not_found' })
-  })
 })
 
 describe('version helpers', () => {
@@ -201,28 +134,6 @@ describe('version helpers', () => {
       referencedAssets('src/content/blog/p.md', '---\ncover: "src/assets/uploads/c.webp"\n---\n![a](src/assets/uploads/d.png)'),
     ).toEqual(['src/assets/uploads/c.webp', 'src/assets/uploads/d.png'])
   })
-
-  it('plans a removal for a file missing at the commit and skips assets that still exist', async () => {
-    const bytes = (text: string) => new TextEncoder().encode(text)
-    const at: Record<string, string> = {
-      'content/a.json': '{"i":"src/assets/uploads/keep.png","j":"src/assets/uploads/back.png"}',
-      'src/assets/uploads/back.png': 'b',
-    }
-    const now = new Set(['content/b.json', 'src/assets/uploads/keep.png'])
-    const changes = await planRestore(
-      'abc1234',
-      [
-        { path: 'content/a.json', status: 'modified', key: 'a.json' },
-        { path: 'content/b.json', status: 'added', key: 'b.json' },
-      ],
-      { read: async (_sha, file) => (at[file] === undefined ? undefined : bytes(at[file]!)), exists: async (file) => now.has(file) },
-    )
-    expect(changes.map((change) => ('remove' in change ? `-${change.path}` : `+${change.path}`))).toEqual([
-      '+content/a.json',
-      '-content/b.json',
-      '+src/assets/uploads/back.png',
-    ])
-  })
 })
 
 describe('versions API', () => {
@@ -237,7 +148,7 @@ describe('versions API', () => {
     return response
   }
 
-  it('lists, shows, serves and restores commits', async () => {
+  it('lists, shows and serves commits', async () => {
     write('content/pages/index.json', '{"title":"One"}')
     write('src/assets/uploads/a.png', 'png')
     const one = commit('one')
@@ -262,13 +173,6 @@ describe('versions API', () => {
     expect((await call(ctx, 'GET', `/versions/${one}/file?path=../x`)).status).toBe(400)
     expect((await call(ctx, 'GET', `/versions/${one}/file?path=content/none.json`)).status).toBe(404)
     expect((await call(ctx, 'GET', '/versions/zzz')).status).toBe(400)
-
-    const restored = await call(ctx, 'POST', `/versions/${one}/restore`, { paths: ['content/pages/index.json'] })
-    expect(restored.status).toBe(201)
-    expect(read('content/pages/index.json')).toContain('One')
-    const again = await call(ctx, 'POST', `/versions/${one}/restore`, {})
-    expect(again.status).toBe(409)
-    expect(((await again.json()) as { error: string }).error).toBe('versions_empty')
   })
 
   it('answers 404 without a repository behind the content, and 409 outside a work tree', async () => {

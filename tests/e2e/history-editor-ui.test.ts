@@ -18,14 +18,25 @@ const ABOUT = 'content/pages/about.json'
 let site: StarterCopy
 let server: DevServer | undefined
 let browser: Browser
-let start = ''
+/** The commit every test starts from. */
+let base = ''
 
 interface PageFile {
   title: string
   seo: Record<string, unknown>
   sections: { type: string; props: Record<string, unknown> }[]
 }
-const git = (...args: string[]) => execFileSync('git', args, { cwd: site.root, encoding: 'utf8' }).trim()
+/** The editor may still be reading the repository for a page that has just closed, so this waits for git's lock. */
+const git = (...args: string[]): string => {
+  for (let left = 40; ; left -= 1) {
+    try {
+      return execFileSync('git', args, { cwd: site.root, encoding: 'utf8', stdio: 'pipe' }).trim()
+    } catch (error) {
+      if (left === 0 || !String(error).includes('index.lock')) throw error
+      execFileSync('sleep', ['0.05'])
+    }
+  }
+}
 const commit = (message: string) => {
   git('add', '-A')
   git('commit', '-q', '-m', message)
@@ -37,6 +48,10 @@ const heroOf = (page: PageFile) => {
   return hero
 }
 
+/**
+ * One commit that changes two pages, then one that edits the first of them again. Made before the server starts: files
+ * that change several times within a moment are not always read again in the end, and their page is then a 404.
+ */
 beforeAll(async () => {
   site = copyStarter({ label: 'history-ui' })
   fs.writeFileSync(path.join(site.root, '.gitignore'), 'node_modules\n.astro\n.editor\n')
@@ -45,7 +60,16 @@ beforeAll(async () => {
   git('config', 'user.name', 'Ann')
   git('config', 'commit.gpgsign', 'false')
   commit('Start')
-  start = git('rev-parse', 'HEAD')
+  const home = readPage(HOME)
+  const { props } = heroOf(home)
+  props.heading = 'A heading to undo'
+  delete props.marks
+  site.writeJson(HOME, home)
+  site.writeJson(ABOUT, { ...readPage(ABOUT), title: 'About us' })
+  commit('Two pages')
+  site.writeJson(HOME, { ...home, seo: { ...home.seo, title: 'A later title' } })
+  commit('Later')
+  base = git('rev-parse', 'HEAD')
   server = await startDevServer({
     port,
     root: site.root,
@@ -62,18 +86,8 @@ afterAll(async () => {
   site?.remove()
 })
 
-/** One commit that changes two pages, then one that edits the first of them again. */
 beforeEach(() => {
-  git('reset', '-q', '--hard', start)
-  const [home, about] = [readPage(HOME), readPage(ABOUT)]
-  const { props } = heroOf(home)
-  props.heading = 'A heading to undo'
-  delete props.marks
-  site.writeJson(HOME, home)
-  site.writeJson(ABOUT, { ...about, title: 'About us' })
-  commit('Two pages')
-  site.writeJson(HOME, { ...home, seo: { ...home.seo, title: 'A later title' } })
-  commit('Later')
+  git('reset', '-q', '--hard', base)
 })
 
 async function openCommit(page: Page, message: string) {
@@ -112,6 +126,50 @@ describe('the History screen', () => {
     // The page itself, once the editor has loaded it again.
     await page.keyboard.press('Escape')
     await heading.filter({ hasText: 'Say what you do in one line.' }).waitFor()
+    await page.close()
+  })
+
+  it('leaves a page a draft unless its status is ticked too', async () => {
+    const about = readPage(ABOUT)
+    site.writeJson(ABOUT, { ...about, title: 'About, not ready', status: 'draft' })
+    commit('Take About offline')
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    await openClean(page, origin, '/about')
+    const history = await openCommit(page, 'Take About offline')
+    // What the commit did, in the words of the Page tab.
+    const row = history.locator('.bm-diff-row', { hasText: 'Status' })
+    await row.waitFor()
+    expect(await row.locator('.bm-diff-chip').allTextContents()).toEqual(['Before: published', 'After: draft'])
+    await history.getByRole('button', { name: 'Undo changes…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Choose what to undo' })
+    const status = dialog.getByRole('checkbox', { name: /: Status$/ })
+    await status.waitFor()
+    expect(await status.isChecked()).toBe(false)
+    const change = dialog.locator('.bm-undo-row', { hasText: 'Status' })
+    expect(await change.locator('.bm-badge').textContent()).toBe('Publishes it')
+    expect(await change.locator('.bm-diff-chip').allTextContents()).toEqual(['Now: draft', 'After the undo: published'])
+    if (process.env.BEARMINION_E2E_SHOTS) await page.screenshot({ path: path.join(process.env.BEARMINION_E2E_SHOTS, 'undo-publishes.png') })
+    // "Select all" stands for what is safe to undo at once, and leaves it alone.
+    const all = dialog.getByRole('checkbox', { name: 'Select all' })
+    await all.uncheck()
+    await all.check()
+    expect(await status.isChecked()).toBe(false)
+    const undoOne = async () => {
+      // About is the open page, so the editor loads it again.
+      const loaded = page.waitForEvent('load')
+      await dialog.getByRole('button', { name: 'Undo 1 change' }).click()
+      await loaded
+      await page.waitForFunction(() => document.documentElement.hasAttribute('data-bearminion-ready'))
+    }
+    await undoOne()
+    expect(readPage(ABOUT)).toMatchObject({ title: about.title, status: 'draft' })
+
+    await openCommit(page, 'Take About offline')
+    await history.getByRole('button', { name: 'Undo changes…' }).click()
+    await status.check()
+    await undoOne()
+    // As it was before the commit, the content version the editor writes aside.
+    expect({ ...readPage(ABOUT), schemaVersion: undefined }).toEqual(about)
     await page.close()
   })
 

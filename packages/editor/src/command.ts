@@ -6,7 +6,7 @@ import { applyPlan, SECTIONS_PATH } from './add/apply.js'
 import { formatCommand, detectPackageManager, installCommand, missingPackages, runInstall, type Exec } from './add/packages.js'
 import { checkForm } from './add/check-form.js'
 import { applyForm, detectHost, GLUE, HANDLER_PATH, HANDLERS, planForm } from './add/forms.js'
-import { applyHosted, BUILD_SCRIPT, checklist, HOSTS, planHosted, writesHosted, type HostedAction } from './add/hosted.js'
+import { applyHosted, BUILD_SCRIPT, checklist, HOSTS, planHosted, writesHosted } from './add/hosted.js'
 import { readLock, writeLock } from './add/lock.js'
 import {
   CONTENT_MODEL_PATH,
@@ -39,8 +39,8 @@ import {
 } from './add/taxonomy.js'
 import { applySiteFiles, planSiteFiles, type SiteFileAction, writesSiteFile } from './add/site-files.js'
 import { applyTypes, nextSteps, planTypes, writesTypes } from './add/types.js'
-import { dirtyFiles, isPresent, planAdd, writesFile, type FileAction, type Plan } from './add/plan.js'
-import { statusOf, type FileState } from './add/status.js'
+import { dirtyFiles, isPresent, LOOK_FILE, planAdd, replacedFiles, writesFile, type FileAction, type Plan } from './add/plan.js'
+import { fileState, isBehind, leftBehind, type OlderSections, statusOf, type FileState } from './add/status.js'
 import { SITE_GROUP } from './registry/group-names.js'
 import { REGISTRY_SCHEMA_VERSION, type Registry, type RegistryItem } from './registry/types.js'
 import { SectionsError, staleSectionsMessage, syncSections } from './sections-manifest.js'
@@ -52,7 +52,7 @@ const HELP = `The bearminion command line.
 Usage
   npx bearminion add <section...> [options]
   npx bearminion add --list
-  npx bearminion add site-files [--skip-changed]
+  npx bearminion add site-files [--skip-changed] [--styles]
   npx bearminion add form [<service>] [--host <host>]
   npx bearminion add hosted [--host vercel]
   npx bearminion add redirects [--host vercel]
@@ -70,7 +70,8 @@ Usage
 Commands
   add               Copy sections into this site, with the files they need
   add site-files    Bring the starter's files that belong to no section up to this release: layouts, header, footer, page
-                    routes, src/lib. Files you changed are never replaced. Run it after updating the package
+                    routes, src/lib. Files you changed are never replaced, and src/styles/global.css only with --styles.
+                    Run it after updating the package
   add hosted        Set the site up for the hosted editor: the starter files it needs, the editor module, and a build for the editor deployment
   add redirects     Have Vercel answer the redirects of the editor itself. Netlify and Cloudflare need nothing
   add type          Declare a content type: posts, projects, an About page. Asks what it is in a terminal, or takes flags.
@@ -95,6 +96,7 @@ Options for add
 
 Options for add site-files
   --skip-changed    When a file was changed by you and by this release, leave it alone and update the others
+  --styles          Take this release's src/styles/global.css too: your site's fonts, colours, corners and spacing
   --dry-run, -y, --overwrite, --diff, --install, --json work as for sections
 
 Options for add form
@@ -220,6 +222,7 @@ function parse(argv: readonly string[]) {
       taxonomy: { type: 'string', multiple: true },
       force: { type: 'boolean', default: false },
       'skip-changed': { type: 'boolean', default: false },
+      styles: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   })
@@ -272,12 +275,40 @@ const LABELS: Record<FileAction, string> = {
   update: 'update',
   conflict: 'conflict',
   overwrite: 'overwrite',
+  keep: 'keep',
 }
 
 const NOTES: Partial<Record<FileAction, string>> = {
   update: 'an earlier release that you did not change',
   conflict: 'you changed it',
   overwrite: 'you changed it',
+  keep: 'yours, left alone',
+}
+
+const TAKE_STYLES = 'npx bearminion add site-files --styles'
+const COMPARE_SITE_FILES = 'npx bearminion add site-files --diff --dry-run'
+
+/**
+ * Why a command left the stylesheet alone, and what to run for this release's. Nothing when the release has no newer
+ * one: the owner's edits are then all that sets the two apart.
+ */
+function lookNote(state: FileState | undefined, skip = ''): string | undefined {
+  if (!isBehind(state)) return undefined
+  const next =
+    state === 'outdated' ? `To take this release's: ${TAKE_STYLES}${skip}` : `To compare it with this release's: ${COMPARE_SITE_FILES}`
+  return `${LOOK_FILE} sets your site's look, so it was left as it is. ${next}`
+}
+
+/** The sections an update leaves on an earlier release, and the one command that brings them along. */
+function olderSectionsNote({ outdated, changed }: OlderSections, adding: readonly string[] = []): string[] {
+  if (outdated.length + changed.length === 0) return []
+  const lines = [
+    `Sections from an earlier release: ${[...outdated, ...changed].join(', ')}. This release's shared files (type, spacing, buttons) go under them, so a page can mix two looks.`,
+  ]
+  if (outdated.length > 0) lines.push(`Update them together: npx bearminion add ${[...adding, ...outdated].join(' ')}`)
+  if (changed.length > 0)
+    lines.push(`You changed files of ${changed.join(', ')}. See how first: npx bearminion add ${changed.join(' ')} --diff`)
+  return lines
 }
 
 function diffAgainstRelease(root: string, registryDir: string, file: string): string {
@@ -349,9 +380,13 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
     if (!items.includes(item)) items.push(item)
   }
 
+  const adding = items.map((item) => item.dir)
   let plan: Plan
+  let older: OlderSections
   try {
-    plan = planAdd(root, registry, items, { overwrite: values.overwrite, lock: readLock(root, registry.template) })
+    const lock = readLock(root, registry.template)
+    plan = planAdd(root, registry, items, { overwrite: values.overwrite, lock })
+    older = leftBehind(root, registry, lock, SECTIONS_PATH, replacedFiles(plan.files), adding)
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
@@ -365,6 +400,7 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
         version: registry.version,
         sections: plan.sections.map((section) => section.dir),
         files: plan.files.map(({ path: file, action }) => ({ path: file, action })),
+        olderSections: [...older.outdated, ...older.changed],
         npm: plan.npm,
         dirty: plan.dirty,
         ...extra,
@@ -416,6 +452,7 @@ async function runAdd(root: string, names: string[], values: Values, io: Io): Pr
   if (!json && plan.files.some((file) => file.action === 'update')) {
     log('Shared files that you did not change are replaced by this release. Other sections use them: read the diff and run your build.')
   }
+  if (!json) for (const line of olderSectionsNote(older, adding)) log(line)
   if (!json && plan.dirty.length > 0) log(`Uncommitted changes in ${plan.dirty.join(', ')} will be overwritten.`)
 
   if (values['dry-run']) {
@@ -480,10 +517,16 @@ async function runAddSiteFiles(root: string, names: string[], values: Values, io
   let loaded: ReturnType<typeof loadRegistry>
   let lock: ReturnType<typeof readLock>
   let plan: ReturnType<typeof planSiteFiles>
+  let older: OlderSections
   try {
     loaded = loadRegistry(io.registryDir)
     lock = readLock(root, loaded.registry.template)
-    plan = planSiteFiles(root, loaded.registry, lock, { overwrite: values.overwrite, skipChanged: values['skip-changed'] })
+    plan = planSiteFiles(root, loaded.registry, lock, {
+      overwrite: values.overwrite,
+      skipChanged: values['skip-changed'],
+      styles: values.styles,
+    })
+    older = leftBehind(root, loaded.registry, lock, SECTIONS_PATH, replacedFiles(plan.files))
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
@@ -491,14 +534,20 @@ async function runAddSiteFiles(root: string, names: string[], values: Values, io
   const conflicts = plan.files.filter((file) => file.action === 'conflict')
   const writes = plan.files.filter((file) => writesSiteFile(file.action))
   const edited = plan.files.filter((file) => file.action === 'keep' && file.state === 'edited')
-  const skipped = plan.files.filter((file) => file.action === 'keep' && file.state !== 'edited')
-  const dirty = dirtyFiles(
-    root,
-    writes.filter((file) => file.action !== 'create').map((file) => file.path),
-  )
+  // The stylesheet stays until it is asked for. Asked for and changed, it is a file like any other.
+  const look = values.styles
+    ? undefined
+    : plan.files.find((file) => file.path === LOOK_FILE && file.action === 'keep' && isBehind(file.state))
+  const skipped = plan.files.filter((file) => file.action === 'keep' && file.state !== 'edited' && file !== look)
+  const dirty = dirtyFiles(root, replacedFiles(plan.files))
   const installPlan = Object.keys(plan.npm).length > 0 ? installCommand(detectPackageManager(root), plan.npm) : undefined
+  const olderSections = [...older.outdated, ...older.changed]
   const report = (extra: Record<string, unknown>) =>
-    JSON.stringify({ ok: conflicts.length === 0, version: registry.version, files: plan.files, npm: plan.npm, dirty, ...extra }, null, 2)
+    JSON.stringify(
+      { ok: conflicts.length === 0, version: registry.version, files: plan.files, olderSections, npm: plan.npm, dirty, ...extra },
+      null,
+      2,
+    )
   const plural = (count: number) => `${count} file${count === 1 ? '' : 's'}`
 
   if (!json) {
@@ -508,13 +557,14 @@ async function runAddSiteFiles(root: string, names: string[], values: Values, io
       log(`  ${file.action.padEnd(9)} ${file.path}  (${SITE_FILE_NOTES[file.action] ?? changedNote(file.state)})`)
     for (const file of skipped) log(`  ${'skip'.padEnd(9)} ${file.path}  (${changedNote(file.state)})`)
     for (const file of edited) log(`  ${'keep'.padEnd(9)} ${file.path}  (changed by you, nothing newer in this release)`)
+    if (look) log(`  ${'keep'.padEnd(9)} ${look.path}  (${NOTES.keep})`)
     const same = plan.files.filter((file) => file.action === 'same').length
     if (same > 0) log(`  ${plural(same)} already match${same === 1 ? 'es' : ''} this release.`)
     log('')
   }
 
   if (values.diff && !json) {
-    for (const file of [...conflicts, ...skipped]) {
+    for (const file of [...conflicts, ...skipped, ...(look ? [look] : [])]) {
       log(diffAgainstRelease(root, registryDir, file.path))
       log('')
     }
@@ -531,6 +581,10 @@ async function runAddSiteFiles(root: string, names: string[], values: Values, io
     }
     return 1
   }
+  // Not to someone who is looking at the difference already.
+  const stylesheet =
+    values.diff && look?.state !== 'outdated' ? undefined : lookNote(look?.state, skipped.length > 0 ? ' --skip-changed' : '')
+  if (!json) for (const line of [...(stylesheet ? [stylesheet] : []), ...olderSectionsNote(older)]) log(line)
   if (writes.length === 0) {
     log(json ? report({ written: [] }) : 'Nothing to write.')
     return 0
@@ -647,10 +701,7 @@ async function runAddHosted(root: string, names: string[], values: Values, io: I
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
-  plan.dirty = dirtyFiles(
-    root,
-    plan.files.filter((file) => file.action === 'update' || file.action === 'overwrite').map((file) => file.path),
-  )
+  plan.dirty = dirtyFiles(root, replacedFiles(plan.files))
   const conflicts = plan.files.filter((file) => file.action === 'conflict')
   const changes = plan.files.filter((file) => file.action !== 'same')
   const installPlan = Object.keys(plan.npm).length > 0 ? installCommand(plan.packageManager, plan.npm) : undefined
@@ -671,14 +722,13 @@ async function runAddHosted(root: string, names: string[], values: Values, io: I
       null,
       2,
     )
-  const label = (action: HostedAction) => (LABELS as Record<string, string>)[action] ?? action
 
   if (!json) {
     log(`${values['dry-run'] ? 'Would set up' : 'Setting up'} the hosted editor for ${host.name} (bearminion ${registry.version})`)
     log('')
     for (const file of changes) {
-      const note = file.action === 'keep' ? 'yours, left alone' : NOTES[file.action as FileAction]
-      log(`  ${label(file.action).padEnd(9)} ${file.path}${note ? `  (${note})` : ''}`)
+      const note = NOTES[file.action]
+      log(`  ${LABELS[file.action].padEnd(9)} ${file.path}${note ? `  (${note})` : ''}`)
     }
     if (plan.script === 'add') log(`  ${'add'.padEnd(9)} package.json  (script "${BUILD_SCRIPT}": ${plan.scriptCommand})`)
     const same = plan.files.length - changes.length
@@ -973,7 +1023,7 @@ async function writeDeclaration(root: string, values: Values, io: Io, feature: F
   }
   const { registry, dir: registryDir } = loaded
   plan.dirty = dirtyFiles(root, [
-    ...plan.files.filter((file) => file.action === 'update' || file.action === 'overwrite').map((file) => file.path),
+    ...replacedFiles(plan.files),
     ...(declaration?.writes.filter((write) => write.action === 'update').map((write) => write.path) ?? []),
   ])
   const conflicts = plan.files.filter((file) => file.action === 'conflict')
@@ -1054,6 +1104,10 @@ async function writeDeclaration(root: string, values: Values, io: Io, feature: F
   if (!json && plan.files.some((file) => file.action === 'update')) {
     log("The starter's files that you did not change are replaced by this release. Read the diff and run your build.")
   }
+  const release = registry.files[LOOK_FILE]
+  const keepsLook = plan.files.some((file) => file.path === LOOK_FILE && file.action === 'keep')
+  const stylesheet = lookNote(keepsLook && release ? fileState(root, LOOK_FILE, release, lock) : undefined)
+  if (!json && stylesheet) log(stylesheet)
   if (!json && plan.dirty.length > 0) log(`Uncommitted changes in ${plan.dirty.join(', ')} will be overwritten.`)
 
   if (values['dry-run']) {
@@ -1141,6 +1195,13 @@ const STATE_TEXT: Record<FileState, string> = {
   missing: 'missing',
 }
 
+/** The same for the stylesheet: no command replaces it, or stops on it, until it is asked for. */
+const LOOK_TEXT: Partial<Record<FileState, string>> = {
+  outdated: "outdated (you did not change it; it sets your site's look, so `add` leaves it alone)",
+  conflict: "conflict (you and the release both changed it; it sets your site's look, so `add` leaves it alone)",
+  differs: "differs (not this release's, and no lock says why; it sets your site's look, so `add` leaves it alone)",
+}
+
 /** "2 outdated, 1 edited", or "current". */
 const countsText = (counts: Partial<Record<FileState, number>>): string =>
   Object.entries(counts)
@@ -1212,19 +1273,22 @@ function runStatus(root: string, values: Values, io: Io): number {
     log('')
     for (const file of status.files) {
       const users = [...file.sections, ...(file.groups?.includes(SITE_GROUP) ? ['site files'] : [])]
-      log(`${file.path}: ${STATE_TEXT[file.state]} (${users.join(', ')})`)
+      const state = (file.path === LOOK_FILE ? LOOK_TEXT[file.state] : undefined) ?? STATE_TEXT[file.state]
+      log(`${file.path}: ${state} (${users.join(', ')})`)
     }
   }
   log('')
   const site = status.siteFiles
+  // Without it the command would stop on a file you changed.
+  const skip = site && site.blocked.length > 0 ? ' --skip-changed' : ''
+  const newLook = site?.styles === 'outdated'
   if (status.updatable.length > 0) log(`Bring up to date: npx bearminion add ${status.updatable.join(' ')}`)
-  if (site?.update) {
-    log(`Bring the site files up to date: npx bearminion add site-files${site.blocked.length > 0 ? ' --skip-changed' : ''}`)
+  if (site?.update) log(`Bring the site files up to date: npx bearminion add site-files${skip}`)
+  if (site && (site.blocked.length > 0 || (site.styles && !newLook))) {
+    log(`Changed by you and different from the release, to merge by hand: ${COMPARE_SITE_FILES}`)
   }
-  if (site && site.blocked.length > 0) {
-    log(`Changed by you and different from the release, to merge by hand: npx bearminion add site-files --diff --dry-run`)
-  }
-  if (status.updatable.length === 0 && !site?.update) log('Nothing to update.')
+  if (newLook) log(`Take this release's ${LOOK_FILE} too, which can change how the site looks: ${TAKE_STYLES}${skip}`)
+  if (status.updatable.length === 0 && !site?.update && !newLook) log('Nothing to update.')
   return 0
 }
 

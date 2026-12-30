@@ -14,9 +14,9 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
-    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
-    "@fontsource/instrument-serif": "^5.3.1",
-    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
+    "@fontsource/instrument-serif": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.3",
     "bearminion": "^1.32.2",
@@ -28,10 +28,10 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@storybook-astro/framework": "^1.13.0",
-    "@storybook/builder-vite": "^10.6.2",
+    "@storybook-astro/framework": "^2.2.0",
+    "@storybook/builder-vite": "^11.1.2",
     "@types/node": "^22.20.8",
-    "storybook": "^10.6.2",
+    "storybook": "^11.1.2",
     "typescript": "~5.9.3"
   }
 }

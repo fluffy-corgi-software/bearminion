@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import { gallery } from './definition'
 import Gallery from './Gallery.astro'
 
@@ -14,6 +14,7 @@ export default {
   component: Gallery,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('gallery'),
+  render: renderWithPaths,
 }
 
 export const Grid = { args: { section, index: 0 } }

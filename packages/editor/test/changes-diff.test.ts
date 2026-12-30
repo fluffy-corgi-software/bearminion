@@ -54,6 +54,38 @@ describe('version diff', () => {
     expect(describeSiteDiff({ name: 'Demo' }, null).rows).toHaveLength(1)
   })
 
+  it('says "published" for a page without a status, and "on" for a switch nobody touched', () => {
+    const page = { title: 'About', sections: [] }
+    const row = { label: 'Status', path: 'status', kind: 'changed', is: 'field' }
+    const drafted = describePageDiff(page, { ...page, status: 'draft' })
+    expect(drafted.rows).toEqual([{ ...row, before: 'published', after: 'draft' }])
+    expect(drafted.summary).toBe('1 field changed')
+    expect(describePageDiff({ ...page, status: 'draft' }, page).rows).toEqual([{ ...row, before: 'draft', after: 'published' }])
+    expect(describePageDiff({ ...page, fields: { draft: true } }, { ...page, fields: { draft: false } }).rows).toEqual([
+      { ...row, path: 'fields › draft', before: 'draft', after: 'published' },
+    ])
+    // A page made as a draft was not published before, and neither is a deleted one after.
+    expect(describePageDiff(null, { ...page, status: 'draft' }).rows).toContainEqual({ ...row, kind: 'added', after: 'draft' })
+    expect(describePageDiff({ ...page, status: 'draft' }, null).rows).toContainEqual({ ...row, kind: 'removed', before: 'draft' })
+
+    const site = (seo: object) => ({ seo: { titleTemplate: '%s', ...seo } })
+    expect(describeSiteDiff(site({}), site({ robots: false })).rows).toEqual([
+      { ...row, label: 'Site · search engines', path: 'seo › robots', before: 'on', after: 'off' },
+    ])
+    expect(describeSiteDiff(site({ sitemap: false }), site({})).rows).toEqual([
+      { ...row, label: 'Site · sitemap', path: 'seo › sitemap', before: 'off', after: 'on' },
+    ])
+  })
+
+  it('leaves a field alone that only shares the name of a setting', () => {
+    const page = (fields: object) => ({ title: 'About', fields: { excerpt: 'Short', ...fields }, sections: [] })
+    expect(describePageDiff(page({}), page({ draft: 'First words' })).rows).toEqual([
+      { label: 'Fields › draft', path: 'fields › draft', kind: 'added', is: 'field', after: 'First words' },
+    ])
+    const offer = (props: object) => ({ sections: [section('a', 'offer', '', { heading: 'Offer', ...props })] })
+    expect(describePageDiff(offer({}), offer({ status: 'draft' })).rows).toMatchObject([{ kind: 'added', after: 'draft' }])
+  })
+
   it('labels page fields and site fields', () => {
     expect(describePageDiff({ title: 'A' }, { title: 'B' }).rows[0]).toMatchObject({ label: 'Title', path: 'title', is: 'field' })
     const site = describeSiteDiff({ header: { links: [{ label: 'Blog' }] } }, { header: { links: [{ label: 'News' }] } })

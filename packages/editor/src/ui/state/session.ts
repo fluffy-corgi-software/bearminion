@@ -2,7 +2,7 @@ import { batch } from '@preact/signals'
 import { applyPendingEdits, type PageDraft, slugFromPath } from '../../draft.js'
 import { reloadDecision } from '../../draft-store.js'
 import { setSlashPolicy } from '../../public-path.js'
-import type { ContentTypeInfo, EntryListItem, TaxonomyInfo, TermInfo } from '../../api-types.js'
+import type { ContentTypeInfo, EntryListItem, SingleListItem, TaxonomyInfo, TermInfo } from '../../api-types.js'
 import {
   currentLocale,
   getAccount,
@@ -60,6 +60,7 @@ function sortText(value: unknown): string | undefined {
 export function typeDocuments(
   types: readonly ContentTypeInfo[],
   entries: Readonly<Record<string, readonly EntryListItem[]>>,
+  singles: Readonly<Record<string, SingleListItem>> = {},
 ): PageSummary[] {
   const documents: PageSummary[] = []
   for (const type of types) {
@@ -72,6 +73,7 @@ export function typeDocuments(
         type: type.id,
         path: type.path,
         fixed: 'single',
+        ...singles[type.id],
       })
       continue
     }
@@ -221,7 +223,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       doc.taxonomies.value = taxonomies
       doc.terms.value = terms
       doc.newTerms.value = {}
-      if (listRes.ok) doc.pages.value = [...listRes.value.pages, ...typeDocuments(types, entries)]
+      if (listRes.ok) doc.pages.value = [...listRes.value.pages, ...typeDocuments(types, entries, listRes.value.singles)]
       if (imageRes.ok) {
         doc.images.value = imageRes.value.images
         if (imageRes.value.limits) setUploadRules(imageRes.value.limits)
@@ -279,7 +281,7 @@ export function createSession(doc: DocumentStore, ui: UiState, edits: Edits, dra
       return
     }
     batch(() => {
-      doc.pages.value = [...pages.value.pages, ...typeDocuments(types, lists.entries)]
+      doc.pages.value = [...pages.value.pages, ...typeDocuments(types, lists.entries, pages.value.singles)]
       doc.terms.value = lists.terms
       ui.toasts.dismissKey('lists')
     })

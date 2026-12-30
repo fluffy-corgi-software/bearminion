@@ -182,7 +182,8 @@ describe('PUT /images/:filename', () => {
     expect(saved).toMatchObject({ status: 200, body: { applied: [], files: ['media.json', 'media.de.json'] } })
     expect(read(context, 'media.json')).toEqual({ images: { [BEAR]: { alt: 'A bear' } } })
     expect(await image(context, BEAR)).toMatchObject({ alt: 'A bear', alts: { en: 'A bear', de: 'Ein Bär' } })
-    expect((await image(context, BEAR, '?locale=de'))?.alt).toBe('Ein Bär')
+    // Without the usage too: the image picker searches the same texts as Media.
+    expect(await image(context, BEAR, '?locale=de')).toMatchObject({ alt: 'Ein Bär', alts: { en: 'A bear', de: 'Ein Bär' } })
     expect(await image(context, FOX)).not.toHaveProperty('alt')
     // The pages are as they were.
     expect(heroAlt(context, 'pages/index.json')).toBe('')

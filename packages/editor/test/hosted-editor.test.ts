@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { multi, single } from '../src/content-types.js'
+import { type Entry, multi, single } from '../src/content-types.js'
+import { withDraft } from '../src/draft-status.js'
 import { type HostedEditorConfig, AUTH_PREFIX, EDITOR_SCRIPT_PATH, createHostedAuth, createHostedEditor } from '../src/hosted.js'
 import { API_PREFIX } from '../src/model.js'
 import type { ThemePreviewSource } from '../src/preview.js'
+import { siteRoutes } from '../src/routing.js'
 import { stableStringify } from '../src/stable-json.js'
 import { defineLocales } from '../src/locales.js'
 import { defineTaxonomies, taxonomy } from '../src/taxonomies.js'
@@ -971,6 +973,102 @@ describe('a save in pull request mode', () => {
       { from: '/about', to: '/team' },
     ])
     expect(github.pulls[2]?.body).not.toContain('The address changed')
+  })
+})
+
+describe('drafts', () => {
+  const seo = (title: string) => ({ title, description: '', noindex: false, nofollow: false })
+  const document = (slug: string, extra: Record<string, unknown> = {}) => ({ slug, title: slug, seo: seo(slug), sections: [], ...extra })
+  const model = {
+    types: {
+      blog: multi({ path: '/blog/{slug}', fields: z.object({ date: z.iso.date(), draft: z.boolean().default(false) }) }),
+      company: single({ path: '/company' }),
+    },
+    locales: defineLocales({ default: 'en', list: ['en', 'de'] }),
+  }
+
+  it.each(['direct', 'pr'] as const)(
+    'a published translation of the home page, a single and a post is in the build of its language, in %s mode',
+    async (mode) => {
+      const { github, signIn, call, same } = world({ model, store: { mode } })
+      github.push({
+        'content/pages/index.json': stableStringify(document('index')),
+        'content/pages/404.json': stableStringify(document('404')),
+        'content/singles/company.json': stableStringify(document('company')),
+        'content/blog/opening.json': stableStringify(document('opening', { fields: { date: '2026-12-01', draft: false } })),
+      })
+      const { session } = await signIn('tok-ann')
+      const api = async (method: string, route: string, body?: unknown) => {
+        const init = { cookie: session ?? '', headers: same, ...(body === undefined ? {} : { body }) }
+        const response = await call(method, `${API_PREFIX}${route}`, init)
+        return { status: response.status, body: (await response.json()) as Record<string, unknown> }
+      }
+      /** Merges what waits on a pull request, and says on which branch it was. In direct mode there is nothing. */
+      const merged = () => {
+        const open = github.pulls.filter((pull) => pull.state === 'open')
+        for (const pull of open) github.merge(pull.number, { deleteBranch: true })
+        return open.map((pull) => pull.head)
+      }
+      /** The German addresses a build of the default branch has. */
+      const built = () => {
+        const read = (file: string) => {
+          const text = github.text(`content/${file}`)
+          return text === undefined ? [] : [JSON.parse(text) as Entry]
+        }
+        const [company] = read('de/singles/company.json')
+        const german = {
+          pages: read('de/pages/index.json'),
+          entries: { blog: read('de/blog/eroeffnung.json') },
+          ...(company ? { singles: { company } } : {}),
+        }
+        const routes = siteRoutes(model, { pages: read('pages/index.json'), localized: { de: german } })
+        return routes.filter((route) => route.locale === 'de').map((route) => route.path)
+      }
+
+      for (const body of [{ slug: 'index' }, { type: 'company' }, { type: 'blog', slug: 'opening', newSlug: 'eroeffnung' }]) {
+        expect((await api('POST', '/translations', { ...body, locale: 'de' })).status).toBe(201)
+        expect(merged()).toHaveLength(mode === 'pr' ? 1 : 0)
+      }
+      expect(built()).toEqual([])
+      const lists = async () => ({
+        ...(await api('GET', '/pages?locale=de')).body,
+        ...(await api('GET', '/types/blog/entries?locale=de')).body,
+      })
+      expect(await lists()).toMatchObject({
+        pages: [{ slug: 'index', draft: true }],
+        singles: { company: { draft: true, translations: { en: 'company' } } },
+        entries: [{ slug: 'eroeffnung', draft: true }],
+      })
+
+      // What Publish in a list does: the document as it is stored, its status changed the way its type keeps it.
+      for (const [route, ownField, branch] of [
+        ['/pages/index', false, 'bearminion/page/de/index'],
+        ['/types/company/document', false, 'bearminion/company-de'],
+        ['/types/blog/entries/eroeffnung', true, 'bearminion/blog/de/eroeffnung'],
+      ] as const) {
+        const opened = (await api('GET', `${route}?locale=de`)).body as unknown as Entry
+        expect((await api('PUT', `${route}?locale=de`, withDraft(opened, false, ownField))).status).toBe(200)
+        expect(merged()).toEqual(mode === 'pr' ? [branch] : [])
+      }
+      expect(built()).toEqual(['/de', '/de/company', '/de/blog/eroeffnung'])
+      const published = await lists()
+      expect(published).toMatchObject({ pages: [{ slug: 'index' }], entries: [{ slug: 'eroeffnung' }] })
+      expect(JSON.stringify(published)).not.toMatch(/"draft":true|"missing"/)
+      expect((await api('GET', '/pages')).body).toMatchObject({ singles: { company: { translations: { de: 'company' } } } })
+    },
+  )
+
+  it.each(['direct', 'pr'] as const)('a copy of a published post is a draft, in %s mode', async (mode) => {
+    const { github, signIn, call, same } = world({ model, store: { mode } })
+    const post = document('opening', { fields: { date: '2026-12-01', draft: false } })
+    github.push({ 'content/blog/opening.json': stableStringify(post) })
+    const { session } = await signIn('tok-ann')
+    const body = { slug: 'opening-copy', title: 'Opening (copy)', template: 'opening', status: 'draft' }
+    const response = await call('POST', `${API_PREFIX}/types/blog/entries`, { cookie: session ?? '', headers: same, body })
+    expect(response.status).toBe(201)
+    const branch = mode === 'pr' ? 'bearminion/blog-opening-copy' : undefined
+    const copy = JSON.parse(github.text('content/blog/opening-copy.json', branch) ?? '{}') as Entry
+    expect([copy.status, copy.fields]).toEqual([undefined, { date: '2026-12-01', draft: true }])
   })
 })
 

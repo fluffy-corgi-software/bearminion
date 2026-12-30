@@ -67,6 +67,9 @@ export function bearminion(options: BearminionOptions): BearminionIntegration {
           return
         }
         if (stale) logger.warn(stale.message)
+        // Storybook loads the site's config the way the dev server does, and runs the scripts integrations add to a page.
+        // A story is no page of the site: there is nothing to edit, and the editor would lie over it.
+        if (process.env.STORYBOOK === 'true') return
         const context = resolveEditorContext(options, rootInput(config.root))
         updateConfig({
           vite: {

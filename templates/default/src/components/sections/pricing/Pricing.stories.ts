@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import { sectionEntry } from '../../../stories/sample'
 import Pricing from './Pricing.astro'
 
@@ -9,6 +9,7 @@ export default {
   component: Pricing,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('pricing'),
+  render: renderWithPaths,
 }
 
 export const Home = {

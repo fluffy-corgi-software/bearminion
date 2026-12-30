@@ -4,6 +4,7 @@
  */
 import { DEFAULT_REDIRECT_STATUS, type RedirectStatus } from './redirects.js'
 import { formatJsonLd, jsonLdWarnings, parseJsonLdInput, type JsonLdBlock } from './json-ld.js'
+import { foldText } from './slugify.js'
 
 export const NAV_OPEN_WIDTH = 248
 /** A column of squares as wide as the top bar is high. */
@@ -179,7 +180,8 @@ export function relativeTime(iso: string | undefined, now: number = Date.now()):
 
 // ---------- content listings ----------
 
-export type RowStatus = 'published' | 'draft' | 'unsaved'
+/** `missing`: a single nobody has written in the language being edited, so there is nothing to publish yet. */
+export type RowStatus = 'published' | 'draft' | 'unsaved' | 'missing'
 
 export interface ListingRow {
   slug: string
@@ -200,7 +202,7 @@ export interface ListingRow {
   fixed?: boolean
 }
 
-export type ListingFilter = 'all' | RowStatus
+export type ListingFilter = 'all' | Exclude<RowStatus, 'missing'>
 export type ListingSortKey = 'title' | 'path' | 'status' | 'indexed' | 'updatedAt'
 export interface ListingSort {
   key: ListingSortKey
@@ -217,27 +219,19 @@ export function canDeleteRow(row: ListingRow): boolean {
 
 export function statusCounts(rows: readonly ListingRow[]): Record<ListingFilter, number> {
   const counts: Record<ListingFilter, number> = { all: rows.length, published: 0, draft: 0, unsaved: 0 }
-  for (const row of rows) counts[row.status] += 1
+  for (const row of rows) if (row.status !== 'missing') counts[row.status] += 1
   return counts
 }
 
-/** Without accents and case, for searching. */
-const fold = (value: string) =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-
 /** Rows whose title or slug holds the query (case and accents ignored), with the given status. */
 export function filterRows<T extends ListingRow>(rows: readonly T[], query: string, filter: ListingFilter): T[] {
-  const needle = fold(query.trim())
+  const needle = foldText(query)
   return rows.filter(
-    (row) =>
-      (filter === 'all' || row.status === filter) && (needle === '' || fold(row.title).includes(needle) || fold(row.slug).includes(needle)),
+    (row) => (filter === 'all' || row.status === filter) && (foldText(row.title).includes(needle) || foldText(row.slug).includes(needle)),
   )
 }
 
-const STATUS_ORDER: Record<RowStatus, number> = { unsaved: 0, draft: 1, published: 2 }
+const STATUS_ORDER: Record<RowStatus, number> = { unsaved: 0, draft: 1, missing: 2, published: 3 }
 
 /** A stable sort: rows that compare equal keep their order. A row with no update time sorts last either way. */
 export function sortRows<T extends ListingRow>(rows: readonly T[], sort: ListingSort, locale = 'en'): T[] {
@@ -327,8 +321,10 @@ export const DEFAULT_REDIRECT_SORT: RedirectSort = { key: 'created', dir: 'desc'
 export const redirectDate = (row: RedirectRow): string | undefined => row.updatedAt ?? row.createdAt
 
 export function filterRedirects<T extends RedirectRow>(rows: readonly T[], query: string, broken: boolean): T[] {
-  const needle = fold(query.trim())
-  return rows.filter((row) => (!broken || row.problem !== undefined) && (fold(row.from).includes(needle) || fold(row.to).includes(needle)))
+  const needle = foldText(query)
+  return rows.filter(
+    (row) => (!broken || row.problem !== undefined) && (foldText(row.from).includes(needle) || foldText(row.to).includes(needle)),
+  )
 }
 
 /** A stable sort. Rows without a date come last either way. */

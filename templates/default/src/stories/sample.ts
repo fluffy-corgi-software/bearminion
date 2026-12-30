@@ -1,5 +1,5 @@
 import type { Site } from '../components/organisms/site-definition'
-import type { Section } from '../components/sections/definitions'
+import { sectionDefinitions, sectionSchema, type Section, type SectionType } from '../components/sections/definitions'
 import home from '../../content/pages/index.json'
 import siteJson from '../../content/site.json'
 
@@ -8,17 +8,17 @@ export const site = siteJson as Site
 
 const sections = home.sections as Section[]
 
-/** A section from the home page JSON, plus its index in that page. */
-export function sectionEntry<T extends Section['type']>(
+/**
+ * A section of the home page, plus its index in that page. A type the home page does not hold starts from its own
+ * defaults, as it does when the editor adds it: one story that throws fails the whole Storybook build.
+ */
+export function sectionEntry<T extends SectionType>(
   type: T,
 ): {
   section: Extract<Section, { type: T }>
   index: number
 } {
   const index = sections.findIndex((item) => item.type === type)
-  const section = sections[index]
-  if (!section || section.type !== type) {
-    throw new Error(`Sample content is missing a ${type} section.`)
-  }
-  return { section: section as Extract<Section, { type: T }>, index }
+  const section = sections[index] ?? sectionSchema.parse({ id: type, type, props: sectionDefinitions[type].defaults })
+  return { section: section as Extract<Section, { type: T }>, index: Math.max(index, 0) }
 }

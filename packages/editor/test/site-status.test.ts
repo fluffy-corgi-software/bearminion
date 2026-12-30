@@ -145,6 +145,28 @@ describe('site status', () => {
     })
   })
 
+  it('reports a stylesheet the release has a newer one of apart from the files to update', async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'bm-status-'))
+    fs.mkdirSync(path.join(root, 'src/styles'), { recursive: true })
+    const look = 'src/styles/global.css'
+    const registryFile = path.join(root, 'registry.json')
+    const release = (history: string[]) =>
+      fs.writeFileSync(
+        registryFile,
+        JSON.stringify({
+          ...catalog,
+          files: { [look]: { hash: 'new', history } },
+          groups: { site: { label: 'Site files', description: '', files: [look] } },
+        }),
+      )
+    const read = localSiteStatus({ root, sections: {} } as unknown as EditorContext, registryFile)
+    fs.writeFileSync(path.join(root, look), ':root {}')
+    release([hashContent(look, ':root {}')])
+    expect((await read()).siteFiles).toEqual({ total: 1, changed: [], styles: { path: look, state: 'update' } })
+    release([])
+    expect((await read()).siteFiles).toEqual({ total: 1, changed: [], styles: { path: look, state: 'conflict' } })
+  })
+
   it('answers GET /status from a local project, comparing files with the registry', async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'bm-status-'))
     const file = 'src/components/sections/hero/Hero.astro'

@@ -29,22 +29,58 @@ export async function startDevServer(options: {
   root?: string
 }): Promise<DevServer> {
   const root = options.root ?? starter
-  const astroBin = path.join(root, 'node_modules', 'astro', 'bin', 'astro.mjs')
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    BEARMINION_CONTENT_DIR: options.contentDir,
-    BEARMINION_UPLOADS_DIR: options.uploadsDir,
-    ...(options.videosDir ? { BEARMINION_VIDEOS_DIR: options.videosDir } : {}),
-    ...(options.formsDir ? { BEARMINION_FORMS_DIR: options.formsDir } : {}),
-    ...options.env,
-  }
+  return startServer({
+    name: 'astro dev',
+    command: process.execPath,
+    args: [
+      path.join(root, 'node_modules', 'astro', 'bin', 'astro.mjs'),
+      'dev',
+      '--port',
+      String(options.port),
+      '--host',
+      '127.0.0.1',
+      '--ignore-lock',
+    ],
+    cwd: root,
+    env: {
+      BEARMINION_CONTENT_DIR: options.contentDir,
+      BEARMINION_UPLOADS_DIR: options.uploadsDir,
+      ...(options.videosDir ? { BEARMINION_VIDEOS_DIR: options.videosDir } : {}),
+      ...(options.formsDir ? { BEARMINION_FORMS_DIR: options.formsDir } : {}),
+      ...options.env,
+    },
+    url: `http://127.0.0.1:${options.port}/`,
+  })
+}
+
+/** Starts `storybook dev` for the default template on `port`. */
+export function startStorybook(port: number): Promise<DevServer> {
+  return startServer({
+    name: 'storybook dev',
+    command: path.join(starter, 'node_modules', '.bin', 'storybook'),
+    args: ['dev', '--ci', '--exact-port', '--port', String(port), '--host', '127.0.0.1'],
+    cwd: starter,
+    url: `http://127.0.0.1:${port}/index.json`,
+  })
+}
+
+/** Runs a server in a process group of its own, so that `stop` ends its children too, and waits until `url` answers. */
+async function startServer(options: {
+  name: string
+  command: string
+  args: string[]
+  cwd: string
+  env?: Record<string, string>
+  url: string
+}): Promise<DevServer> {
+  const env: NodeJS.ProcessEnv = { ...process.env, ...options.env }
   // Vitest's own variables would reach Astro: DEV, PROD and MODE=test make it hide drafts like a build.
   for (const name of ['VITEST', 'VITEST_POOL_ID', 'VITEST_WORKER_ID', 'VITEST_MODE', 'DEV', 'PROD', 'MODE', 'SSR', 'BASE_URL', 'TEST']) {
     delete env[name]
   }
   env.NODE_ENV = 'development'
-  const child = spawn(process.execPath, [astroBin, 'dev', '--port', String(options.port), '--host', '127.0.0.1', '--ignore-lock'], {
-    cwd: root,
+  const child = spawn(options.command, options.args, {
+    cwd: options.cwd,
     detached: true,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -65,7 +101,7 @@ export async function startDevServer(options: {
     }
   }
   try {
-    await waitForHttp(`http://127.0.0.1:${options.port}/`, child, () => logs)
+    await waitForHttp(options.name, options.url, child, () => logs)
   } catch (error) {
     stop()
     throw error
@@ -111,7 +147,7 @@ export async function waitFor(check: () => boolean, label: string): Promise<void
   throw new Error(label)
 }
 
-function waitForHttp(url: string, child: ChildProcess, readLogs: () => string): Promise<void> {
+function waitForHttp(name: string, url: string, child: ChildProcess, readLogs: () => string): Promise<void> {
   return new Promise((resolve, reject) => {
     const started = Date.now()
     let settled = false
@@ -124,8 +160,8 @@ function waitForHttp(url: string, child: ChildProcess, readLogs: () => string): 
       else resolve()
     }
     const timer = setInterval(() => {
-      if (child.exitCode !== null) finish(new Error(`astro dev exited ${child.exitCode}\n${readLogs()}`))
-      else if (Date.now() - started > 20_000) finish(new Error(`astro dev did not serve ${url} (${last})\n${readLogs()}`))
+      if (child.exitCode !== null) finish(new Error(`${name} exited ${child.exitCode}\n${readLogs()}`))
+      else if (Date.now() - started > 20_000) finish(new Error(`${name} did not serve ${url} (${last})\n${readLogs()}`))
     }, 250)
     const probe = async () => {
       while (!settled && child.exitCode === null) {

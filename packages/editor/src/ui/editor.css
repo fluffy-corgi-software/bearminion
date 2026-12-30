@@ -2375,6 +2375,16 @@ details[open] > summary .bm-chevron {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
+/* The search of the picker's Library tab, above the part that scrolls. */
+.bm-modal > .bm-listing-search {
+  flex: none;
+  width: auto;
+  margin: 16px 20px 10px;
+}
+/* Just the room the frame of the image in use takes. */
+.bm-modal > .bm-listing-search + .bm-modal-body {
+  padding-top: 2px;
+}
 .bm-library-item {
   position: relative;
 }
@@ -4576,6 +4586,7 @@ tbody .bm-tr-on:hover {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
 }
 .bm-status .bm-dot {
   width: 6px;
@@ -4588,11 +4599,13 @@ tbody .bm-tr-on:hover {
 .bm-status-published .bm-dot {
   background: oklch(0.55 0.14 145);
 }
-.bm-status-draft {
+.bm-status-draft,
+.bm-status-missing {
   background: var(--bm-fill);
   color: var(--bm-help);
 }
-.bm-status-draft .bm-dot {
+.bm-status-draft .bm-dot,
+.bm-status-missing .bm-dot {
   background: oklch(0.65 0.01 255);
 }
 .bm-status-unsaved {
@@ -4799,8 +4812,24 @@ tbody .bm-tr-on:hover {
 .bm-media-all:hover {
   background: var(--bm-fill);
 }
+/*
+ * The search and the Grid and List switch, at the right end. In a narrow window the search gives way to the bar of the
+ * selection, so that ticking an image does not push the grid down.
+ */
+.bm-media-tools {
+  flex: 1 1 340px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.bm-media-tools .bm-listing-search {
+  flex: 0 1 288px;
+  min-width: 0;
+}
 .bm-media-layout {
-  margin-left: auto;
+  flex: none;
 }
 .bm-panel .bm-media-layout button {
   display: inline-flex;
@@ -6723,6 +6752,10 @@ tbody .bm-tr-on:hover {
 
 .bm-table-langs {
   min-width: 1056px;
+}
+/* Room for "Not translated", which only a site in several languages has. */
+.bm-table-langs .bm-col-status {
+  width: 152px;
 }
 .bm-td-slug {
   overflow: hidden;

@@ -12,6 +12,10 @@ const linkProblems: string[] = []
 
 export default defineConfig({
   site: 'https://docs.bearminion.com',
+  vite: {
+    // Fonts stay files of their own, as in the template: the small ones would be written into the stylesheet otherwise.
+    build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },
+  },
   markdown: {
     // The pages are the repository's docs/ folder; their GitHub-style links become site and GitHub URLs.
     processor: unified({

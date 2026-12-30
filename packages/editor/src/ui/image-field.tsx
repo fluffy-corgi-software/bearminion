@@ -13,13 +13,14 @@ import {
 import { Icon } from './icons.js'
 import { ASSETS_ROUTE, draftImageUsages } from '../asset-paths.js'
 import { altForPick, isBlankAlt } from '../image-alts.js'
-import { PICKER_BATCH } from '../media-ui.js'
+import { filterImages, PICKER_BATCH } from '../media-ui.js'
 import { IMAGE_MIME } from '../upload-names.js'
 import { deleteImage, isFileMissing, uploadImage } from './api-client.js'
 import { getUploadRules, prepareImage } from './prepare-image.js'
 import { formatBytes } from '../upload-rules.js'
 import { ScrollLock } from './scroll-lock.js'
 import { LoadMore } from './shell/pager.js'
+import { SearchField } from './shell/search-field.js'
 import { useEditor } from './state/editor.js'
 
 export interface LibraryImage {
@@ -27,6 +28,8 @@ export interface LibraryImage {
   path: string
   /** The library's alt text for it, in the language being edited. */
   alt?: string
+  /** On a site in several languages: the library's alt texts by language. */
+  alts?: Record<string, string>
 }
 
 export interface ImageValue {
@@ -409,7 +412,7 @@ export async function deleteFile(image: LibraryImage): Promise<string | null> {
 }
 
 /**
- * The picker dialog: Upload tab (drop or browse) and Library tab (pick or delete).
+ * The picker dialog: Upload tab (drop or browse) and Library tab (search, pick or delete).
  * Standalone on purpose. It is mounted either inside an image card in the sidebar or at the
  * editor root, so clicking an image on the page opens it without opening the sidebar.
  */
@@ -440,8 +443,16 @@ export function ImagePickerModal({
   const [pendingDelete, setPendingDelete] = useState<LibraryImage | null>(null)
   /** How many of the library's images are shown. */
   const [count, setCount] = useState(PICKER_BATCH)
+  const [query, setQuery] = useState('')
+  const field = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
   const { doc } = useEditor()
+  const found = filterImages(images, query)
+
+  function search(next: string) {
+    setQuery(next)
+    setCount(PICKER_BATCH)
+  }
 
   function loadMore() {
     const from = count
@@ -455,7 +466,20 @@ export function ImagePickerModal({
     setTab(next)
     setPendingDelete(null)
     setError('')
+    search('')
   }
+
+  /** One layer at a time: the question about a delete, then the search, then the window. */
+  function back() {
+    if (pendingDelete) setPendingDelete(null)
+    else if (query !== '') {
+      search('')
+      // What had the focus may have gone with the results, and a dialog without focus does not hear the next Escape.
+      field.current?.focus()
+    } else onClose()
+  }
+  const backRef = useRef(back)
+  backRef.current = back
 
   // Layout effect: focus and the Escape listener are in place before the dialog is painted, so a key pressed the
   // moment it appears still closes it.
@@ -467,8 +491,7 @@ export function ImagePickerModal({
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
-        if (pendingDelete) setPendingDelete(null)
-        else onClose()
+        backRef.current()
         return
       }
       if (event.key !== 'Tab' || !node) return
@@ -485,7 +508,6 @@ export function ImagePickerModal({
     }
     node?.addEventListener('keydown', onKey)
     return () => node?.removeEventListener('keydown', onKey)
-    // onClose is stable enough for a dialog that closes itself.
   }, [pendingDelete])
 
   async function upload(file: File | undefined) {
@@ -573,6 +595,8 @@ export function ImagePickerModal({
             Library <span class="bm-meta-tag">{images.length}</span>
           </button>
         </div>
+        {/* Above the part that scrolls, so it stays while the library goes under it. */}
+        {tab === 'library' && images.length > 0 && <SearchField label="Search images" value={query} onSearch={search} inputRef={field} />}
         <div class="bm-modal-body" role="tabpanel">
           {tab === 'upload' ? (
             <label
@@ -623,8 +647,13 @@ export function ImagePickerModal({
             </div>
           ) : (
             <>
+              {found.length === 0 && (
+                <p class="bm-note" role="status">
+                  Nothing matches “{query}”.
+                </p>
+              )}
               <div class="bm-library" role="list">
-                {images.slice(0, count).map((image) => (
+                {found.slice(0, count).map((image) => (
                   <div class="bm-library-item" role="listitem" key={image.path}>
                     <button
                       type="button"
@@ -653,7 +682,7 @@ export function ImagePickerModal({
                   </div>
                 ))}
               </div>
-              <LoadMore left={images.length - count} onMore={loadMore} />
+              <LoadMore left={found.length - count} onMore={loadMore} />
             </>
           )}
           {error && <p class="bm-error">{error}</p>}

@@ -167,14 +167,17 @@ export function MediaDetails({
     }
   }, [])
 
-  // Whatever stood over the window took the focus with it: back inside, or Escape would be the screen's.
+  // What stood over the window took the focus with it, and so do a button that a save disables and a checkbox that a save
+  // leaves without a purpose: back inside, or Escape would be the screen's.
   const asked = covered || leaving !== null
   useLayoutEffect(() => {
     const node = dialog.current
     const rootNode = node?.getRootNode()
     if (asked || !node || !(rootNode instanceof ShadowRoot || rootNode instanceof Document)) return
-    if (!node.contains(rootNode.activeElement)) node.focus()
-  }, [asked])
+    const { activeElement } = rootNode
+    // The browser takes the focus from a disabled button only when it next draws the page.
+    if (!node.contains(activeElement) || activeElement?.matches(':disabled')) node.focus()
+  }, [asked, busy])
 
   const dimensions = size?.path === image.path ? `${size.width} × ${size.height} px` : null
   const facts: [string, string | null][] = [

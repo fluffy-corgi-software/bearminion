@@ -155,10 +155,6 @@ const versions: VersionsPort = {
       : undefined,
   read: async (_sha, name) =>
     name === PHOTO ? new Uint8Array(PNG) : name === 'content/site.json' ? new TextEncoder().encode('{}') : undefined,
-  restore: async (sha, { paths }) => {
-    if (sha !== 'abcdef1') throw new VersionError('dirty', 'Uncommitted changes.')
-    return { written: [...(paths ?? ['all'])], removed: [] }
-  },
 }
 
 const previewPage = async (value: unknown, motion: boolean) => {
@@ -366,7 +362,6 @@ const PATHS = [
   '/versions',
   '/versions/abcdef1',
   '/versions/abcdef1/file',
-  '/versions/abcdef1/restore',
   '/versions/abcdef1/undo',
   '/status',
 ]
@@ -918,15 +913,6 @@ async function script({ send, put }: World): Promise<string[]> {
     '/versions/abcdef1/file',
   ])
     await step('GET', route)
-  for (const [sha, body] of [
-    ['abcdef1', {}],
-    ['abcdef1', { paths: ['content/site.json'] }],
-    ['fffffff', {}],
-    ['c000003', {}],
-    ['c000003', { paths: ['nope'] }],
-    ['abcdef1', { nope: 1 }],
-  ] as const)
-    await step('POST', `/versions/${sha}/restore`, body)
   for (const sha of ['abcdef1', 'c000003', 'fffffff', 'nope']) await step('GET', `/versions/${sha}/undo`)
   for (const [sha, body] of [
     ['c000003', {}],
@@ -1016,6 +1002,13 @@ async function script({ send, put }: World): Promise<string[]> {
   await step('GET', '/site')
   put('content/site.json', null)
   await step('GET', '/site')
+
+  title('The undo of a page set to draft')
+  put('content/site.json', stableStringify(site))
+  put('content/pages/shown.json', stableStringify(page('shown', 'Shown')))
+  put('content/pages/shown.json', stableStringify({ ...page('shown', 'Shown'), status: 'draft' }))
+  const { commits } = (await json(await send('GET', '/versions'))) as { commits: { sha: string; branch?: string }[] }
+  await step('GET', `/versions/${commits.find((commit) => commit.branch === undefined)?.sha ?? 'abcdef1'}/undo`)
   return log
 }
 

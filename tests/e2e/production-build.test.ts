@@ -1,18 +1,21 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 const root = path.resolve(import.meta.dirname, '../../templates/default')
+const dist = path.join(root, 'dist')
 
 describe('production build', () => {
-  it('does not emit bearminion editor code', () => {
+  beforeAll(() => {
     execFileSync(process.execPath, [path.join(root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build'], {
       cwd: root,
       stdio: 'pipe',
       env: process.env,
     })
-    const dist = path.join(root, 'dist')
+  }, 180_000)
+
+  it('does not emit bearminion editor code', () => {
     const hits: string[] = []
     walk(dist, (file) => {
       if (!/\.(html|js|mjs|css|json|txt|svg|xml)$/.test(file)) return
@@ -39,7 +42,18 @@ describe('production build', () => {
       expect(fs.existsSync(path.join(dist, page))).toBe(false)
       expect(fs.existsSync(path.join(dist, `${page}.html`))).toBe(false)
     }
-  }, 180_000)
+  })
+
+  it('keeps the fonts out of the stylesheet, which every page waits for', () => {
+    const [styles, fonts]: [string[], string[]] = [[], []]
+    walk(dist, (file) => {
+      if (file.endsWith('.css')) styles.push(fs.readFileSync(file, 'utf8'))
+      if (file.endsWith('.woff2')) fonts.push(file)
+    })
+    expect(styles.length).toBeGreaterThan(0)
+    expect(styles.filter((css) => css.includes('data:font'))).toEqual([])
+    expect(fonts.length).toBeGreaterThan(0)
+  })
 })
 
 function walk(directory: string, visit: (file: string) => void): void {

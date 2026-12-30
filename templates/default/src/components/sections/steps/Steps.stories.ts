@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import { steps } from './definition'
 import Steps from './Steps.astro'
 
@@ -20,6 +20,7 @@ export default {
   component: Steps,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('steps'),
+  render: renderWithPaths,
 }
 
 export const Columns = { args: { section, index: 0 } }

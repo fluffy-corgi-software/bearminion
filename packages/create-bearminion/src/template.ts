@@ -1,8 +1,11 @@
 import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
 
-/** Never copied from the monorepo's template: installs, builds, caches and the editor's local history. */
-const SKIPPED = new Set(['node_modules', 'dist', '.astro', '.editor', 'storybook-static', '.DS_Store'])
+/**
+ * Never copied from the monorepo's template: installs, builds, caches, the editor's local history, and Storybook's
+ * record of when it first ran in this repository (a site gets its own on its first run).
+ */
+const SKIPPED = new Set(['node_modules', 'dist', '.astro', '.editor', 'storybook-static', 'storybook.lock', '.DS_Store'])
 /** Files e2e tests upload into the template while they run. */
 const SKIPPED_PATHS = ['src/assets/e2e-uploads']
 

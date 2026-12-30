@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import { sectionEntry } from '../../../stories/sample'
 import Hero from './Hero.astro'
 
@@ -9,6 +9,7 @@ export default {
   component: Hero,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('hero'),
+  render: renderWithPaths,
 }
 
 export const Home = {

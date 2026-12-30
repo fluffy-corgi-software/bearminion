@@ -113,6 +113,7 @@ function ChangeRow({
         <span class="bm-undo-label">
           {change.label}
           {change.deletes && open && <span class="bm-badge bm-badge-delete">Deletes it</span>}
+          {change.publishes && open && <span class="bm-badge">Publishes it</span>}
           {change.state === 'undone' && <span class="bm-badge">Already undone</span>}
         </span>
         {change.path !== undefined && <span class="bm-diff-path">{change.path}</span>}

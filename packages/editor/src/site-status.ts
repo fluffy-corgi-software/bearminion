@@ -34,6 +34,11 @@ export interface SiteFilesStatus {
   total: number
   /** Files that are not this release's: older ones, ones you changed, and ones the release and you both changed. */
   changed: { path: string; state: Exclude<SectionState, 'current' | 'custom'> }[]
+  /**
+   * The site's stylesheet, when the release has another one. It is not in `changed`: it sets the site's look, so
+   * `add site-files` leaves it alone and `--styles` asks for the release's.
+   */
+  styles?: { path: string; state: 'update' | 'conflict' }
 }
 
 export interface SiteStatus {

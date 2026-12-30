@@ -1,4 +1,4 @@
-import { siteArgTypes } from '../../stories/options'
+import { renderWithPaths, siteArgTypes } from '../../stories/options'
 import { site } from '../../stories/sample'
 import Header from './Header.astro'
 
@@ -10,6 +10,7 @@ export default {
     pathname: { control: 'select', options: ['/', '/about', '/about/'] },
     ...siteArgTypes('header'),
   },
+  render: renderWithPaths,
 }
 
 export const Home = {

@@ -14,6 +14,10 @@ import { contentModel } from './starter.js'
 import { stableStringify } from '../src/stable-json.js'
 
 describe('dev integration hooks', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('registers nothing outside astro dev', async () => {
     const integration = bearminion({ ...contentModel })
     const setup = integration.hooks['astro:config:setup']
@@ -33,6 +37,18 @@ describe('dev integration hooks', () => {
       } as never)
       expect(calls).toEqual([])
     }
+  })
+
+  it('stays out of Storybook, which loads the config as astro dev does', async () => {
+    vi.stubEnv('STORYBOOK', 'true')
+    const calls: string[] = []
+    await bearminion({ ...contentModel }).hooks['astro:config:setup']?.({
+      command: 'dev',
+      config: { root: '/tmp/bearminion-project' },
+      updateConfig: () => calls.push('update'),
+      injectScript: () => calls.push('script'),
+    } as never)
+    expect(calls).toEqual([])
   })
 
   it('adds the content reload plugin and API middleware in dev', async () => {

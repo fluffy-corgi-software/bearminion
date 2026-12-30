@@ -82,7 +82,8 @@ const entry: PageDraft = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-function server(opened: unknown) {
+/** `more`: answers by route, over the ones every test shares. A route is looked up without its `?locale=`. */
+function server(opened: unknown, more: Record<string, unknown> = {}) {
   const sent: { url: string; method: string; body: unknown }[] = []
   const answers: Record<string, unknown> = {
     '/schema': catalog,
@@ -105,16 +106,18 @@ function server(opened: unknown) {
     '/types/notes/entries': { entries: [] },
     '/types/blog/entries/second': { ...entry, slug: 'second', title: 'Second', fields: { ...entry.fields, draft: false } },
     '/pages/contact': { slug: 'contact', title: 'Contact', seo, sections: [], status: 'draft' },
+    ...more,
   }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
       const url = String(input).replace('/__bearminion/api', '')
+      const route = url.replace('?locale=de', '')
       const method = init?.method ?? 'GET'
       if (method !== 'GET') sent.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
       if (url.startsWith('/document')) return json(opened)
       if (method === 'POST' && url.endsWith('/entries')) return json({ slug: 'x' }, 201)
-      return url in answers ? json(answers[url]) : json({ error: 'not_found', message: url }, 404)
+      return route in answers ? json(answers[route]) : json({ error: 'not_found', message: url }, 404)
     }),
   )
   return sent
@@ -125,8 +128,8 @@ describe('the Pages tab on a site with content types', () => {
   let editor: Editor
   let sent: ReturnType<typeof server>
 
-  async function open(pathname: string, opened: unknown) {
-    sent = server(opened)
+  async function open(pathname: string, opened: unknown, more?: Record<string, unknown>) {
+    sent = server(opened, more)
     window.history.replaceState(null, '', pathname)
     editor = createEditor()
     await editor.session.load()
@@ -163,6 +166,16 @@ describe('the Pages tab on a site with content types', () => {
     [...container.querySelectorAll('label')].find((label) => label.textContent?.trim().startsWith(text)) as HTMLLabelElement | undefined
   const input = (text: string) =>
     labelled(text)?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')
+  /** A choice of the Page tab's Status control. Undefined when the document has none. */
+  const status = (label: 'Published' | 'Draft') =>
+    [...container.querySelectorAll<HTMLButtonElement>('[role="radiogroup"][aria-label="Status"] [role="radio"]')].find(
+      (button) => button.textContent?.trim() === label,
+    )
+  async function setStatus(label: 'Published' | 'Draft') {
+    status(label)?.click()
+    await Promise.resolve()
+    expect(status(label)?.getAttribute('aria-checked')).toBe('true')
+  }
 
   it('lists pages with the singles, then each declared type in its own list', async () => {
     await open('/blog/first', { type: 'blog', kind: 'entry', slug: 'first', document: entry })
@@ -247,18 +260,116 @@ describe('the Pages tab on a site with content types', () => {
     excerpt.dispatchEvent(new Event('input', { bubbles: true }))
     expect(editor.doc.page.value?.fields).not.toHaveProperty('excerpt')
 
-    const status = () => container.querySelector('[role="radiogroup"][aria-label="Status"]') as HTMLElement
-    const choice = (label: string) =>
-      [...status().querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((button) => button.textContent?.trim() === label)
-    expect(choice('Published')?.getAttribute('aria-checked')).toBe('true')
-    choice('Draft')?.click()
-    await Promise.resolve()
+    expect(status('Published')?.getAttribute('aria-checked')).toBe('true')
+    await setStatus('Draft')
     expect(editor.doc.page.value?.fields?.draft).toBe(true)
     expect(editor.doc.page.value).not.toHaveProperty('status')
-    expect(choice('Draft')?.getAttribute('aria-checked')).toBe('true')
-    choice('Published')?.click()
-    await Promise.resolve()
+    await setStatus('Published')
     expect(editor.doc.page.value?.fields?.draft).toBe(false)
+  })
+
+  it('shows an entry whose file has both marks of a draft as one, and publishes it with one click', async () => {
+    // What translating a post left behind before: a status beside the type's own field, which alone said "published".
+    const translation = { ...entry, status: 'draft', fields: { ...entry.fields, draft: false } }
+    await open('/blog/first', { type: 'blog', kind: 'entry', slug: 'first', document: translation })
+    expect(status('Draft')?.getAttribute('aria-checked')).toBe('true')
+    await setStatus('Published')
+    expect(editor.doc.page.value).not.toHaveProperty('status')
+    expect(editor.doc.page.value?.fields?.draft).toBe(false)
+  })
+
+  describe('in another language than the site’s own', () => {
+    const page = (slug: string, title: string, extra: object = {}) => ({ slug, title, seo, sections: [], ...extra })
+    const home = { type: 'pages', kind: 'entry', slug: 'index', document: page('index', 'Start', { status: 'draft' }) }
+    const about = { type: 'about', kind: 'single', slug: 'about', document: page('about', 'Über uns') }
+    const notFound = { type: 'pages', kind: 'entry', slug: '404', document: page('404', 'Nicht gefunden') }
+    const german = {
+      '/schema': { ...catalog, locales: { default: 'en', list: ['en', 'de'], current: 'de' } },
+      '/types': { types: [...types, { ...types[2], id: 'team', label: 'Team', path: '/de/team' }] },
+      '/pages': {
+        pages: [
+          { slug: 'index', title: 'Start', file: 'index.json', path: '/de', draft: true, translations: { en: 'Home' } },
+          { slug: '404', title: 'Nicht gefunden', file: '404.json', path: '/de/404', system: true, translations: { en: 'Not found' } },
+          { slug: 'contact', title: 'Kontakt', file: 'contact.json', path: '/de/contact', translations: { en: null } },
+        ],
+        singles: {
+          about: { draft: true, translations: { en: 'About us' } },
+          team: { missing: true, translations: { en: null } },
+        },
+      },
+      '/pages/index': home.document,
+      '/types/about/document': { ...about.document, status: 'draft' },
+    }
+
+    it('gives the home page and a single a status, which they do not have in the site’s own', async () => {
+      for (const opened of [home, about, notFound]) {
+        await open('/', opened)
+        expect(status('Published'), opened.slug).toBeUndefined()
+        render(null, container)
+      }
+
+      await open('/de', home, german)
+      expect(status('Draft')?.getAttribute('aria-checked')).toBe('true')
+      expect(container.textContent).toContain('the language switcher does not offer this language')
+      await setStatus('Published')
+      expect(editor.doc.page.value).not.toHaveProperty('status')
+      expect(container.textContent).toContain('Included in the build.')
+      render(null, container)
+
+      await open('/de/about', about, german)
+      expect(status('Published')?.getAttribute('aria-checked')).toBe('true')
+      await setStatus('Draft')
+      expect(editor.doc.page.value).toHaveProperty('status', 'draft')
+      render(null, container)
+
+      // The 404 page is the site's own language's in every language, so it has nothing to publish here.
+      await open('/de/404', notFound, german)
+      expect(status('Published')).toBeUndefined()
+    })
+
+    it('lists the status of the home page and the singles, and publishes and unpublishes them', async () => {
+      await open('/de/contact', { type: 'pages', kind: 'entry', slug: 'contact', document: page('contact', 'Kontakt') }, german)
+      const listing = container.querySelector('.bm-listing') as HTMLElement
+      const statuses = () =>
+        Object.fromEntries(
+          [...listing.querySelectorAll('.bm-tr:not(.bm-thead)')].map((row) => [
+            row.querySelector('.bm-row-title')?.textContent,
+            row.querySelector('.bm-status')?.textContent,
+          ]),
+        )
+      expect(statuses()).toEqual({
+        Start: 'Draft',
+        'Nicht gefunden': 'Published',
+        Kontakt: 'Published',
+        About: 'Draft',
+        Team: 'Not translated',
+      })
+      // A single says where it is translated as a page does: a chip with the title of the document there, or "None".
+      expect(
+        [...listing.querySelectorAll('[data-translations-cell] [data-locale="en"]')].map((chip) => [
+          chip.textContent,
+          chip.getAttribute('title'),
+        ]),
+      ).toEqual([
+        ['EN: Home', 'English: Home'],
+        ['EN: Not found', 'English: Not found'],
+        ['None', 'English: not translated'],
+        ['EN: About us', 'English: About us'],
+        ['None', 'English: not translated'],
+      ])
+      const button = (name: string) =>
+        [...listing.querySelectorAll<HTMLButtonElement>('.bm-bulk button')].find((item) => item.textContent?.trim() === name)
+      listing.querySelector<HTMLInputElement>('input[aria-label="Select every row on this page"]')?.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      // Kontakt is open in the editor, the 404 page has no status, and Team has nothing to unpublish yet.
+      expect(button('Unpublish')?.disabled).toBe(true)
+      button('Publish')?.click()
+      await vi.waitFor(() => expect(sent.filter((call) => call.method === 'PUT')).toHaveLength(2))
+      expect(sent).toEqual([
+        { url: '/pages/index?locale=de', method: 'PUT', body: page('index', 'Start') },
+        { url: '/types/about/document?locale=de', method: 'PUT', body: page('about', 'Über uns') },
+      ])
+    })
   })
 
   it('keeps the slug of an entry editable and fixes the address of a listing page and a single', async () => {
@@ -309,8 +420,31 @@ describe('the Pages tab on a site with content types', () => {
     expect(sent.find((call) => call.url === '/types/blog/entries')).toEqual({
       url: '/types/blog/entries',
       method: 'POST',
-      // Blog keeps its status in its own `draft` field, so "Start as a draft" (on by default) sets that field.
-      body: { slug: 'third-post', title: 'Third post', template: 'hero', fields: { draft: true } },
+      // "Start as a draft" is on by default. The server writes it the way the type keeps its drafts.
+      body: { slug: 'third-post', title: 'Third post', template: 'hero', status: 'draft' },
+    })
+  })
+
+  it('asks for every copy to be a draft, also in a type with a draft field of its own', async () => {
+    await open('/blog/first', { type: 'blog', kind: 'entry', slug: 'first', document: entry })
+    const duplicate = async (index: number, title: string) => {
+      const row = [...(container.querySelectorAll('.bm-listing')[index]?.querySelectorAll('.bm-tr') ?? [])].find(
+        (node) => node.querySelector('.bm-row-title')?.textContent === title,
+      )
+      ;[...(row?.querySelectorAll('button') ?? [])].find((button) => button.textContent?.trim() === 'Duplicate')?.click()
+      await vi.waitFor(() => expect(sent.at(-1)?.body).toMatchObject({ title: `${title} (copy)` }))
+      return sent.at(-1)
+    }
+    expect(await duplicate(1, 'Second')).toEqual({
+      url: '/types/blog/entries',
+      method: 'POST',
+      body: { slug: 'second-copy', title: 'Second (copy)', template: 'second', status: 'draft' },
+    })
+    expect((await duplicate(0, 'Contact'))?.body).toEqual({
+      slug: 'contact-copy',
+      title: 'Contact (copy)',
+      template: 'contact',
+      status: 'draft',
     })
   })
 })

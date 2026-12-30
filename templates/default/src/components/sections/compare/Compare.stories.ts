@@ -1,4 +1,4 @@
-import { sectionArgTypes } from '../../../stories/options'
+import { renderWithPaths, sectionArgTypes } from '../../../stories/options'
 import Compare from './Compare.astro'
 import { compare } from './definition'
 
@@ -7,6 +7,7 @@ export default {
   component: Compare,
   parameters: { layout: 'fullscreen' },
   argTypes: sectionArgTypes('compare'),
+  render: renderWithPaths,
 }
 
 export const Defaults = {

@@ -105,13 +105,13 @@ An entry is a page with `fields` added: the same title, SEO and sections, in `co
 
 **Sorting.** Sort by any field that every entry has: a date, a string, a number, a boolean or an enum. An optional field cannot be the sort field, because some entries would have no place in the order; the config says so. Entries with the same value are ordered by slug, so the order is the same on every build. Text is ordered in the site's language (Site settings, Language).
 
-**Drafts.** Give the type a `draft: z.boolean().default(false)` field. The editor shows it as the same Status control a page has (Published / Draft), and "Start as a draft" on a new entry sets it. An entry with it on shows in `astro dev` and in the editor, and is left out of the build, the listing and the sitemap.
+**Drafts.** Give the type a `draft: z.boolean().default(false)` field. The editor shows it as the same Status control a page has (Published / Draft), and "Start as a draft" on a new entry sets it. A copy starts with it on, whether it is a duplicate or a translation. An entry with it on shows in `astro dev` and in the editor, and is left out of the build, the listing and the sitemap.
 
 **The built-in `pages` type** can be tuned the same way (`pages: multi({ sections: [...] })`), except for its `path` and a listing. It cannot be removed.
 
 ## One document at a fixed address: `single()`
 
-`single({ path: '/about' })` is one document that always exists at one address. Editors change its content; nobody can rename or delete it. It takes `label`, `fields`, `sections` and `locales` like a type with entries, and is stored in `content/singles/<id>.json`. Until it is saved once it shows its label and no sections.
+`single({ path: '/about' })` is one document that always exists at one address. Editors change its content; nobody can rename or delete it. It takes `label`, `fields`, `sections` and `locales` like a type with entries, and is stored in `content/singles/<id>.json`. Until it is saved once it shows its label and no sections. In the site's own language it is always published; in another [language](locales.md#what-gets-published) it has a status, like a page.
 
 The home page and the 404 page are singles that every site has. They stay in `content/pages/index.json` and `content/pages/404.json`.
 
