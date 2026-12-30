@@ -8,7 +8,7 @@ GET /site
   {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
 GET /pages
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"pages":[{"slug":"404","title":"Not found","file":"404.json","system":true,"anchors":[],"translations":{"de":null}},{"slug":"contact","title":"Contact","file":"contact.json","system":false,"anchors":[],"translation":"contact","translations":{"de":"Kontakt"}},{"slug":"index","title":"Home","file":"index.json","system":false,"anchors":[],"translations":{"de":"Start"}},{"slug":"team","title":"Team","file":"team.json","system":false,"anchors":[],"translations":{"de":null}}]}
+  {"pages":[{"slug":"404","title":"Not found","file":"404.json","system":true,"anchors":[],"translations":{"de":null}},{"slug":"contact","title":"Contact","file":"contact.json","system":false,"anchors":[],"translation":"contact","translations":{"de":"Kontakt"}},{"slug":"index","title":"Home","file":"index.json","system":false,"anchors":[],"translations":{"de":"Start"}},{"slug":"team","title":"Team","file":"team.json","system":false,"anchors":[],"translations":{"de":null}}],"singles":{"about":{"translations":{"de":null}}}}
 GET /types
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"about","kind":"single","label":"About","fields":null,"sections":null,"path":"/about-us","builtIn":false},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":true,"delete":true,"taxonomies":[],"locales":{"de":{"path":"/de/{slug}","listing":null,"archives":{}}}},{"id":"blog","kind":"multi","label":"Blog","fields":[{"name":"date","required":true,"schema":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"readOnly":false},{"name":"excerpt","required":false,"schema":{"type":"string","maxLength":200},"readOnly":false},{"name":"cover","required":false,"schema":{"type":"object","properties":{"src":{"type":"string","minLength":1},"alt":{"type":"string"},"fit":{"type":"string","enum":["cover","contain","auto"]},"position":{"type":"string","enum":["top left","top","top right","left","center","right","bottom left","bottom","bottom right"]},"hidden":{"type":"boolean"}},"required":["src","alt"],"additionalProperties":false},"readOnly":false}],"sections":["hero","text","cta"],"path":"/blog/{slug}","builtIn":false,"template":["text"],"sort":{"by":"date","order":"desc"},"listing":{"slug":"blog","perPage":2,"path":"/blog"},"rename":true,"delete":true,"taxonomies":[{"taxonomy":"categories","required":true,"multiple":false,"archive":"category","noindex":false},{"taxonomy":"tags","required":false,"multiple":true,"archive":"tag","noindex":false}],"locales":{"de":{"path":"/de/beitraege/{slug}","listing":{"slug":"beitraege","path":"/de/beitraege"},"archives":{"categories":"kategorie","tags":"tag"}}}},{"id":"notes","kind":"multi","label":"Notes","fields":null,"sections":null,"path":"/notes/{slug}","builtIn":false,"sort":{"by":"title","order":"asc"},"listing":null,"rename":false,"delete":false,"taxonomies":[],"locales":{"de":{"path":"/de/notes/{slug}","listing":null,"archives":{}}}}]}
@@ -44,7 +44,7 @@ GET /site?locale=de
   {"name":"Demo","url":"https://demo.example","lang":"de","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
 GET /pages?locale=de
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"pages":[{"slug":"index","title":"Start","file":"index.json","system":false,"anchors":[],"path":"/de","translations":{"en":"Home"}},{"slug":"kontakt","title":"Kontakt","file":"kontakt.json","system":false,"anchors":[],"path":"/de/kontakt","translation":"contact","translations":{"en":"Contact"}},{"slug":"mannschaft","title":"Mannschaft","file":"mannschaft.json","system":false,"anchors":[],"path":"/de/mannschaft","translations":{"en":null}}]}
+  {"pages":[{"slug":"index","title":"Start","file":"index.json","system":false,"anchors":[],"path":"/de","translations":{"en":"Home"}},{"slug":"kontakt","title":"Kontakt","file":"kontakt.json","system":false,"anchors":[],"path":"/de/kontakt","translation":"contact","translations":{"en":"Contact"}},{"slug":"mannschaft","title":"Mannschaft","file":"mannschaft.json","system":false,"anchors":[],"path":"/de/mannschaft","translations":{"en":null}}],"singles":{"about":{"missing":true,"translations":{"en":null}}}}
 GET /types?locale=de
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/de","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/de/404","builtIn":true},{"id":"about","kind":"single","label":"About","fields":null,"sections":null,"path":"/de/about-us","builtIn":false},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/de/{slug}","builtIn":true,"sort":null,"listing":null,"rename":true,"delete":true,"taxonomies":[],"locales":{"de":{"path":"/de/{slug}","listing":null,"archives":{}}}},{"id":"blog","kind":"multi","label":"Blog","fields":[{"name":"date","required":true,"schema":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"readOnly":false},{"name":"excerpt","required":false,"schema":{"type":"string","maxLength":200},"readOnly":false},{"name":"cover","required":false,"schema":{"type":"object","properties":{"src":{"type":"string","minLength":1},"alt":{"type":"string"},"fit":{"type":"string","enum":["cover","contain","auto"]},"position":{"type":"string","enum":["top left","top","top right","left","center","right","bottom left","bottom","bottom right"]},"hidden":{"type":"boolean"}},"required":["src","alt"],"additionalProperties":false},"readOnly":false}],"sections":["hero","text","cta"],"path":"/de/beitraege/{slug}","builtIn":false,"template":["text"],"sort":{"by":"date","order":"desc"},"listing":{"slug":"beitraege","perPage":2,"path":"/de/beitraege"},"rename":true,"delete":true,"taxonomies":[{"taxonomy":"categories","required":true,"multiple":false,"archive":"kategorie","noindex":false},{"taxonomy":"tags","required":false,"multiple":true,"archive":"tag","noindex":false}],"locales":{"de":{"path":"/de/beitraege/{slug}","listing":{"slug":"beitraege","path":"/de/beitraege"},"archives":{"categories":"kategorie","tags":"tag"}}}},{"id":"notes","kind":"multi","label":"Notes","fields":null,"sections":null,"path":"/de/notes/{slug}","builtIn":false,"sort":{"by":"title","order":"asc"},"listing":null,"rename":false,"delete":false,"taxonomies":[],"locales":{"de":{"path":"/de/notes/{slug}","listing":null,"archives":{}}}}]}
@@ -65,7 +65,7 @@ GET /site?locale=en
   {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
 GET /pages?locale=en
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"pages":[{"slug":"404","title":"Not found","file":"404.json","system":true,"anchors":[],"translations":{"de":null}},{"slug":"contact","title":"Contact","file":"contact.json","system":false,"anchors":[],"translation":"contact","translations":{"de":"Kontakt"}},{"slug":"index","title":"Home","file":"index.json","system":false,"anchors":[],"translations":{"de":"Start"}},{"slug":"team","title":"Team","file":"team.json","system":false,"anchors":[],"translations":{"de":null}}]}
+  {"pages":[{"slug":"404","title":"Not found","file":"404.json","system":true,"anchors":[],"translations":{"de":null}},{"slug":"contact","title":"Contact","file":"contact.json","system":false,"anchors":[],"translation":"contact","translations":{"de":"Kontakt"}},{"slug":"index","title":"Home","file":"index.json","system":false,"anchors":[],"translations":{"de":"Start"}},{"slug":"team","title":"Team","file":"team.json","system":false,"anchors":[],"translations":{"de":null}}],"singles":{"about":{"translations":{"de":null}}}}
 GET /types?locale=en
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"about","kind":"single","label":"About","fields":null,"sections":null,"path":"/about-us","builtIn":false},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":true,"delete":true,"taxonomies":[],"locales":{"de":{"path":"/de/{slug}","listing":null,"archives":{}}}},{"id":"blog","kind":"multi","label":"Blog","fields":[{"name":"date","required":true,"schema":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"readOnly":false},{"name":"excerpt","required":false,"schema":{"type":"string","maxLength":200},"readOnly":false},{"name":"cover","required":false,"schema":{"type":"object","properties":{"src":{"type":"string","minLength":1},"alt":{"type":"string"},"fit":{"type":"string","enum":["cover","contain","auto"]},"position":{"type":"string","enum":["top left","top","top right","left","center","right","bottom left","bottom","bottom right"]},"hidden":{"type":"boolean"}},"required":["src","alt"],"additionalProperties":false},"readOnly":false}],"sections":["hero","text","cta"],"path":"/blog/{slug}","builtIn":false,"template":["text"],"sort":{"by":"date","order":"desc"},"listing":{"slug":"blog","perPage":2,"path":"/blog"},"rename":true,"delete":true,"taxonomies":[{"taxonomy":"categories","required":true,"multiple":false,"archive":"category","noindex":false},{"taxonomy":"tags","required":false,"multiple":true,"archive":"tag","noindex":false}],"locales":{"de":{"path":"/de/beitraege/{slug}","listing":{"slug":"beitraege","path":"/de/beitraege"},"archives":{"categories":"kategorie","tags":"tag"}}}},{"id":"notes","kind":"multi","label":"Notes","fields":null,"sections":null,"path":"/notes/{slug}","builtIn":false,"sort":{"by":"title","order":"asc"},"listing":null,"rename":false,"delete":false,"taxonomies":[],"locales":{"de":{"path":"/de/notes/{slug}","listing":null,"archives":{}}}}]}
@@ -86,7 +86,7 @@ GET /site?locale=
   {"name":"Demo","url":"https://demo.example","lang":"en","seo":{"titleTemplate":"%s · Demo"},"theme":{"mode":"light","motion":true},"header":{"variant":"bar","tone":"base","sticky":true,"links":[{"label":"Home","href":"/"}],"actions":[]},"footer":{"variant":"columns","tone":"base","text":"Footer","columns":[]}}
 GET /pages?locale=
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"pages":[{"slug":"404","title":"Not found","file":"404.json","system":true,"anchors":[],"translations":{"de":null}},{"slug":"contact","title":"Contact","file":"contact.json","system":false,"anchors":[],"translation":"contact","translations":{"de":"Kontakt"}},{"slug":"index","title":"Home","file":"index.json","system":false,"anchors":[],"translations":{"de":"Start"}},{"slug":"team","title":"Team","file":"team.json","system":false,"anchors":[],"translations":{"de":null}}]}
+  {"pages":[{"slug":"404","title":"Not found","file":"404.json","system":true,"anchors":[],"translations":{"de":null}},{"slug":"contact","title":"Contact","file":"contact.json","system":false,"anchors":[],"translation":"contact","translations":{"de":"Kontakt"}},{"slug":"index","title":"Home","file":"index.json","system":false,"anchors":[],"translations":{"de":"Start"}},{"slug":"team","title":"Team","file":"team.json","system":false,"anchors":[],"translations":{"de":null}}],"singles":{"about":{"translations":{"de":null}}}}
 GET /types?locale=
   200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"types":[{"id":"home","kind":"single","label":"Home","fields":null,"sections":null,"path":"/","builtIn":true},{"id":"not-found","kind":"single","label":"404","fields":null,"sections":null,"path":"/404","builtIn":true},{"id":"about","kind":"single","label":"About","fields":null,"sections":null,"path":"/about-us","builtIn":false},{"id":"pages","kind":"multi","label":"Pages","fields":null,"sections":null,"path":"/{slug}","builtIn":true,"sort":null,"listing":null,"rename":true,"delete":true,"taxonomies":[],"locales":{"de":{"path":"/de/{slug}","listing":null,"archives":{}}}},{"id":"blog","kind":"multi","label":"Blog","fields":[{"name":"date","required":true,"schema":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"readOnly":false},{"name":"excerpt","required":false,"schema":{"type":"string","maxLength":200},"readOnly":false},{"name":"cover","required":false,"schema":{"type":"object","properties":{"src":{"type":"string","minLength":1},"alt":{"type":"string"},"fit":{"type":"string","enum":["cover","contain","auto"]},"position":{"type":"string","enum":["top left","top","top right","left","center","right","bottom left","bottom","bottom right"]},"hidden":{"type":"boolean"}},"required":["src","alt"],"additionalProperties":false},"readOnly":false}],"sections":["hero","text","cta"],"path":"/blog/{slug}","builtIn":false,"template":["text"],"sort":{"by":"date","order":"desc"},"listing":{"slug":"blog","perPage":2,"path":"/blog"},"rename":true,"delete":true,"taxonomies":[{"taxonomy":"categories","required":true,"multiple":false,"archive":"category","noindex":false},{"taxonomy":"tags","required":false,"multiple":true,"archive":"tag","noindex":false}],"locales":{"de":{"path":"/de/beitraege/{slug}","listing":{"slug":"beitraege","path":"/de/beitraege"},"archives":{"categories":"kategorie","tags":"tag"}}}},{"id":"notes","kind":"multi","label":"Notes","fields":null,"sections":null,"path":"/notes/{slug}","builtIn":false,"sort":{"by":"title","order":"asc"},"listing":null,"rename":false,"delete":false,"taxonomies":[],"locales":{"de":{"path":"/de/notes/{slug}","listing":null,"archives":{}}}}]}
@@ -1123,24 +1123,6 @@ GET /versions/abcdef1/file?path=../x
 GET /versions/abcdef1/file
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_path","message":"Not a file in the project."}
-POST /versions/abcdef1/restore {}
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_not_found","message":"There is no such commit."}
-POST /versions/abcdef1/restore {"paths":["content/site.json"]}
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_not_found","message":"There is no such commit."}
-POST /versions/fffffff/restore {}
-  404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_not_found","message":"There is no such commit."}
-POST /versions/c000003/restore {}
-  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_empty","message":"Those files are already as they were in that commit."}
-POST /versions/c000003/restore {"paths":["nope"]}
-  409 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"versions_empty","message":"That commit changed none of those files."}
-POST /versions/abcdef1/restore {"nope":1}
-  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"validation","message":"The document failed schema validation.","issues":[{"path":"(root)","message":"Unrecognized key: \"nope\""}]}
 GET /versions/abcdef1/undo
   404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"not_found","message":"There is no such commit."}
@@ -1287,9 +1269,6 @@ PATCH /versions/abcdef1
 PATCH /versions/abcdef1/file
   405 | allow: GET | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: GET."}
-PATCH /versions/abcdef1/restore
-  405 | allow: POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"method_not_allowed","message":"Allowed: POST."}
 PATCH /versions/abcdef1/undo
   405 | allow: GET, POST | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"method_not_allowed","message":"Allowed: GET, POST."}
@@ -1462,12 +1441,6 @@ POST /preview/site { not json
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Request body is not valid JSON."}
 POST /preview/site x
-  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"invalid_json","message":"Request body is not valid JSON."}
-POST /versions/abcdef1/restore { not json
-  400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
-  {"error":"invalid_json","message":"Request body is not valid JSON."}
-POST /versions/abcdef1/restore x
   400 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"invalid_json","message":"Request body is not valid JSON."}
 POST /versions/abcdef1/undo { not json
@@ -1851,6 +1824,11 @@ GET /site
   404 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
   {"error":"not_found","message":"Content file not found: site.json"}
 
+## The undo of a page set to draft
+GET /versions/c000141/undo
+  200 | cache-control: no-store | content-type: application/json; charset=utf-8 | x-content-type-options: nosniff
+  {"commit":{"sha":"c000141","short":"c000141","message":"Someone else","author":"Bot","at":"2026-01-01T01:22:00Z","parent":"c000140"},"fingerprint":"85f74023c10e3fe9fa4875c0fdf0ccfb","files":[{"path":"content/pages/shown.json","key":"pages/shown.json","title":"Shown","changes":[{"id":"content/pages/shown.json#field/status","kind":"field","label":"Status","path":"status","state":"ready","now":"draft","after":"published","publishes":true}]}]}
+
 ## Left behind
 {
  "commits": [
@@ -2204,6 +2182,18 @@ GET /site
   [
    "Someone else",
    "content/site.json"
+  ],
+  [
+   "Someone else",
+   "content/site.json"
+  ],
+  [
+   "Someone else",
+   "content/pages/shown.json"
+  ],
+  [
+   "Someone else",
+   "content/pages/shown.json"
   ]
  ],
  "branches": [
@@ -2227,10 +2217,12 @@ GET /site
    "content/pages/contact.json fd4f6e0464fe",
    "content/pages/copied.json fdbb8530ad58",
    "content/pages/index.json ee47119a3629",
+   "content/pages/shown.json fbed5daf70c1",
    "content/pages/team-copy.json c8c6052e77d7",
    "content/pages/team.json 6879c9b2ece4",
    "content/redirects.json 0bed4ff75fb4",
    "content/singles/about.json 7e444c0b88df",
+   "content/site.json 5ee0b481e5bd",
    "content/taxonomies/categories/culture.json 03c793ecd5a7",
    "content/taxonomies/categories/opera.json e288b806113a",
    "content/taxonomies/categories/theatre.json 6cceebc7e57f",

@@ -13,14 +13,14 @@ import {
   sortRows,
   statusCounts,
 } from '../../shell.js'
+import { canBeDraft, hasDraftField, withDraft } from '../../draft-status.js'
 import { publicPath } from '../../public-path.js'
 import { cleanAddress, toSchema } from '../../redirects.js'
 import { TranslationCell } from './languages.js'
-import { createEntry, deleteEntry, getEntry, putEntry } from '../api-client.js'
+import { createEntry, deleteEntry, getEntry, getSingle, putEntry, putSingle } from '../api-client.js'
 import { ConfirmDialog, FormDialog } from '../dialogs/dialog.js'
 import { AddressInput } from '../forms/address-input.js'
 import { documentHref, NewDocumentForm } from '../forms/pages-form.js'
-import { hasDraftField } from '../forms/type-fields-form.js'
 import { Icon } from '../icons.js'
 import { ScrollLock } from '../scroll-lock.js'
 import { text } from '../shared.js'
@@ -28,6 +28,7 @@ import { useEditor } from '../state/editor.js'
 import type { Catalog, PageSummary } from '../types.js'
 import { isPagesListed } from './nav-items.js'
 import { Pager } from './pager.js'
+import { SearchField } from './search-field.js'
 import { useSelection } from './use-selection.js'
 
 const FILTERS: readonly { id: ListingFilter; label: string }[] = [
@@ -45,7 +46,7 @@ const COLUMNS: readonly { key: ListingSortKey; label: string }[] = [
   { key: 'updatedAt', label: 'Last updated' },
 ]
 
-const STATUS_LABEL = { published: 'Published', draft: 'Draft', unsaved: 'Unsaved' } as const
+const STATUS_LABEL = { published: 'Published', draft: 'Draft', unsaved: 'Unsaved', missing: 'Not translated' } as const
 
 /** Where a listed document lives: `pages/about.json`, `singles/pricing.json`, `blog/first-post.json`. */
 const fileOf = (item: PageSummary): string => `${item.fixed === 'single' ? 'singles' : (item.type ?? 'pages')}/${item.file}`
@@ -74,8 +75,6 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
   const label = pagesType ? 'Pages' : (info?.label ?? type)
   const noun = pagesType ? 'page' : 'entry'
   const storage = pagesType ? 'content/pages/{slug}.json' : `content/${info?.id ?? type}/{slug}.json`
-  /** A type with its own `draft` field keeps the status there; the others store it as a page status. */
-  const draftField = !pagesType && hasDraftField(info?.fields)
   const canDelete = pagesType ? catalog.pageRules?.delete !== false : info?.delete !== false
   const ref = doc.ref.value
   const savedSlug = doc.savedSlug.value
@@ -93,7 +92,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
       slug: item.slug,
       title: item.title,
       path: documentHref(item),
-      status: editing && pageDirty ? 'unsaved' : item.draft ? 'draft' : 'published',
+      status: editing && pageDirty ? 'unsaved' : item.missing ? 'missing' : item.draft ? 'draft' : 'published',
       indexed: item.noindex !== true && item.system !== true,
       ...(item.updatedAt ? { updatedAt: item.updatedAt } : {}),
       ...(item.slug === 'index' && item.type === undefined ? { home: true } : {}),
@@ -139,7 +138,7 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
         slug,
         title: `${item.title} (copy)`,
         template: item.slug,
-        ...(draftField ? {} : { status: 'draft' as const }),
+        status: 'draft',
       })
       if (!result.ok) ui.toasts.error(`Could not duplicate ${item.title}.`, { lines: [result.message] })
     })
@@ -186,35 +185,45 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
       ui.toasts.error(failed.length === 1 ? 'Could not delete one item.' : `Could not delete ${failed.length} items.`, { lines: failed })
   }
 
-  /** Entries a status change can reach: not the home or 404 page, a single or a listing, which are always published. */
-  const statusable = (row: ListingRow) => !row.fixed && !row.home && !row.system
-  const selectedRows = rows.filter((row) => selected.has(row.key) && statusable(row))
+  const locales = doc.catalog.value?.locales
+  const otherLanguage = locales !== undefined && locales.current !== locales.default
+  /** Documents a status change can reach: the ones that can be drafts in this language, once they are written. */
+  const statusable = (item: PageSummary) =>
+    !item.missing &&
+    canBeDraft(
+      item.fixed ?? (item.type !== undefined ? 'entry' : item.system ? 'system' : item.slug === 'index' ? 'home' : 'page'),
+      otherLanguage,
+    )
+  const selectedRows = rows.filter((row) => {
+    const item = byKey.get(row.key)
+    return selected.has(row.key) && item !== undefined && statusable(item)
+  })
   // The open document changes in the editor, where the change is saved with the rest of it.
   const openRows = selectedRows.filter((row) => row.editing)
   const toPublish = selectedRows.filter((row) => !row.editing && row.status === 'draft')
   const toDraft = selectedRows.filter((row) => !row.editing && row.status === 'published')
 
-  /** Publishes or unpublishes the selected entries one by one: each is read as stored, its status set, and written back. */
-  async function setStatus(list: readonly ListingRow[], draft: boolean) {
+  /** Publishes or unpublishes the selected documents one by one: each is read as stored, its status set, and written back. */
+  async function setStatus(list: readonly { key: string }[], draft: boolean) {
     await session.writeLists(() => writeStatus(list, draft))
   }
 
-  async function writeStatus(list: readonly ListingRow[], draft: boolean) {
+  async function writeStatus(list: readonly { key: string }[], draft: boolean) {
     const failed: string[] = []
-    for (const row of list) {
-      const item = byKey.get((row as ListingRow & { key: string }).key)
+    for (const { key } of list) {
+      const item = byKey.get(key)
       if (!item) continue
-      const entryType = item.type ?? 'pages'
-      const read = await getEntry(entryType, item.slug)
+      const itemType = item.type ?? 'pages'
+      const single = item.fixed === 'single'
+      const read = await (single ? getSingle(itemType) : getEntry(itemType, item.slug))
       if (!read.ok) {
         failed.push(`${item.title}: ${read.message}`)
         continue
       }
-      const stored = read.value
-      const { status: _status, ...rest } = stored
-      // Published is stored as no status at all; a type with its own draft field keeps it there.
-      const next = draftField ? { ...stored, fields: { ...stored.fields, draft } } : draft ? { ...rest, status: 'draft' as const } : rest
-      const written = await putEntry(entryType, item.slug, next)
+      // The singles listed among the pages may have fields of their own, so each document goes by its type.
+      const ownField = hasDraftField(doc.types.peek().find((candidate) => candidate.id === itemType)?.fields)
+      const next = withDraft(read.value, draft, ownField)
+      const written = await (single ? putSingle(itemType, next) : putEntry(itemType, item.slug, next))
       if (!written.ok) failed.push(`${item.title}: ${written.message}`)
     }
     clear()
@@ -229,7 +238,6 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
       })
   }
 
-  const locales = doc.catalog.value?.locales
   // The other languages, a column of where each document is translated.
   const others = locales && locales.list.length > 1 ? locales.list.filter((code) => code !== locales.current) : []
 
@@ -274,7 +282,6 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
             taken={taken}
             labels={templates}
             template={info?.template}
-            draftField={draftField}
             onNavigate={open}
           />
         </FormDialog>
@@ -300,19 +307,14 @@ export function ListingView({ catalog, type }: { catalog: Catalog; type: string 
             </button>
           ))}
         </div>
-        <label class="bm-listing-search">
-          <Icon name="search" size={16} />
-          <input
-            type="search"
-            placeholder={`Search ${label.toLowerCase()}`}
-            aria-label={`Search ${label.toLowerCase()}`}
-            value={query}
-            onInput={(event) => {
-              setQuery(event.currentTarget.value)
-              setPage(1)
-            }}
-          />
-        </label>
+        <SearchField
+          label={`Search ${label.toLowerCase()}`}
+          value={query}
+          onSearch={(next) => {
+            setQuery(next)
+            setPage(1)
+          }}
+        />
       </div>
       {selected.size > 0 && (
         <div class="bm-bulk" role="region" aria-label="Selection">

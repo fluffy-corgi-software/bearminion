@@ -1,4 +1,6 @@
-import type { ContentTypeInfo } from '../api-types.js'
+import type { ContentTypeInfo } from './api-types.js'
+
+/* A content type's own fields as `GET /types` describes them. Pure: the API and the editor's forms read them alike. */
 
 /** One of a content type's own fields, with its JSON Schema. */
 export type FieldInfo = NonNullable<ContentTypeInfo['fields']>[number]

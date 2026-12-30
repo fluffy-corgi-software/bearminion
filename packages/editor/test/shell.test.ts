@@ -122,6 +122,8 @@ describe('content listings', () => {
 
   it('searches title and slug, ignoring case and accents', () => {
     expect(filterRows(rows, 'CAFE', 'all').map((item) => item.slug)).toEqual(['café'])
+    // `ł` is a letter of its own, not an `l` with an accent, and people without a Polish keyboard type `l`.
+    expect(filterRows([row('about'), row('x', { title: 'Biuro w Łodzi' })], ' lodzi', 'all').map((item) => item.slug)).toEqual(['x'])
     expect(filterRows(rows, 'home', 'all').map((item) => item.slug)).toEqual(['index'])
     expect(filterRows(rows, '', 'draft').map((item) => item.slug)).toEqual(['pricing'])
   })
@@ -184,6 +186,7 @@ describe('the redirects list', () => {
   it('searches both addresses and can show only what does not work', () => {
     expect(filterRedirects(rows, ' A1', false).map((row) => row.from)).toEqual(['/a10'])
     expect(filterRedirects(rows, '/Y', false).map((row) => row.from)).toEqual(['/hand-written'])
+    expect(filterRedirects(rows, 'lodz', false).map((row) => row.from)).toEqual(['/a2'])
     expect(filterRedirects(rows, '', true).map((row) => row.from)).toEqual(['/a2'])
   })
 

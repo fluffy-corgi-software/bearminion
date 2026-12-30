@@ -4,14 +4,17 @@ import {
   batchesTo,
   fileTypeOf,
   fillableUses,
+  filterImages,
   keptImagesLine,
   libraryTexts,
   mediaDeletePlan,
   mediaUsages,
   readMediaLayout,
+  readMediaPlace,
   textsChanged,
   undescribedUses,
   writeMediaLayout,
+  writeMediaPlace,
 } from '../src/media-ui.js'
 
 const image = (name: string, usages: string[] = []): UploadedImage => ({
@@ -44,6 +47,54 @@ describe('the Media view', () => {
     expect(() => writeMediaLayout(blocked, 'list')).not.toThrow()
     expect(readMediaLayout(null)).toBe('grid')
     expect(readMediaLayout({ getItem: () => 'rows' })).toBe('grid')
+  })
+})
+
+describe('searching the library', () => {
+  const library = [
+    { ...image('biuro-1a2b3c4d'), alt: 'Our office', alts: { en: 'Our office', pl: 'Nasze biuro w Łodzi' } },
+    { ...image('team-photo-5e6f7a8b'), alt: 'Five people at a table' },
+    image('table-9c0d1e2f'),
+  ]
+  const found = (query: string, open?: string) => filterImages(library, query, open).map((item) => item.filename.split('-')[0])
+
+  it('looks in the file name and in the alt text of every language, accents and case aside', () => {
+    expect(found('')).toEqual(['biuro', 'team', 'table'])
+    expect(found('  ')).toEqual(['biuro', 'team', 'table'])
+    expect(found('OFFICE')).toEqual(['biuro'])
+    expect(found('lodzi')).toEqual(['biuro'])
+    expect(found('Łodzi')).toEqual(['biuro'])
+    expect(found('.png')).toHaveLength(3)
+    expect(found('sunset')).toEqual([])
+  })
+
+  it('finds an image that has every word, wherever each is', () => {
+    expect(found('table')).toEqual(['team', 'table'])
+    expect(found('photo people')).toEqual(['team'])
+    expect(found('photo office')).toEqual([])
+    // A file name has hyphens where a person types spaces.
+    expect(found('team photo')).toEqual(['team'])
+  })
+
+  it('keeps the image whose window is open, in its place', () => {
+    expect(found('table', library[0]?.path)).toEqual(['biuro', 'team', 'table'])
+    expect(found('sunset', library[1]?.path)).toEqual(['team'])
+  })
+
+  it('comes back after a reload, with the window that was open, and is forgotten when it is empty', () => {
+    const kept = new Map<string, string>()
+    const storage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    }
+    writeMediaPlace(storage, 'search', 'office')
+    writeMediaPlace(storage, 'open', library[0]?.path ?? null)
+    expect([readMediaPlace(storage, 'search'), readMediaPlace(storage, 'open')]).toEqual(['office', library[0]?.path])
+    writeMediaPlace(storage, 'search', '')
+    writeMediaPlace(storage, 'open', null)
+    expect(kept.size).toBe(0)
+    expect(readMediaPlace(null, 'search')).toBeNull()
   })
 })
 

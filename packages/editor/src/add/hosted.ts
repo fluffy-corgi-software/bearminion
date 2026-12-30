@@ -4,7 +4,7 @@ import { hashContent } from '../registry/hash.js'
 import type { LockFile, Registry } from '../registry/types.js'
 import { recordFiles } from './lock.js'
 import { detectPackageManager, missingPackages, type PackageManager } from './packages.js'
-import type { FileAction } from './plan.js'
+import { fileAction, type FileAction } from './plan.js'
 
 /*
  * `bearminion add hosted`: sets a site up for the hosted editor, the second deployment that signs people in and edits
@@ -134,11 +134,9 @@ export function addScript(text: string, name: string, command: string): string |
   }
 }
 
-export type HostedAction = FileAction | 'keep'
-
 export interface HostedFile {
   path: string
-  action: HostedAction
+  action: FileAction
   /** The text to write for a recipe file. Absent for a file copied from the registry. */
   source?: string
 }
@@ -174,22 +172,13 @@ export function planHosted(root: string, registry: Registry, host: HostRecipe, l
     if (section !== undefined && !fs.existsSync(path.join(root, SECTIONS_PREFIX, section, 'definition.ts'))) continue
     const entry = registry.files[file]
     if (entry === undefined) throw new Error(`The registry lists ${file} for the hosted editor but holds no copy of it.`)
-    const target = path.join(root, file)
-    let action: FileAction
-    if (!fs.existsSync(target)) action = 'create'
-    else {
-      const hash = hashContent(file, fs.readFileSync(target))
-      if (hash === entry.hash) action = 'same'
-      else if (entry.history.includes(hash) || lock.files[file]?.hash === hash) action = 'update'
-      else action = overwrite ? 'overwrite' : 'conflict'
-    }
-    files.push({ path: file, action })
+    files.push({ path: file, action: fileAction(root, file, entry, lock, overwrite) })
   }
 
   // The two files below are the site's from the first write on: a different one is kept, not stopped on.
   const recipe = (file: string, source: string) => {
     const target = path.join(root, file)
-    let action: HostedAction = 'create'
+    let action: FileAction = 'create'
     if (fs.existsSync(target)) {
       action = hashContent(file, fs.readFileSync(target)) === hashContent(file, source) ? 'same' : overwrite ? 'overwrite' : 'keep'
     }
@@ -230,7 +219,7 @@ export function planHosted(root: string, registry: Registry, host: HostRecipe, l
   }
 }
 
-export const writesHosted = (action: HostedAction): boolean => action === 'create' || action === 'update' || action === 'overwrite'
+export const writesHosted = (action: FileAction): boolean => action === 'create' || action === 'update' || action === 'overwrite'
 
 /** Writes what the plan says and notes the files in the lock. Returns the paths written. A plan with conflicts is never applied. */
 export function applyHosted(
@@ -266,7 +255,7 @@ export function applyHosted(
       written.push('package.json')
     }
   }
-  const registryFiles = plan.files.filter((file) => file.source === undefined).map((file) => file.path)
+  const registryFiles = plan.files.filter((file) => file.source === undefined && file.action !== 'keep').map((file) => file.path)
   const recorded = recordFiles(lock, registry, registryFiles)
   const files = Object.fromEntries(Object.entries({ ...recorded.files, ...recipes }).sort(([a], [b]) => (a < b ? -1 : 1)))
   return { written, lock: { ...recorded, files } }

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { COMMIT_MESSAGE_LIMIT, GitError, type ChangedFile, type ChangeStatus, type GitInfo, type GitPort } from './git-types.js'
@@ -9,9 +9,7 @@ import {
   changeSummary,
   isProjectPath,
   isSha,
-  planRestore,
   type RestoreChange,
-  restoreMessage,
   type RestoreResult,
   type VersionCommit,
   VersionError,
@@ -172,7 +170,7 @@ export function parseNameStatus(output: string): { path: string; status: Version
   return files
 }
 
-/** Read commits of the local work tree. Restoring commits when `git` is on and only writes the files when it is off. */
+/** The commits of the local work tree. An undo makes one when `git` is on, and only writes the files when it is off. */
 export function fileVersions(context: EditorContext): VersionsPort {
   const root = context.root
   const relative = (dir: string) => path.relative(root, dir).split(path.sep).join('/')
@@ -226,23 +224,6 @@ export function fileVersions(context: EditorContext): VersionsPort {
     return parseNameStatus(out).map(describe)
   }
 
-  async function exists(file: string): Promise<boolean> {
-    try {
-      await access(path.join(root, file))
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  async function same(file: string, bytes: Uint8Array): Promise<boolean> {
-    try {
-      return Buffer.from(bytes).equals(await readFile(path.join(root, file)))
-    } catch {
-      return false
-    }
-  }
-
   async function read(sha: string, file: string): Promise<Uint8Array | undefined> {
     if (!isSha(sha) || !isProjectPath(file)) return undefined
     try {
@@ -259,11 +240,14 @@ export function fileVersions(context: EditorContext): VersionsPort {
     return (await inProject(root, parsePorcelain(status))).map((file) => file.path)
   }
 
-  /** Refuses to write over changes that are in no commit: they would be lost, or land in this one. */
+  /** Refuses to write files with changes that are in no commit: they would land in this one. */
   async function refuseUncommitted(changes: readonly RestoreChange[]) {
     const dirty = await uncommitted(changes.map((change) => change.path))
     if (dirty.length === 0) return
-    throw new VersionError('dirty', `Commit or discard the changes to ${dirty.join(', ')} first: restoring would overwrite them.`)
+    throw new VersionError(
+      'dirty',
+      `Commit or discard the changes to ${dirty.join(', ')} first: they would go into the commit of the undo.`,
+    )
   }
 
   /** Writes the files, and with `git` on commits them. */
@@ -341,19 +325,6 @@ export function fileVersions(context: EditorContext): VersionsPort {
       const commit = await commitOf(sha)
       if (!commit) return undefined
       return { commit, files: await filesOf(commit, also) }
-    },
-
-    async restore(sha, { paths, also }) {
-      await ensureRepo()
-      const commit = await commitOf(sha)
-      if (!commit) throw new VersionError('not_found', 'There is no such commit.')
-      const all = await filesOf(commit, also)
-      const chosen = paths === undefined ? all : all.filter((file) => paths.includes(file.path))
-      if (chosen.length === 0) throw new VersionError('empty', 'That commit changed none of those files.')
-      const changes = await planRestore(commit.sha, chosen, { read, exists, same })
-      if (changes.length === 0) throw new VersionError('empty', 'Those files are already as they were in that commit.')
-      await refuseUncommitted(changes)
-      return write(changes, restoreMessage(commit.short, changes))
     },
   }
 }

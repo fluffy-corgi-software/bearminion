@@ -24,6 +24,7 @@ import { text } from '../shared.js'
 import { useEditor } from '../state/editor.js'
 import { SkeletonRows, useSlow } from './loading.js'
 import { Pager } from './pager.js'
+import { SearchField } from './search-field.js'
 import { useSelection } from './use-selection.js'
 
 const COLUMNS: readonly { key: RedirectSortKey; label: string }[] = [
@@ -214,19 +215,14 @@ export function RedirectsView() {
             </button>
           ))}
         </div>
-        <label class="bm-listing-search">
-          <Icon name="search" size={16} />
-          <input
-            type="search"
-            placeholder="Search redirects"
-            aria-label="Search redirects"
-            value={query}
-            onInput={(event) => {
-              setQuery(event.currentTarget.value)
-              setPage(1)
-            }}
-          />
-        </label>
+        <SearchField
+          label="Search redirects"
+          value={query}
+          onSearch={(next) => {
+            setQuery(next)
+            setPage(1)
+          }}
+        />
       </div>
       {selected.size > 0 && (
         <div class="bm-bulk" role="region" aria-label="Selection">

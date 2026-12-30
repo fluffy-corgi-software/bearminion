@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { readLock } from './add/lock.js'
 import { SECTIONS_PATH } from './add/apply.js'
+import { LOOK_FILE } from './add/plan.js'
 import { statusOf, type Status } from './add/status.js'
 import type { EditorContext } from './editor-context.js'
 import { SITE_GROUP } from './registry/group-names.js'
@@ -25,10 +26,15 @@ function readCatalog(file: string): Registry | undefined {
 function siteFilesOf(status: Status): SiteFilesStatus | undefined {
   const group = status.groups?.find((candidate) => candidate.name === SITE_GROUP)
   if (!group) return undefined
+  const styles = status.siteFiles?.styles
   const changed = status.files
-    .filter((file) => file.groups?.includes(SITE_GROUP))
+    .filter((file) => file.groups?.includes(SITE_GROUP) && !(styles && file.path === LOOK_FILE))
     .map((file) => ({ path: file.path, state: sectionState({ [file.state]: 1 }) as SiteFilesStatus['changed'][number]['state'] }))
-  return { total: Object.values(group.counts).reduce((sum, count) => sum + count, 0), changed }
+  return {
+    total: Object.values(group.counts).reduce((sum, count) => sum + count, 0),
+    changed,
+    ...(styles ? { styles: { path: LOOK_FILE, state: styles === 'outdated' ? 'update' : 'conflict' } } : {}),
+  }
 }
 
 /** Site status of a local project: its section files compared with this release, as `bearminion status` does. */

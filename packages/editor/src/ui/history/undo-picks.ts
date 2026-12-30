@@ -2,8 +2,8 @@ import type { UndoChange, UndoFile } from '../../api-types.js'
 
 /*
  * What is ticked in "Choose what to undo". A change that nobody touched since the commit is ticked at first and by
- * "Select all". One that would lose something is ticked only by its own checkbox: a value changed again since, and an
- * undo that deletes a page.
+ * "Select all". Three are ticked only by their own checkbox: a value changed again since and an undo that deletes a
+ * page lose something, and one that publishes a page shows it to everyone, along with whatever else is undone.
  */
 
 export type Picks = ReadonlySet<string>
@@ -11,7 +11,7 @@ export type Picks = ReadonlySet<string>
 /** It has a checkbox. The others say why not: undone already, or blocked. */
 export const canPick = (change: UndoChange): boolean => change.state === 'ready' || change.state === 'changed'
 
-const isSafe = (change: UndoChange): boolean => change.state === 'ready' && !change.deletes
+const isSafe = (change: UndoChange): boolean => change.state === 'ready' && !change.deletes && !change.publishes
 
 const all = (files: readonly UndoFile[]): UndoChange[] => files.flatMap((file) => file.changes)
 

@@ -9,6 +9,7 @@ import { multi, resolveTypes, resolveTypesIn, single } from '../src/content-type
 import { defineLocales, resolveLocales } from '../src/locales.js'
 import { createMigrator } from '../src/migrate.js'
 import { API_PREFIX, type EditorContext } from '../src/options.js'
+import { isDraft } from '../src/routing.js'
 import { stableStringify } from '../src/stable-json.js'
 import { createFileStore } from '../src/store.js'
 import { defaultTheme } from '../src/theme.js'
@@ -313,6 +314,68 @@ describe('translations', () => {
     expect(response.status).toBe(201)
     expect(await data(response)).toMatchObject({ path: '/de/blog/hallo' })
     expect(stored(context, 'de/blog/hallo.json')).toMatchObject({ translation: 'hello', fields: { date: '2026-11-30' } })
+  })
+
+  it('starts a translation as a draft the way its type stores one, so publishing it needs one change', async () => {
+    const context = seed()
+    const own = { ...types, blog: multi({ fields: z.object({ date: z.iso.date(), draft: z.boolean().default(false) }), listing: {} }) }
+    context.types = resolveTypes({ types: own, sections: sectionRegistry }, context.pageRules)
+    context.locales = resolveLocales({ locales, types: own })
+    write(context, 'blog/hello.json', { ...page('hello', 'Hello'), fields: { date: '2026-11-30', draft: false } })
+    const response = await call(context, 'POST', '/translations', { type: 'blog', slug: 'hello', locale: 'de', newSlug: 'hallo' })
+    expect(response.status).toBe(201)
+    const copy = stored(context, 'de/blog/hallo.json')
+    expect(copy).toMatchObject({ translation: 'hello', fields: { date: '2026-11-30', draft: true } })
+    expect(copy).not.toHaveProperty('status')
+    const listed = async () =>
+      (await data<{ entries: { slug: string; draft?: boolean }[] }>(await call(context, 'GET', '/types/blog/entries?locale=de'))).entries
+    expect(await listed()).toMatchObject([{ slug: 'hallo', draft: true }])
+    // The one switch the type has is all it takes: no second mark is left to keep it out of the build.
+    const route = '/types/blog/entries/hallo?locale=de'
+    const opened = await data<{ fields: object }>(await call(context, 'GET', route))
+    const saved = await call(context, 'PUT', route, { ...opened, fields: { ...opened.fields, draft: false } })
+    expect(saved.status).toBe(200)
+    expect(isDraft(stored(context, 'de/blog/hallo.json'))).toBe(false)
+    expect((await listed())[0]).not.toHaveProperty('draft')
+  })
+
+  it('gives a new translation of the 404 page no status: it has none to change later', async () => {
+    const context = seed()
+    expect((await call(context, 'POST', '/translations', { slug: '404', locale: 'de' })).status).toBe(201)
+    expect(stored(context, 'de/pages/404.json')).not.toHaveProperty('status')
+  })
+
+  it('lists each single with its translations, and in another language whether it is published there', async () => {
+    const context = seed()
+    const withSingles = {
+      ...types,
+      team: single({ path: '/team', label: 'Team' }),
+      prices: single({ path: '/prices' }),
+      press: single({ path: '/press', label: 'Press' }),
+    }
+    context.types = resolveTypes({ types: withSingles, sections: sectionRegistry }, context.pageRules)
+    context.locales = resolveLocales({ locales, types: withSingles })
+    write(context, 'singles/team.json', page('team', 'Our team'))
+    write(context, 'singles/prices.json', page('prices', 'Prices'))
+    expect((await call(context, 'POST', '/translations', { type: 'team', locale: 'de', title: 'Das Team' })).status).toBe(201)
+    write(context, 'de/singles/prices.json', page('prices', 'Preise'))
+    const singles = async (query = '') => (await data<{ singles?: unknown }>(await call(context, 'GET', `/pages${query}`))).singles
+    // In the site's own language a single is always published, written or not.
+    expect(await singles()).toEqual({
+      team: { translations: { de: 'Das Team' } },
+      prices: { translations: { de: 'Preise' } },
+      press: { translations: { de: null } },
+    })
+    expect(await singles('?locale=de')).toEqual({
+      team: { draft: true, translations: { en: 'Our team' } },
+      prices: { translations: { en: 'Prices' } },
+      press: { missing: true, translations: { en: null } },
+    })
+    // A file that cannot be read is there all the same, so it is neither missing nor untranslated.
+    fs.writeFileSync(path.join(context.contentDir, 'de/singles/press.json'), '{')
+    expect(await singles()).toMatchObject({ press: { translations: { de: 'Press' } } })
+    expect(await singles('?locale=de')).toMatchObject({ press: { translations: { en: null } } })
+    expect(((await singles('?locale=de')) as Record<string, object>).press).not.toHaveProperty('missing')
   })
 
   it('lists each page and entry with its translation in every other language, for the lists', async () => {

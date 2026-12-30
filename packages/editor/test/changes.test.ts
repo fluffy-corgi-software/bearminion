@@ -42,6 +42,29 @@ describe('changes', () => {
     ])
   })
 
+  it('says what a status or a switch means that the file leaves out', () => {
+    const page = { slug: 'about', title: 'About', sections: [] }
+    const status = (before: string, after: string) => [{ area: 'Page', field: 'status', kind: 'changed', before, after }]
+    expect(describePageChanges(page, { ...page, status: 'draft' })).toEqual(status('published', 'draft'))
+    expect(describePageChanges({ ...page, status: 'draft' }, page)).toEqual(status('draft', 'published'))
+    // A content type's own draft switch is the same status, whether its file has it or not.
+    const post = { ...page, fields: { excerpt: 'Short' } }
+    const draft = (on: boolean) => ({ ...page, fields: { excerpt: 'Short', draft: on } })
+    expect(describePageChanges(draft(false), draft(true))).toEqual(status('published', 'draft'))
+    expect(describePageChanges(draft(true), post)).toEqual(status('draft', 'published'))
+    // The same said in other words is no change.
+    expect(describePageChanges(page, { ...page, status: 'published' })).toEqual([])
+    expect(describePageChanges(post, draft(false))).toEqual([])
+
+    const site = (seo: object) => ({ name: 'Demo', seo: { titleTemplate: '%s', ...seo } })
+    const change = (field: string, before: string, after: string) => ({ area: 'Site', field, kind: 'changed', before, after })
+    expect(describeSiteChanges(site({}), site({ robots: false, sitemap: false }))).toEqual([
+      change('search engines', 'on', 'off'),
+      change('sitemap', 'on', 'off'),
+    ])
+    expect(describeSiteChanges(site({ robots: false }), site({}))).toEqual([change('search engines', 'off', 'on')])
+  })
+
   it('groups site changes by area and shortens long values', () => {
     const long = 'x'.repeat(200)
     const entries = describeSiteChanges(

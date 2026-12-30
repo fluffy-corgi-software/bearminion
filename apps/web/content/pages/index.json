@@ -7,7 +7,7 @@
       "props": {
         "badge": {
           "href": "https://github.com/fluffy-corgi-software/bearminion/releases",
-          "tag": "BearMinion 1.32.2",
+          "tag": "BearMinion 1.33",
           "text": "Section spacing: None, Half or Full"
         },
         "button": false,
@@ -421,6 +421,19 @@
         "releases": [
           {
             "items": [
+              "Updating a site no longer touches its stylesheet. Your fonts and colors stay yours until you ask for new ones.",
+              "Media and the image picker have a search, through file names and alt texts. IMG_4032.jpg can run, but it can't hide.",
+              "Undo says when it would put a draft back online, and leaves that box for you to tick. Translations go live from the editor, not from a text file."
+            ],
+            "link": {
+              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1330",
+              "label": "Read more on GitHub"
+            },
+            "title": "Updates that keep their paws off your design",
+            "version": "1.33"
+          },
+          {
+            "items": [
               "New sites need Node.js 22.23.4 or newer, because Astro does. The docs said 22.12. They were wrong.",
               "npm create bearminion checks your Node.js first. Too old, and it says so before it creates a single file.",
               "Already have a site that builds? Nothing changes for it."
@@ -444,19 +457,6 @@
             },
             "title": "Undo that undoes the right thing",
             "version": "1.32.1"
-          },
-          {
-            "items": [
-              "One command updates the starter files you never touched, and leaves the ones you did alone. Copying files by hand is over.",
-              "New posts start with the sections you chose for them, not with a blank stare.",
-              "Describe an image once, and its alt text comes along wherever you use it. Swap it everywhere in one commit, then delete the leftovers."
-            ],
-            "link": {
-              "href": "https://github.com/fluffy-corgi-software/bearminion/blob/main/packages/editor/CHANGELOG.md#1320",
-              "label": "Read more on GitHub"
-            },
-            "title": "Updates without the copy-paste",
-            "version": "1.32"
           }
         ]
       },
@@ -746,7 +746,7 @@
           "https://www.npmjs.com/package/bearminion"
         ],
         "softwareRequirements": "Node.js 22.23.4 or later, Astro 7.3 or later",
-        "softwareVersion": "1.32.2",
+        "softwareVersion": "1.33.0",
         "url": "https://bearminion.com/"
       }
     ],
