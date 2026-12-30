@@ -3,7 +3,6 @@ import type { TaxonomyInfo, TermInfo } from '../src/api-types.js'
 import { NEW_TERM, baseView, listingView, parseView, taxonomyOf, taxonomyView, termOf } from '../src/shell.js'
 import {
   archiveAt,
-  foldText,
   namesTerm,
   parentChoices,
   searchTerms,
@@ -155,7 +154,6 @@ describe('the term pickers', () => {
   })
 
   it('find terms whatever the case and accents, by path or key, in tree order', () => {
-    expect(foldText('  Łódź Teatr ')).toBe('lodz teatr')
     expect(searchTerms(terms, 'mus').map((option) => option.slug)).toEqual(['music', 'opera'])
     expect(searchTerms(terms, 'CULTURE').map((option) => option.label)).toEqual([
       'Culture',

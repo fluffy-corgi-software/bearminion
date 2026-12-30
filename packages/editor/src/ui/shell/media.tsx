@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { UploadedImage } from '../../api-types.js'
 import {
   batchesTo,
+  filterImages,
   GRID_BATCH,
   keptImagesLine,
   libraryTexts,
@@ -10,10 +11,10 @@ import {
   mediaDeletePlan,
   mediaUsages,
   readMediaLayout,
-  readOpenImage,
+  readMediaPlace,
   undescribedUses,
   writeMediaLayout,
-  writeOpenImage,
+  writeMediaPlace,
 } from '../../media-ui.js'
 import { LISTING_PAGE_SIZE, paginate, relativeTime } from '../../shell.js'
 import { formatBytes } from '../../upload-rules.js'
@@ -25,6 +26,7 @@ import { ScrollLock } from '../scroll-lock.js'
 import { useEditor } from '../state/editor.js'
 import { MediaDetails } from './media-details.js'
 import { LoadMore, Pager } from './pager.js'
+import { SearchField } from './search-field.js'
 import { useSelection } from './use-selection.js'
 
 /** The folder uploads land in, read from where they are: `src/assets/uploads/`. */
@@ -253,10 +255,22 @@ export function MediaView() {
   /** Replace everywhere: the image chosen to go, then the one picked in its place, which waits for the confirmation. */
   const [replacing, setReplacing] = useState<{ image: UploadedImage; with?: string } | null>(null)
   /** The path of the image whose window is open. */
-  const [open, setOpen] = useState<string | null>(() => readOpenImage(browserStorage('sessionStorage')))
+  const [open, setOpen] = useState<string | null>(() => readMediaPlace(browserStorage('sessionStorage'), 'open'))
   const openImage = (path: string | null) => {
     setOpen(path)
-    writeOpenImage(browserStorage('sessionStorage'), path)
+    writeMediaPlace(browserStorage('sessionStorage'), 'open', path)
+  }
+  const [query, setQuery] = useState(() => readMediaPlace(browserStorage('sessionStorage'), 'search') ?? '')
+  /** What the search holds by the time an upload has landed. */
+  const queryRef = useRef(query)
+  queryRef.current = query
+  /** Another search starts at its first image, with none ticked: Delete selected never takes one that is out of sight. */
+  function search(next: string) {
+    setQuery(next)
+    writeMediaPlace(browserStorage('sessionStorage'), 'search', next)
+    setPage(1)
+    setCount(GRID_BATCH)
+    clear()
   }
   /** A delete or a replace is running: its dialog shows a spinner and takes no second click. */
   const [working, setWorking] = useState(false)
@@ -266,7 +280,7 @@ export function MediaView() {
   const carriesFiles = (event: DragEvent) => [...(event.dataTransfer?.types ?? [])].includes('Files')
   const input = useRef<HTMLInputElement>(null)
 
-  /** Brings the images from `first` to `last`, by their place in the library, on screen in either view. */
+  /** Brings the images from `first` to `last`, by their place among the ones listed, on screen in either view. */
   function reveal(first: number, last = first) {
     if (first < 0) return
     setPage(Math.floor(first / LISTING_PAGE_SIZE) + 1)
@@ -296,10 +310,14 @@ export function MediaView() {
 
   useEffect(() => {
     void refresh()
+    // The search is kept across a reload, not for the next visit: leaving the screen ends it.
+    return () => writeMediaPlace(browserStorage('sessionStorage'), 'search', null)
   }, [])
 
-  // The window goes through the whole library, and closes on an image that is there behind it.
-  const at = open === null || images === null ? -1 : images.findIndex((image) => image.path === open)
+  /** What is listed: the images the search finds, or the whole library. */
+  const found = filterImages(images ?? [], query, open)
+  // The window goes through what is listed, and closes on an image that is there behind it.
+  const at = open === null ? -1 : found.findIndex((image) => image.path === open)
   useEffect(() => reveal(at), [at])
 
   // Blob URLs of uploads still in flight when the view closes.
@@ -323,6 +341,8 @@ export function MediaView() {
   async function upload(files: FileList | null | undefined) {
     const list = [...(files ?? [])].filter((file) => file.type.startsWith('image/'))
     if (list.length === 0) return
+    // The new images may be none of what the search finds, and they are what there is to see now.
+    if (query !== '') search('')
     const queued = list.map((file) => ({
       file,
       item: { id: nextPendingId++, name: file.name, url: URL.createObjectURL(file), state: 'queued' as const },
@@ -350,7 +370,7 @@ export function MediaView() {
       ui.toasts.error(failed.length === 1 ? 'An upload failed.' : `${failed.length} uploads failed.`, { lines: failed })
     // The library is in order of name, so what was added may belong beyond what is shown.
     const places = ((await refresh()) ?? []).flatMap((image, index) => (added.has(image.path) ? [index] : []))
-    reveal(places[0] ?? -1, places.at(-1))
+    if (queryRef.current === '') reveal(places[0] ?? -1, places.at(-1))
   }
 
   const drafts = { page: doc.page.value, site: doc.site.value }
@@ -417,11 +437,11 @@ export function MediaView() {
     })
   }
 
-  const paths = (images ?? []).map((image) => image.path)
+  const paths = found.map((image) => image.path)
   // A file deleted elsewhere can still be ticked: only what is listed counts, on any page.
   const chosen = paths.filter((path) => selected.has(path))
-  const current = paginate(images ?? [], page)
-  const shown = layout === 'list' ? current.rows : (images ?? []).slice(0, count)
+  const current = paginate(found, page)
+  const shown = layout === 'list' ? current.rows : found.slice(0, count)
   /** What Select all ticks. Never more than can be seen, as the next step may be Delete. */
   const shownPaths = shown.map((image) => image.path)
   const columns: Columns = {
@@ -445,7 +465,7 @@ export function MediaView() {
     setReplacing(null)
   }
 
-  const detailed = images?.[at]
+  const detailed = found[at]
 
   return (
     <div
@@ -517,30 +537,37 @@ export function MediaView() {
               <button type="button" class="bm-bulk-clear" onClick={clear}>
                 Clear
               </button>
-              <button type="button" class="bm-bulk-delete" onClick={() => setBulk(mediaDeletePlan(images, selected, usagesOf))}>
+              <button type="button" class="bm-bulk-delete" onClick={() => setBulk(mediaDeletePlan(found, selected, usagesOf))}>
                 <Icon name="trash" size={14} />
                 Delete selected
               </button>
             </div>
           ) : (
             <label class="bm-checkbox bm-media-all">
-              <input type="checkbox" checked={allOf(shownPaths)} onChange={() => toggleAll(shownPaths)} />
-              {shown.length === paths.length ? 'Select all' : `Select the ${shown.length} shown`}
+              <input type="checkbox" checked={allOf(shownPaths)} disabled={shown.length === 0} onChange={() => toggleAll(shownPaths)} />
+              {shown.length === images.length || shown.length === 0 ? 'Select all' : `Select the ${shown.length} shown`}
             </label>
           )}
-          <LayoutSwitch
-            layout={layout}
-            onChange={(next) => {
-              setLayout(next)
-              writeMediaLayout(browserStorage(), next)
-            }}
-          />
+          <div class="bm-media-tools">
+            <SearchField label="Search images" value={query} onSearch={search} />
+            <LayoutSwitch
+              layout={layout}
+              onChange={(next) => {
+                setLayout(next)
+                writeMediaLayout(browserStorage(), next)
+              }}
+            />
+          </div>
         </div>
       )}
       {images === null ? (
         <MediaSkeleton />
       ) : images.length === 0 && pending.length === 0 ? (
         <p class="bm-note">No images yet. Drag some here, or use Upload.</p>
+      ) : found.length === 0 && pending.length === 0 ? (
+        <p class="bm-note" role="status">
+          Nothing matches “{query}”.
+        </p>
       ) : layout === 'list' ? (
         <>
           {pending.length > 0 && (

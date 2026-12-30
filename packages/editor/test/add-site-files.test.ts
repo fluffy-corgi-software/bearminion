@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { readLock } from '../src/add/lock.js'
+import { LOOK_FILE } from '../src/add/plan.js'
 import { run } from '../src/command.js'
 import { readRegistry, writeRegistry } from '../src/registry/build.js'
 import { hashContent } from '../src/registry/hash.js'
@@ -184,6 +185,139 @@ describe('bearminion add site-files', () => {
     expect((await exec(site, registry, 'add', 'site-files')).code).toBe(1)
     expect((await exec(site, registry, 'add', 'site-files', 'footer', '--yes')).code).toBe(2)
     expect(read(site, FOOTER)).toBe(OLD[FOOTER])
+  })
+})
+
+describe('a section on an earlier release', () => {
+  const DEFINITION = 'src/components/sections/hero/definition.ts'
+  const HERO = 'src/components/sections/hero/Hero.astro'
+  const TITLE = 'src/components/atoms/Title.astro'
+  const hero = (tag: string) => `---\nimport Title from '../../atoms/Title.astro'\n---\n<${tag}><Title /></${tag}>\n`
+  const before: Record<string, string> = { ...OLD, [TITLE]: '<b>old</b>\n', [HERO]: hero('div') }
+  const after: Record<string, string> = { ...NEW, [TITLE]: '<b>new</b>\n', [HERO]: hero('section') }
+  /** A site with the Hero section, whose definition is this release's. */
+  const siteWith = (registry: string, files: Record<string, string>) =>
+    siteOf({ ...files, [DEFINITION]: read(registry, `files/${DEFINITION}`) })
+
+  it('is named when shared files change under it, with the command that updates it', async () => {
+    const registry = registryOf(after, before)
+    const site = siteWith(registry, before)
+    const { code, text } = await exec(site, registry, 'add', 'site-files', '--yes')
+    expect(code, text).toBe(0)
+    expect(text).toContain('Sections from an earlier release: hero.')
+    expect(text).toMatch(/npx bearminion add hero$/m)
+    expect(read(site, TITLE)).toBe(after[TITLE])
+    expect(read(site, HERO)).toBe(before[HERO])
+    // Nothing is replaced under it the second time, so there is nothing to say.
+    expect((await exec(site, registry, 'add', 'site-files', '--yes')).text).not.toContain('Sections from an earlier release')
+  })
+
+  it('is not named when it is this release’s, or when nothing it uses changes', async () => {
+    const registry = registryOf(after, before)
+    for (const file of [HERO, TITLE]) {
+      const site = siteWith(registry, { ...before, [file]: after[file] ?? '' })
+      const report = JSON.parse((await exec(site, registry, 'add', 'site-files', '--dry-run', '--json')).text)
+      expect(report.files).toContainEqual({ path: FOOTER, state: 'outdated', action: 'update' })
+      expect(report.olderSections).toEqual([])
+    }
+  })
+
+  it('is named when --styles takes the stylesheet that draws it', async () => {
+    const registry = registryOf({ ...after, [LOOK_FILE]: 'a {}\n' }, { ...before, [LOOK_FILE]: 'b {}\n' })
+    const site = siteWith(registry, { ...before, [TITLE]: after[TITLE] ?? '', [LOOK_FILE]: 'b {}\n' })
+    expect((await exec(site, registry, 'add', 'site-files', '--dry-run')).text).not.toContain('Sections from an earlier release')
+    const styled = await exec(site, registry, 'add', 'site-files', '--styles', '--dry-run')
+    expect(styled.text).toContain('Sections from an earlier release: hero.')
+  })
+})
+
+describe('the stylesheet, which sets the look of the site', () => {
+  const [earlier, mine, release] = [':root { --radius: 1rem }\n', ':root { --radius: 2px }\n', ':root { --radius: 0 }\n']
+  const registryWithLook = () => registryOf({ ...NEW, [LOOK_FILE]: release }, { ...OLD, [LOOK_FILE]: earlier })
+  /** The commands `status` prints, as a person would paste them. */
+  const commands = (text: string) => [...text.matchAll(/npx bearminion (add .+)$/gm)].map((match) => match[1] ?? '')
+
+  it('stays when nobody touched it, and --styles takes this release’s', async () => {
+    const registry = registryWithLook()
+    const site = siteOf({ ...OLD, [LOOK_FILE]: earlier })
+    expect(JSON.parse((await exec(site, registry, 'status', '--json')).text).siteFiles).toEqual({
+      update: true,
+      blocked: [],
+      styles: 'outdated',
+    })
+    const { code, text } = await exec(site, registry, 'add', 'site-files', '--yes')
+    expect(code, text).toBe(0)
+    expect(text).toContain(`keep      ${LOOK_FILE}`)
+    expect(text).toContain("sets your site's look")
+    expect(read(site, LOOK_FILE)).toBe(earlier)
+    expect(read(site, FOOTER)).toBe(NEW[FOOTER])
+    // The lock must not say the site has this release's stylesheet.
+    expect(readLock(site, 'default').files).not.toHaveProperty([LOOK_FILE])
+
+    // `status` offers the one command that changes something, and not the one that does not.
+    const status = await exec(site, registry, 'status')
+    expect(status.text).toContain(`${LOOK_FILE}: outdated`)
+    expect(commands(status.text)).toEqual(['add site-files --styles'])
+    expect((await exec(site, registry, 'add', 'site-files', '--yes')).text).toContain('Nothing to write.')
+
+    expect((await exec(site, registry, 'add', 'site-files', '--styles', '--yes')).code).toBe(0)
+    expect(read(site, LOOK_FILE)).toBe(release)
+    expect(readLock(site, 'default').files).toHaveProperty([LOOK_FILE])
+    expect((await exec(site, registry, 'status')).text).toContain('Nothing to update.')
+  })
+
+  it('stays when you changed it, without stopping the others, and --styles stops on it', async () => {
+    const registry = registryWithLook()
+    const site = siteOf({ ...OLD, [LOOK_FILE]: mine })
+    const status = await exec(site, registry, 'status')
+    expect(status.text).toContain(`${LOOK_FILE}: differs`)
+    expect(commands(status.text)).toEqual(['add site-files', 'add site-files --diff --dry-run'])
+
+    const stopped = await exec(site, registry, 'add', 'site-files', '--styles', '--yes')
+    expect(stopped.code).toBe(1)
+    expect(stopped.text).toContain(`conflict  ${LOOK_FILE}`)
+    expect(read(site, FOOTER)).toBe(OLD[FOOTER])
+
+    expect((await exec(site, registry, 'add', 'site-files', '--yes')).code).toBe(0)
+    expect(read(site, FOOTER)).toBe(NEW[FOOTER])
+    expect(read(site, LOOK_FILE)).toBe(mine)
+    const compared = await exec(site, registry, 'add', 'site-files', '--diff', '--dry-run')
+    expect(compared.text).toContain('-:root { --radius: 2px }')
+    expect(compared.text).toContain('+:root { --radius: 0 }')
+
+    expect((await exec(site, registry, 'add', 'site-files', '--overwrite', '--yes')).code).toBe(0)
+    expect(read(site, LOOK_FILE)).toBe(release)
+  })
+
+  it('says nothing about edits of yours when the release has nothing newer', async () => {
+    const registry = registryOf({ ...NEW, [LOOK_FILE]: release }, OLD)
+    const site = siteOf({ ...NEW, [LOOK_FILE]: mine })
+    write(
+      site,
+      'bearminion.lock.json',
+      JSON.stringify({
+        schemaVersion: 1,
+        template: 'default',
+        files: { [LOOK_FILE]: { version: '1.31.0', hash: hashContent(LOOK_FILE, release) } },
+      }),
+    )
+    const added = await exec(site, registry, 'add', 'site-files', '--styles', '--yes')
+    expect(added.text).toContain('Nothing to write.')
+    expect(added.text).not.toContain("sets your site's look")
+    expect(read(site, LOOK_FILE)).toBe(mine)
+    const status = await exec(site, registry, 'status')
+    expect(commands(status.text)).toEqual([])
+    expect(status.text).toContain('Nothing to update.')
+  })
+
+  it('is offered by a command that runs, also when another file of yours stops the plain one', async () => {
+    const registry = registryWithLook()
+    const site = siteOf({ ...OLD, [LOOK_FILE]: earlier, [HEADER]: '<header>mine</header>\n' })
+    const printed = commands((await exec(site, registry, 'status')).text)
+    expect(printed).toEqual(['add site-files --skip-changed', 'add site-files --diff --dry-run', 'add site-files --styles --skip-changed'])
+    for (const command of printed) expect((await exec(site, registry, ...command.split(' '), '--yes')).code, command).not.toBe(2)
+    expect(read(site, LOOK_FILE)).toBe(release)
+    expect(read(site, HEADER)).toBe('<header>mine</header>\n')
   })
 })
 

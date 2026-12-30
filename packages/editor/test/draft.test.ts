@@ -28,7 +28,7 @@ import {
   suggestAnchor,
   type PageDraft,
 } from '../src/draft.js'
-import { slugifyAnchor } from '../src/slugify.js'
+import { foldText, slugifyAnchor } from '../src/slugify.js'
 
 const page = (): PageDraft => ({
   slug: 'index',
@@ -235,6 +235,20 @@ describe('slugifyAnchor', () => {
     expect(slugifyAnchor('Crème brûlée')).toBe('creme-brulee')
     expect(slugifyAnchor('Größe & Straße')).toBe('grosse-strasse')
     expect(slugifyAnchor('Smørrebrød æble')).toBe('smorrebrod-aeble')
+  })
+})
+
+describe('foldText', () => {
+  it('lets a search find a word however it is written', () => {
+    expect(foldText('  Łódź Teatr ')).toBe('lodz teatr')
+    expect(foldText('ZAŻÓŁĆ GĘŚLĄ JAŹŃ')).toBe('zazolc gesla jazn')
+    expect(foldText('Größe & Straße')).toBe('grosse & strasse')
+    expect(foldText('Smørrebrød, İstanbul')).toBe('smorrebrod, istanbul')
+  })
+
+  it('leaves writing without accents alone', () => {
+    expect(foldText('/blog/first-post 2026')).toBe('/blog/first-post 2026')
+    expect(foldText('हिन्दी 日本')).toBe('हिन्दी 日本')
   })
 })
 

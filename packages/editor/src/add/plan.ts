@@ -12,8 +12,33 @@ import { missingPackages } from './packages.js'
  * - `update`: the site's file is an earlier release's, untouched (the release history or the lock says so), so the new one replaces it.
  * - `conflict`: the site's file is neither, so the owner changed it. Nothing is written unless `--overwrite`.
  * - `overwrite`: a conflict that `--overwrite` replaces.
+ * - `keep`: the file is the site's own to decide on, so it stays, edited or not. Only `--overwrite` replaces it.
  */
-export type FileAction = 'create' | 'same' | 'update' | 'conflict' | 'overwrite'
+export type FileAction = 'create' | 'same' | 'update' | 'conflict' | 'overwrite' | 'keep'
+
+/**
+ * The site's look: its fonts, palette, corners and spacing. A release can redraw it, and a new one under sections that
+ * are still an earlier release's changes how every page looks. So a command writes it for a site that has none, and
+ * otherwise leaves it alone until it is asked for it.
+ */
+export const LOOK_FILE = 'src/styles/global.css'
+
+/** What to do with one of the release's files on this site. */
+export function fileAction(
+  root: string,
+  file: string,
+  release: { hash: string; history: string[] },
+  lock: LockFile | undefined,
+  overwrite: boolean,
+): FileAction {
+  const target = path.join(root, file)
+  if (!fs.existsSync(target)) return 'create'
+  const hash = hashContent(file, fs.readFileSync(target))
+  if (hash === release.hash) return 'same'
+  if (file === LOOK_FILE && !overwrite) return 'keep'
+  if (release.history.includes(hash) || lock?.files[file]?.hash === hash) return 'update'
+  return overwrite ? 'overwrite' : 'conflict'
+}
 
 export interface PlannedFile {
   path: string
@@ -34,6 +59,10 @@ export interface Plan {
 const WRITES: ReadonlySet<FileAction> = new Set(['create', 'update', 'overwrite'])
 export const writesFile = (action: FileAction) => WRITES.has(action)
 
+/** The files of a plan that the site has and that this release's copies replace. */
+export const replacedFiles = (files: ReadonlyArray<{ path: string; action: string }>): string[] =>
+  files.filter((file) => file.action === 'update' || file.action === 'overwrite').map((file) => file.path)
+
 /** Decides what happens to every file the sections need. Reads the site, writes nothing. */
 export function planAdd(
   root: string,
@@ -50,26 +79,14 @@ export function planAdd(
     .map(([file, owners]) => {
       const entry = registry.files[file]
       if (entry === undefined) throw new Error(`The registry lists ${file} for a section but holds no copy of it.`)
-      const target = path.join(root, file)
-      let action: FileAction
-      if (!fs.existsSync(target)) action = 'create'
-      else {
-        const hash = hashContent(file, fs.readFileSync(target))
-        if (hash === entry.hash) action = 'same'
-        else if (entry.history.includes(hash) || options.lock?.files[file]?.hash === hash) action = 'update'
-        else action = options.overwrite ? 'overwrite' : 'conflict'
-      }
-      return { path: file, action, sections: owners }
+      return { path: file, action: fileAction(root, file, entry, options.lock, options.overwrite === true), sections: owners }
     })
   const npm = missingPackages(root, Object.assign({}, ...sections.map((section) => section.npm)))
   return {
     sections: [...sections],
     files,
     npm,
-    dirty: dirtyFiles(
-      root,
-      files.filter((file) => file.action === 'update' || file.action === 'overwrite').map((file) => file.path),
-    ),
+    dirty: dirtyFiles(root, replacedFiles(files)),
   }
 }
 
@@ -91,5 +108,5 @@ export function dirtyFiles(root: string, paths: readonly string[]): string[] {
   }
 }
 
-/** A section is added when every file it needs is the release's. */
-export const isPresent = (plan: Plan) => plan.files.every((file) => file.action === 'same')
+/** A section is added when every file it needs is the release's, or the site's own to decide on. */
+export const isPresent = (plan: Plan) => plan.files.every((file) => file.action === 'same' || file.action === 'keep')

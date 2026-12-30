@@ -28,9 +28,13 @@ export function copyStarter(options: { label: string; imports?: string; model?: 
   return {
     root,
     readJson: (name) => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8')) as Record<string, unknown>,
+    // Written aside and moved into place, as the editor writes. A dev server that reads a file while it is still empty
+    // drops the page, and may not look again.
     writeJson: (name, value) => {
-      fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true })
-      fs.writeFileSync(path.join(root, name), `${JSON.stringify(value, null, 2)}\n`)
+      const file = path.join(root, name)
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(`${file}.tmp`, `${JSON.stringify(value, null, 2)}\n`)
+      fs.renameSync(`${file}.tmp`, file)
     },
     remove: () => fs.rmSync(root, { recursive: true, force: true }),
   }

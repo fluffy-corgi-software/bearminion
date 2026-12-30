@@ -192,6 +192,29 @@ describe('entries of a declared type', () => {
     expect(stored(context, 'blog/two.json').fields).toEqual({ date: '2026-03-03' })
   })
 
+  it('starts a draft in the type’s own draft field when it has one, a copy of a published entry too', async () => {
+    const context = seed({
+      news: multi({ fields: z.object({ date: z.iso.date(), draft: z.boolean().default(false) }) }),
+      notes: multi(),
+    })
+    const marks = async (route: string, body: Record<string, unknown>) => {
+      expect((await call(context, 'POST', route, body)).status).toBe(201)
+      const folder = route === '/pages' ? 'pages' : route.split('/')[2]
+      const { status, fields } = stored(context, `${folder}/${body.slug}.json`) as { status?: string; fields?: unknown }
+      return { status, fields }
+    }
+    const date = '2026-03-03'
+    expect(await marks('/types/news/entries', { slug: 'one', title: 'One', fields: { date } })).toEqual({ fields: { date, draft: false } })
+    const draft = { fields: { date, draft: true } }
+    expect(await marks('/types/news/entries', { slug: 'two', title: 'Two', template: 'one', status: 'draft' })).toEqual(draft)
+    expect(await marks('/types/news/entries', { slug: 'three', title: 'Three', fields: { date }, status: 'draft' })).toEqual(draft)
+    // Every other type says it in the status.
+    for (const route of ['/types/notes/entries', '/pages']) {
+      expect(await marks(route, { slug: 'first', title: 'First' })).toEqual({})
+      expect(await marks(route, { slug: 'second', title: 'Second', template: 'first', status: 'draft' })).toEqual({ status: 'draft' })
+    }
+  })
+
   it('lists entries in the type sort order, with their address', async () => {
     const context = seed()
     await post(context, 'b', '2026-01-05')

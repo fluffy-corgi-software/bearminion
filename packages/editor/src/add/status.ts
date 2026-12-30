@@ -3,6 +3,7 @@ import path from 'node:path'
 import { SITE_GROUP } from '../registry/group-names.js'
 import { hashContent } from '../registry/hash.js'
 import type { LockFile, Registry, RegistryGroup } from '../registry/types.js'
+import { LOOK_FILE } from './plan.js'
 
 /**
  * How a file of the site compares with the installed release.
@@ -22,6 +23,18 @@ export function classify(siteHash: string | undefined, release: { hash: string; 
   if (release.history.includes(siteHash) || siteHash === lockHash) return 'outdated'
   if (lockHash === undefined) return 'differs'
   return lockHash === release.hash ? 'edited' : 'conflict'
+}
+
+/** The release has another version of the file to offer, or nobody can tell: more than your own edits set the two apart. */
+export type BehindState = Extract<FileState, 'outdated' | 'conflict' | 'differs'>
+export const isBehind = (state: FileState | undefined): state is BehindState =>
+  state === 'outdated' || state === 'conflict' || state === 'differs'
+
+/** The state of one of the release's files on this site. */
+export function fileState(root: string, file: string, release: { hash: string; history: string[] }, lock: LockFile): FileState {
+  const target = path.join(root, file)
+  const siteHash = fs.existsSync(target) ? hashContent(file, fs.readFileSync(target)) : undefined
+  return classify(siteHash, release, lock.files[file]?.hash)
 }
 
 export interface SectionStatus {
@@ -49,7 +62,15 @@ export interface Status {
   /** Absent in a release without groups. */
   groups?: GroupStatus[]
   /** Whether `add site-files` has something to write, and whether files changed by you make it stop. Absent without groups. */
-  siteFiles?: { update: boolean; blocked: string[] }
+  siteFiles?: {
+    update: boolean
+    blocked: string[]
+    /**
+     * The site's stylesheet, when the release has another one. `add site-files` leaves it alone and does not stop on it;
+     * with `--styles` it replaces an `outdated` one.
+     */
+    styles?: BehindState
+  }
   /** The sections that `add` can bring up to date without asking: outdated files and nothing else. */
   updatable: string[]
 }
@@ -74,9 +95,7 @@ export function statusOf(root: string, registry: Registry, lock: LockFile, secti
   const stateOf = (file: string): FileState => {
     let known = state.get(file)
     if (known === undefined) {
-      const target = path.join(root, file)
-      const siteHash = fs.existsSync(target) ? hashContent(file, fs.readFileSync(target)) : undefined
-      known = classify(siteHash, registry.files[file] ?? { hash: '', history: [] }, lock.files[file]?.hash)
+      known = fileState(root, file, registry.files[file] ?? { hash: '', history: [] }, lock)
       state.set(file, known)
     }
     return known
@@ -106,8 +125,8 @@ export function statusOf(root: string, registry: Registry, lock: LockFile, secti
     for (const [name, group] of Object.entries(registry.groups ?? {})) {
       const counts: GroupStatus['counts'] = {}
       for (const file of [...group.files, ...(group.needs ?? [])]) {
-        // A section's file is reported with its section.
-        if (!tracked.has(file)) continue
+        // A section's file is reported with its section. The stylesheet is the site's look: no feature waits for a newer one.
+        if (!tracked.has(file) || (file === LOOK_FILE && name !== SITE_GROUP)) continue
         const fileState = stateOf(file)
         if (fileState === 'missing' && !needed.has(file)) continue
         counts[fileState] = (counts[fileState] ?? 0) + 1
@@ -129,10 +148,48 @@ export function statusOf(root: string, registry: Registry, lock: LockFile, secti
     .filter((section) => !section.counts.conflict && !section.counts.differs)
     .map((section) => section.dir)
   if (!site) return { version: registry.version, files, sections, updatable }
-  const ofSite = files.filter((file) => file.groups?.includes(SITE_GROUP))
+  const look = files.find((file) => file.path === LOOK_FILE)?.state
+  const styles = isBehind(look) ? look : undefined
+  const ofSite = files.filter((file) => file.groups?.includes(SITE_GROUP) && !(file.path === LOOK_FILE && styles))
   const siteFiles = {
     update: ofSite.some((file) => file.state === 'outdated' || file.state === 'missing'),
     blocked: ofSite.filter((file) => file.state === 'conflict' || file.state === 'differs').map((file) => file.path),
+    ...(styles ? { styles } : {}),
   }
   return { version: registry.version, files, sections, groups, siteFiles, updatable }
+}
+
+/** Sections that stay an earlier release's while an update replaces files they share with others. */
+export interface OlderSections {
+  /** Nobody changed them: `add` brings them along when it is given their names. */
+  outdated: string[]
+  /** You changed files they need, so `add` would stop on them. */
+  changed: string[]
+}
+
+/**
+ * The sections of the site an update leaves behind: it is about to replace files they import, such as the type scale or
+ * the buttons, and their own files are an earlier release's. They still build, but a page can then mix two looks.
+ */
+export function leftBehind(
+  root: string,
+  registry: Registry,
+  lock: LockFile,
+  sectionsPath: string,
+  replaced: readonly string[],
+  adding: readonly string[] = [],
+): OlderSections {
+  const older: OlderSections = { outdated: [], changed: [] }
+  if (replaced.length === 0) return older
+  const status = statusOf(root, registry, lock, sectionsPath)
+  const behind = new Set(status.files.filter((file) => isBehind(file.state)).map((file) => file.path))
+  for (const { dir, added } of status.sections) {
+    const files = registry.items[dir]?.files ?? []
+    // The stylesheet draws every section, though none imports it.
+    const touched = replaced.some((file) => file === LOOK_FILE || files.includes(file))
+    const own = files.filter((file) => file.startsWith(`${sectionsPath}/${dir}/`))
+    if (!added || adding.includes(dir) || !touched || !own.some((file) => behind.has(file))) continue
+    older[status.updatable.includes(dir) ? 'outdated' : 'changed'].push(dir)
+  }
+  return older
 }

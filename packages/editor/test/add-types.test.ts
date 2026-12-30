@@ -16,6 +16,7 @@ import {
   typesIndexSource,
   variableName,
 } from '../src/add/type.js'
+import { LOOK_FILE } from '../src/add/plan.js'
 import { run } from '../src/command.js'
 import { readRegistry, writeRegistry } from '../src/registry/build.js'
 import { TYPES_GROUP } from '../src/registry/groups.js'
@@ -57,7 +58,8 @@ const NEW: Record<string, string> = {
 }
 const SECTIONS = 'src/components/sections'
 
-function registryDir(): string {
+/** A built registry of the template as release 1.21.0. `extra` adds files to the group, `earlier` what 1.20.0 had of them. */
+function registryDir(extra: Record<string, string> = {}, earlier: Record<string, string> = {}): string {
   const template = folder('template')
   write(template, 'package.json', JSON.stringify({ dependencies: { astro: '^7.0.0' } }))
   for (const name of ['definitions.ts', 'definitions.gen.ts', 'components.gen.ts']) write(template, `${SECTIONS}/${name}`, '// file\n')
@@ -76,9 +78,12 @@ function registryDir(): string {
   )
   write(template, `${SECTIONS}/media/wireframe.ts`, 'export const wireframe = []\n')
   write(template, `${SECTIONS}/media/Media.astro`, '---\n---\n<p>media</p>\n')
-  for (const [file, content] of Object.entries(NEW)) write(template, file, content)
-  const history = { '1.20.0': Object.fromEntries(Object.entries(OLD).map(([file, content]) => [file, hashContent(file, content)])) }
-  const registry = readRegistry({ templateDir: template, version: '1.21.0', history, groups: { types: TYPES_GROUP } })
+  for (const [file, content] of Object.entries({ ...NEW, ...extra })) write(template, file, content)
+  const history = {
+    '1.20.0': Object.fromEntries(Object.entries({ ...OLD, ...earlier }).map(([file, content]) => [file, hashContent(file, content)])),
+  }
+  const group = { ...TYPES_GROUP, files: [...TYPES_GROUP.files, ...Object.keys(extra)] }
+  const registry = readRegistry({ templateDir: template, version: '1.21.0', history, groups: { types: group } })
   const dir = folder('registry')
   writeRegistry(registry, template, dir)
   return dir
@@ -127,6 +132,28 @@ describe('bearminion add type --files-only', () => {
     const forced = await exec(['add', 'type', '--files-only', '--cwd', root, '--yes', '--overwrite'], registry)
     expect(forced.code, forced.text).toBe(0)
     expect(read(root, ROUTE)).toBe(NEW[ROUTE])
+  })
+
+  it("leaves the site's stylesheet alone, edited or not, and takes this release's only with --overwrite", async () => {
+    const [earlier, mine, release] = [':root { --radius: 1rem }\n', ':root { --radius: 2px }\n', ':root { --radius: 0 }\n']
+    const registry = registryDir({ [LOOK_FILE]: release }, { [LOOK_FILE]: earlier })
+    for (const look of [earlier, mine]) {
+      const root = site({ ...OLD, [LOOK_FILE]: look })
+      const { code, text } = await exec(['add', 'type', '--files-only', '--cwd', root, '--yes'], registry)
+      expect(code, text).toBe(0)
+      expect(text).toContain(`keep      ${LOOK_FILE}`)
+      expect(text).toContain("sets your site's look")
+      expect(read(root, LOOK_FILE)).toBe(look)
+      expect(read(root, ROUTE)).toBe(NEW[ROUTE])
+      // The lock must not say the site has this release's stylesheet.
+      expect(JSON.parse(read(root, LOCK_FILE)).files).not.toHaveProperty([LOOK_FILE])
+
+      expect((await exec(['add', 'type', '--files-only', '--cwd', root, '--yes', '--overwrite'], registry)).code).toBe(0)
+      expect(read(root, LOOK_FILE)).toBe(release)
+    }
+    const bare = site()
+    await exec(['add', 'type', '--files-only', '--cwd', bare, '--yes'], registry)
+    expect(read(bare, LOOK_FILE)).toBe(release)
   })
 
   it('has nothing to do on a current site, and no note when the config already passes routes', async () => {

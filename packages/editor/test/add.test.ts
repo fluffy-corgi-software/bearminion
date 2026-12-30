@@ -373,6 +373,41 @@ describe('bearminion add', () => {
     expect(fs.readFileSync(path.join(site, 'src/components/atoms/Atom.astro'), 'utf8')).toContain("cn('a')")
   })
 
+  it('names the sections a new shared file leaves on an earlier release, and the command that updates them together', async () => {
+    const template = makeTemplate()
+    const atom = 'src/components/atoms/Atom.astro'
+    const beta = `${SECTIONS}/beta-two/BetaTwo.astro`
+    const [oldAtom, oldBeta] = ['<p>older atom</p>\n', "---\nimport Atom from '../../atoms/Atom.astro'\n---\n<b><Atom /></b>\n"]
+    const { registryDir } = build(template, { '1.7.0': { [atom]: hashContent(atom, oldAtom), [beta]: hashContent(beta, oldBeta) } })
+    const older = (betaTwo = oldBeta) => {
+      const site = makeSite()
+      fs.cpSync(path.join(template, SECTIONS, 'beta-two'), path.join(site, SECTIONS, 'beta-two'), { recursive: true })
+      write(site, atom, oldAtom)
+      write(site, beta, betaTwo)
+      return site
+    }
+    const { text } = await exec(['add', 'alpha', '--yes', '--cwd', older()], registryDir)
+    expect(text).toContain('Sections from an earlier release: beta-two.')
+    expect(text).toMatch(/npx bearminion add alpha beta-two$/m)
+    const { text: json } = await exec(['add', 'alpha', '--dry-run', '--json', '--cwd', older()], registryDir)
+    expect(JSON.parse(json).olderSections).toEqual(['beta-two'])
+
+    // Updated together, nothing is left behind.
+    const together = await exec(['add', 'alpha', 'beta-two', '--yes', '--cwd', older()], registryDir)
+    expect(together.code, together.text).toBe(0)
+    expect(together.text).not.toContain('Sections from an earlier release')
+
+    // One the owner changed is named with a way to compare it, not put in a command that would stop on it.
+    const changed = await exec(['add', 'alpha', '--yes', '--cwd', older('<i>mine</i>\n')], registryDir)
+    expect(changed.text).toContain('Sections from an earlier release: beta-two.')
+    expect(changed.text).toMatch(/You changed files of beta-two\..* npx bearminion add beta-two --diff$/m)
+    expect(changed.text).not.toContain('npx bearminion add alpha beta-two')
+
+    // A section of this release has nothing to catch up on.
+    const current = await exec(['add', 'alpha', '--yes', '--cwd', older(fs.readFileSync(path.join(template, beta), 'utf8'))], registryDir)
+    expect(current.text).not.toContain('Sections from an earlier release')
+  })
+
   it('asks before writing, and writes nothing when the answer is no', async () => {
     const { registryDir } = build(makeTemplate())
     const site = makeSite()

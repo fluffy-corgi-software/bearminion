@@ -40,8 +40,6 @@ export async function postCommit(request: Request, context: EditorContext): Prom
 
 export const VERSION_PAGE_SIZE = 30
 
-const restoreSchema = z.object({ paths: z.array(z.string().min(1).max(512)).max(500).optional() }).strict()
-
 /** Folders besides the content and uploads whose commits count: the Markdown collections. */
 const historyFolders = (context: EditorContext): string[] => Object.values(context.collections ?? {}).map((collection) => collection.dir)
 
@@ -59,8 +57,8 @@ function versionProblem(error: unknown): Response {
 }
 
 /**
- * `GET /versions` (`?cursor=`), `GET /versions/<sha>`, `GET /versions/<sha>/file?path=`, `/versions/<sha>/undo` and
- * `POST /versions/<sha>/restore`, which the editor no longer uses. A context without a version port (no repository behind it) answers 404 `no_versions`.
+ * `GET /versions` (`?cursor=`), `GET /versions/<sha>`, `GET /versions/<sha>/file?path=` and `/versions/<sha>/undo`. A
+ * context without a version port (no repository behind it) answers 404 `no_versions`.
  */
 export async function versionsRoute(
   request: Request,
@@ -107,14 +105,6 @@ export async function versionsRoute(
     if (parts.length === 2 && parts[1] === 'undo') {
       if (method !== 'GET' && method !== 'POST') return methodNotAllowed(['GET', 'POST'])
       return await undoRoute(request, context, port, sha, also, url.searchParams.get('branch') ?? undefined)
-    }
-    if (parts.length === 2 && parts[1] === 'restore') {
-      if (method !== 'POST') return methodNotAllowed(['POST'])
-      const body = await readJsonBody(request)
-      if (body.response) return body.response
-      const parsed = restoreSchema.safeParse(body.value ?? {})
-      if (!parsed.success) return validation(fieldIssues(parsed.error))
-      return json(201, await port.restore(sha, { also, ...(parsed.data.paths ? { paths: parsed.data.paths } : {}) }))
     }
     return problem(404, 'not_found', 'Unknown editor API route.')
   } catch (error) {

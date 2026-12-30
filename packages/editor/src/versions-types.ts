@@ -3,8 +3,8 @@ import type { ContentStore } from './store-core.js'
 
 /*
  * Version history from the repository: the commits that touched the content, the uploads and the videos, what each
- * changed, and restoring files as they were at one of them. Pure, so the API can run where there is no git: `git.ts`
- * reads a local work tree, `githubStore` reads GitHub.
+ * changed, and where an undo is read and written. Pure, so the API can run where there is no git: `git.ts` reads a local
+ * work tree, `githubStore` reads GitHub.
  */
 
 export type VersionFileStatus = 'added' | 'modified' | 'deleted' | 'renamed'
@@ -41,7 +41,7 @@ export interface VersionPage {
   cursor?: string
   /** The published branch. */
   branch?: string
-  /** Restore and undo make a commit. False for a local project with `git` off, where they only write the files. */
+  /** An undo makes a commit. False for a local project with `git` off, where it only writes the files. */
   restoreCommits: boolean
   /** Commits can be undone, part by part (`/versions/<sha>/undo`). The editor API sets it. */
   undo?: true
@@ -70,11 +70,6 @@ export interface VersionsPort {
   get(sha: string, also?: readonly string[]): Promise<{ commit: VersionCommit; files: VersionFile[] } | undefined>
   /** The bytes of `path` as it was at `sha`, or undefined when it did not exist there. */
   read(sha: string, path: string): Promise<Uint8Array | undefined>
-  /**
-   * Put the files `sha` changed (all, or only `paths` of them) back as they were at `sha`, with the images and videos
-   * they point at that are gone since, as one new commit.
-   */
-  restore(sha: string, options: { paths?: readonly string[]; also?: readonly string[] }): Promise<RestoreResult>
   /**
    * Where the undo of a commit is read and written. Optional: without it the History screen has no Undo button.
    * `scope` is the pull-request scope of what the commit changed (`page:about`, or `edits` for several documents),
@@ -110,7 +105,7 @@ export function isProjectPath(value: string): boolean {
   return value.split('/').every((part) => part !== '' && part !== '.' && part !== '..')
 }
 
-/** `src/assets/...` paths a restored file points at. JSON is walked; anything else is scanned as text. */
+/** `src/assets/...` paths a content file points at. JSON is walked; anything else is scanned as text. */
 export function referencedAssets(path: string, text: string): string[] {
   const found = new Set<string>()
   if (path.endsWith('.json')) {
@@ -132,48 +127,6 @@ export function referencedAssets(path: string, text: string): string[] {
 }
 
 export type RestoreChange = { path: string; bytes: Uint8Array } | { path: string; remove: true }
-
-/**
- * The writes that put `files` back as they were at `sha`: each file's old bytes, or its removal when it did not exist
- * there, then the assets the restored text points at that exist at `sha` but not now.
- */
-export async function planRestore(
-  sha: string,
-  files: readonly VersionFile[],
-  io: {
-    read(sha: string, path: string): Promise<Uint8Array | undefined>
-    exists(path: string): Promise<boolean>
-    /** Whether the file is already exactly `bytes`. Without it, every file is written. */
-    same?(path: string, bytes: Uint8Array): Promise<boolean>
-  },
-): Promise<RestoreChange[]> {
-  const changes: RestoreChange[] = []
-  const planned = new Set<string>()
-  const decoder = new TextDecoder()
-  const assets = new Set<string>()
-  for (const file of files) {
-    const bytes = await io.read(sha, file.path)
-    if (bytes === undefined) {
-      if (await io.exists(file.path)) changes.push({ path: file.path, remove: true })
-    } else {
-      if (!(await io.same?.(file.path, bytes))) changes.push({ path: file.path, bytes })
-      if (!file.asset) for (const src of referencedAssets(file.path, decoder.decode(bytes))) assets.add(src)
-    }
-    planned.add(file.path)
-  }
-  for (const src of assets) {
-    if (planned.has(src) || (await io.exists(src))) continue
-    const bytes = await io.read(sha, src)
-    if (bytes !== undefined) changes.push({ path: src, bytes })
-  }
-  return changes
-}
-
-/** "Restore pages/about.json from a1b2c3d" or "Restore 3 files from a1b2c3d". */
-export function restoreMessage(short: string, changes: readonly RestoreChange[]): string {
-  const only = changes.length === 1 ? changes[0] : undefined
-  return only ? `Restore ${only.path} from ${short}` : `Restore ${changes.length} files from ${short}`
-}
 
 /** The paths of `changes` that are written and that are removed. */
 export function changeSummary(changes: readonly RestoreChange[]): { written: string[]; removed: string[] } {

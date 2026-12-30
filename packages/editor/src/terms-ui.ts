@@ -5,6 +5,7 @@
 import type { ContentTypeInfo, TermInfo } from './api-types.js'
 import type { EntryTerms } from './page.js'
 import { fillPattern, isPattern } from './seo-patterns.js'
+import { foldText } from './slugify.js'
 
 export interface TermOption {
   slug: string
@@ -175,17 +176,6 @@ export function termLabel(terms: readonly TermInfo[], slug: string): string {
     titles.unshift(current.title)
   }
   return titles.length > 0 ? titles.join(' › ') : slug
-}
-
-/** Lower case, without accents: `Łódź` finds `lodz`, `Teatr` finds `teatr`. */
-export function foldText(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ł/g, 'l')
-    .replace(/Ł/g, 'L')
-    .toLowerCase()
-    .trim()
 }
 
 /**

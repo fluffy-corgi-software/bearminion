@@ -1,5 +1,5 @@
 import { isAssetPath } from './asset-paths.js'
-import { branchFor, scopeKey } from './pr-scope.js'
+import { branchFor } from './pr-scope.js'
 import { NOWHERE, cacheFor, indexTree, limiter, type RepoTree } from './github-snapshot.js'
 import type { ListedImage, SavedImage } from './images.js'
 import { StoreError } from './store-error.js'
@@ -10,8 +10,6 @@ import {
   changeSummary,
   isProjectPath,
   isSha,
-  planRestore,
-  restoreMessage,
   type UndoSpace,
   type VersionCommit,
   VersionError,
@@ -142,9 +140,6 @@ const MAX_BRANCHES_PER_SCOPE = 20
 const PARALLEL_READS = 12
 /** Scopes without an entry part that another language suffixes with its code: `site:de`, `edits:de`, `translations:de`. */
 const LOCALIZED_SCOPES = new Set(['site', 'edits', 'translations'])
-
-/** What the image library knows about its images, in one language or another. */
-const MEDIA_FILE = /^media(?:\.[a-z0-9-]+)?\.json$/
 
 export function githubStore(options: GithubStoreOptions): ContentStore {
   const match = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(options.repo)
@@ -547,23 +542,6 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     return found.sort((a, b) => b.at.localeCompare(a.at))
   }
 
-  /** The scope a restore is committed in: the one entry it touches, or the shared `edits` scope. */
-  function restoreScope(files: readonly VersionFile[]): string {
-    const scopes = new Set(
-      files
-        .filter((file) => !file.asset)
-        .map((file) => {
-          if (file.key === 'site.json') return 'site'
-          if (file.key === 'redirects.json') return 'redirects'
-          if (file.key && MEDIA_FILE.test(file.key)) return 'media'
-          const page = file.key ? /^pages\/([^/]+)\.json$/.exec(file.key) : null
-          return page?.[1] ? scopeKey({ kind: 'page', slug: page[1] }) : 'edits'
-        }),
-    )
-    const [only] = scopes
-    return scopes.size === 1 && only ? only : 'edits'
-  }
-
   /** The bytes of a project file at `ref`. JSON comes from what is in memory, where the store keeps files there. */
   async function bytesAt(file: string, ref: string): Promise<Uint8Array | undefined> {
     if (options.perRequest && file.endsWith('.json')) {
@@ -601,7 +579,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     }
   }
 
-  function versionsOn(targetFor: (scope: string) => Target, undo: NonNullable<VersionsPort['undo']>): VersionsPort {
+  function versionsWith(undo: NonNullable<VersionsPort['undo']>): VersionsPort {
     async function read(sha: string, file: string): Promise<Uint8Array | undefined> {
       return isSha(sha) && isProjectPath(file) ? bytesAt(file, sha) : undefined
     }
@@ -667,36 +645,6 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
         }
         const pending = cursor === undefined && prMode ? await pendingCommits(base) : []
         return { commits: [...pending, ...shown], ...(next ? { cursor: next } : {}), branch: base, restoreCommits: true }
-      },
-
-      async restore(sha, { paths, also }) {
-        const found = await get(sha, also)
-        if (!found) throw new VersionError('not_found', 'There is no such commit.')
-        const chosen = paths === undefined ? found.files : found.files.filter((file) => paths.includes(file.path))
-        if (chosen.length === 0) throw new VersionError('empty', 'That commit changed none of those files.')
-        const target = targetFor(restoreScope(chosen))
-        const ref = await target.readRef()
-        const current = async (file: string) => {
-          const reply = await fetchBytes(contentsRoute(inRepo(file), ref))
-          return reply.status === 200 ? reply.bytes : undefined
-        }
-        const changes = await planRestore(found.commit.sha, chosen, {
-          read,
-          exists: async (file) => (await current(file)) !== undefined,
-          same: async (file, bytes) => {
-            const now = await current(file)
-            return now !== undefined && now.length === bytes.length && now.every((byte, index) => byte === bytes[index])
-          },
-        })
-        if (changes.length === 0) throw new VersionError('empty', 'Those files are already as they were in that commit.')
-        const created = await commitOn(
-          target,
-          changes.map((change) =>
-            'remove' in change ? { path: inRepo(change.path), remove: true } : { path: inRepo(change.path), bytes: change.bytes },
-          ),
-          () => restoreMessage(found.commit.short, changes),
-        )
-        return { ...(created ? { commit: created.slice(0, 7) } : {}), ...changeSummary(changes) }
       },
     }
   }
@@ -820,10 +768,7 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
   if (!prMode) {
     return {
       ...view(direct),
-      versions: versionsOn(
-        () => direct,
-        async () => undoSpace(direct),
-      ),
+      versions: versionsWith(async () => undoSpace(direct)),
     }
   }
 
@@ -977,6 +922,6 @@ export function githubStore(options: GithubStoreOptions): ContentStore {
     // An image uploaded in pull request mode lives on the uploads branch until it is merged, so look there as well.
     readAsset: uploadScope.readAsset,
     scoped,
-    versions: versionsOn((scope) => scopeTarget(scope), undoIn),
+    versions: versionsWith(undoIn),
   }
 }

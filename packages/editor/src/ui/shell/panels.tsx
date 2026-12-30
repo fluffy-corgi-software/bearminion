@@ -87,6 +87,7 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
     }
     return <p class="bm-note">This address is not a content document. Site settings are still editable.</p>
   }
+  const locales = doc.catalog.value?.locales
   const archiveOf = ref.kind === 'archive' ? doc.taxonomies.value.find((item) => item.id === ref.taxonomy) : undefined
   const archiveTerm = archiveOf && doc.terms.value[archiveOf.id]?.find((item) => item.slug === page.slug)
   // Renamed and not saved yet, with a public address to lose: a draft never had one.
@@ -109,7 +110,7 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
           terms={doc.terms.value[archiveOf.id] ?? []}
           term={archiveTerm}
           keysShown
-          translated={(doc.catalog.value?.locales?.list.length ?? 0) > 1}
+          translated={(locales?.list.length ?? 0) > 1}
           templateSeo={page.seo as unknown as ArchiveSeoFields}
           onBack={() => {}}
           onTranslated={() => refreshTerms(archiveOf.id)}
@@ -149,6 +150,7 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
               }
         }
         kind={documentKind(ref)}
+        otherLanguage={locales !== undefined && locales.current !== locales.default}
         address={ref.kind === 'listing' || ref.kind === 'archive' ? location.pathname : (doc.href.value ?? undefined)}
         fields={ref.kind === 'listing' || ref.kind === 'archive' ? null : (doc.typeInfo.value?.fields ?? null)}
         images={doc.images.value}
@@ -179,7 +181,7 @@ export function PagePanel({ catalog }: { catalog: Catalog }) {
               taxonomies={doc.taxonomies.value}
               terms={doc.terms.value}
               value={page.terms}
-              draft={page.status === 'draft' || page.fields?.draft === true}
+              draft={isDraft(page)}
               pending={doc.newTerms.value}
               onChange={(terms) => {
                 const { terms: _old, ...rest } = page

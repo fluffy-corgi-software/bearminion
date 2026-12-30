@@ -1,5 +1,16 @@
 import { z } from 'zod'
-import { type Entry, entryKey, entryPath, HOME_SLUG, type MultiType, NOT_FOUND_SLUG, type SingleType } from '../content-types.js'
+import { fieldDefinitions } from '../collections.js'
+import {
+  type Entry,
+  entryKey,
+  entryPath,
+  HOME_SLUG,
+  type MultiType,
+  NOT_FOUND_SLUG,
+  NOT_FOUND_TYPE,
+  type SingleType,
+} from '../content-types.js'
+import { hasDraftField, withDraft } from '../draft-status.js'
 import type { EditorContext } from '../editor-context.js'
 import { localePath, localizedKey } from '../locales.js'
 import { isSystemPage } from '../page.js'
@@ -228,10 +239,13 @@ async function createTranslation(
 ): Promise<Response> {
   const locales = rootOf(context).locales
   if (!locales) return problem(404, 'not_found', 'This site has one language.')
-  // A translation starts as a draft, so nothing half-translated is published.
+  // A translation starts as a draft, so nothing half-translated is published. Not the 404 page: it has no status.
+  const draft = target.type.id !== NOT_FOUND_TYPE
+  const ownField = target.type.fields !== null && hasDraftField(fieldDefinitions(target.type.fields))
   const retitled = (page: Entry, slug: string): Entry => {
     const title = input.title ?? page.title
-    return { ...structuredClone(page), slug, title, seo: { ...page.seo, title: input.title ?? page.seo.title }, status: 'draft' }
+    const copy = { ...structuredClone(page), slug, title, seo: { ...page.seo, title: input.title ?? page.seo.title } }
+    return draft ? withDraft(copy, true, ownField) : copy
   }
   if (target.kind === 'single') {
     const { type } = target

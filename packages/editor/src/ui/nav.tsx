@@ -18,6 +18,7 @@ import {
   type NavDrop,
   type NavLink,
 } from '../draft.js'
+import { foldText } from '../slugify.js'
 
 export interface LinkPage {
   slug: string
@@ -115,11 +116,11 @@ function TargetCombobox({
   const search = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const box = usePanelBox(open, () => trigger.current?.closest('.bm-linkfield') ?? trigger.current)
-  const needle = query.trim().toLowerCase()
+  const needle = foldText(query)
   const shown = groups
     .map((group) => ({
       ...group,
-      options: group.options.filter((option) => !needle || `${option.label} ${option.value}`.toLowerCase().includes(needle)),
+      options: group.options.filter((option) => foldText(`${option.label} ${option.value}`).includes(needle)),
     }))
     .filter((group) => group.options.length > 0)
   const flat = shown.flatMap((group) => group.options)

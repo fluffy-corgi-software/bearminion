@@ -1,9 +1,10 @@
 import { z } from 'zod'
-import type { ListMeta } from '../api-types.js'
+import type { ListMeta, SingleListItem } from '../api-types.js'
 import { fieldDefinitions } from '../collections.js'
 import {
   type ContentType,
   createEntrySchema,
+  type Entry,
   entryKey,
   entryPath,
   HOME_SLUG,
@@ -11,10 +12,12 @@ import {
   NOT_FOUND_SLUG,
   PAGINATION_SEGMENT,
   reservedSlugs,
+  type SingleType,
   sortEntries,
 } from '../content-types.js'
 import { createEntryBodySchema, type CreateEntryRequest } from '../create-entry.js'
 import { nextSectionId, type SectionDraft } from '../draft.js'
+import { hasDraftField, withDraft } from '../draft-status.js'
 import type { EditorContext } from '../editor-context.js'
 import type { SectionRegistry } from '../model.js'
 import { isSystemPage } from '../page.js'
@@ -25,7 +28,7 @@ import { isDraft } from '../routing.js'
 import { fieldIssues } from '../validate.js'
 import { badSlug, json, problem, readJsonBody, validation } from './body.js'
 import { at, contextIn, entryRoute, isPages, noun, rootOf, scoped, taxonomiesOf, typesOf } from './context.js'
-import { addedOrphans, entriesIn, loadStoredPages, missingAssets, type StoredPage, writeDocuments } from './documents.js'
+import { addedOrphans, entriesIn, loadStoredPages, missingAssets, readStoredJson, type StoredPage, writeDocuments } from './documents.js'
 import { movedRedirects, publishedAddresses, readRedirects, redirectWrites } from './redirects.js'
 import { siteLang } from './site.js'
 import { entryTermIssues } from './taxonomies.js'
@@ -125,11 +128,36 @@ async function entryTranslations(
     )
 }
 
+/** The declared singles by type id, on a site in more than one language: see {@link SingleListItem}. */
+async function singleItems(context: EditorContext): Promise<Record<string, SingleListItem>> {
+  const locales = rootOf(context).locales
+  if (!locales || locales.list.length < 2) return {}
+  const here = context.locale ?? locales.default
+  const others = locales.list.filter((code) => code !== here)
+  /** The document in `code`, or null where there is no file. One that cannot be read goes by the label of its type. */
+  const written = async (type: SingleType, code: string): Promise<Pick<Entry, 'title' | 'status' | 'fields'> | null> => {
+    const unreadable: string[] = []
+    const stored = await readStoredJson(contextIn(context, code), type.key, 'page', unreadable, type.id)
+    return stored === undefined && unreadable.length === 0 ? null : { title: type.label, ...(stored as Entry | undefined) }
+  }
+  const declared = typesOf(context).singles.filter((type) => !type.builtIn)
+  const items = declared.map(async (type): Promise<[string, SingleListItem]> => {
+    const titles = others.map(async (code) => [code, (await written(type, code))?.title ?? null] as const)
+    const translations = Object.fromEntries(await Promise.all(titles))
+    // In the site's own language a single is always published, written or not.
+    if (context.locale === undefined) return [type.id, { translations }]
+    const own = await written(type, here)
+    return [type.id, { ...(own === null ? { missing: true } : isDraft(own) ? { draft: true } : {}), translations }]
+  })
+  return Object.fromEntries(await Promise.all(items))
+}
+
 export async function getPages(context: EditorContext): Promise<Response> {
   const loaded = await loadStoredPages(context)
   if (loaded.response) return loaded.response
   const linked = await entryTranslations(context, typesOf(context).pages)
   if (linked instanceof Response) return linked
+  const singles = await singleItems(context)
   return json(200, {
     pages: await Promise.all(
       loaded.pages.map(async (entry) => ({
@@ -145,6 +173,7 @@ export async function getPages(context: EditorContext): Promise<Response> {
         ...(await listMeta(context, entry)),
       })),
     ),
+    ...(Object.keys(singles).length > 0 ? { singles } : {}),
   })
 }
 
@@ -396,19 +425,15 @@ function draftPage(
   const slug = readSlug(input.slug)
   if (slug === null) return { response: badSlug() }
   const seo = { title: input.title, description: '', noindex: false, nofollow: false }
-  const status = input.status === 'draft' ? { status: 'draft' as const } : {}
+  const ownField = type.fields !== null && hasDraftField(fieldDefinitions(type.fields))
+  // A draft is written the way its type keeps one. A copied entry brings its own fields, a published one's `draft: false` too.
+  const started = <TPage extends object>(page: TPage): TPage => (input.status === 'draft' ? withDraft(page, true, ownField) : page)
   // A new entry starts with something in each required field, so it can be created from a title alone and filled in
   // afterwards. What the body sends wins; the type's schema still has the last word.
   const fields = type.fields || input.fields ? { fields: { ...(type.fields ? starterFields(type.fields) : {}), ...input.fields } } : {}
   const allowed = (name: string): boolean => type.sections === null || type.sections.includes(name)
-  const drafted = (...definitions: SectionRegistry[string][]) => ({
-    slug,
-    title: input.title,
-    seo,
-    sections: startingSections(definitions),
-    ...status,
-    ...fields,
-  })
+  const drafted = (...definitions: SectionRegistry[string][]) =>
+    started({ slug, title: input.title, seo, sections: startingSections(definitions), ...fields })
 
   if (input.template === undefined) {
     // The names were checked against the registry when the content model loaded.
@@ -446,14 +471,13 @@ function draftPage(
     }
   }
   return {
-    page: {
+    page: started({
       slug,
       title: input.title,
-      ...status,
       seo,
       sections: structuredClone(source.page.sections),
       ...(input.fields === undefined && source.page.fields ? { fields: structuredClone(source.page.fields) } : fields),
-    },
+    }),
   }
 }
 

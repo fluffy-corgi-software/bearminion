@@ -2,13 +2,15 @@ import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import type { PageDraft } from '../../draft.js'
 import type { ContentTypeInfo } from '../../api-types.js'
+import { canBeDraft, hasDraftField, isDraftField, withDraft } from '../../draft-status.js'
 import { isSystemPage } from '../../page.js'
+import { isDraft } from '../../routing.js'
 import type { LibraryImage } from '../image-field.js'
 import { Icon } from '../icons.js'
 import { Field } from './fields.js'
 import { Segmented } from './segmented.js'
 import { SeoCard } from './seo-card.js'
-import { hasDraftField, isDraftField, TypeFieldsForm } from './type-fields-form.js'
+import { TypeFieldsForm } from './type-fields-form.js'
 
 export function PageForm({
   page,
@@ -20,6 +22,7 @@ export function PageForm({
   onChange,
   canRename,
   kind = 'page',
+  otherLanguage = false,
   fixedReason,
   oldAddress,
   address,
@@ -48,6 +51,8 @@ export function PageForm({
   canRename: boolean
   /** What is open: a page (the home and 404 pages included), an entry of a declared type, a single, a listing page, or a taxonomy's archive template. */
   kind?: 'page' | 'entry' | 'single' | 'listing' | 'archive'
+  /** True when the language edited is not the site's own: there the home page and the singles can be drafts too. */
+  otherLanguage?: boolean
   /** Why the slug cannot change, when `canRename` is false. */
   fixedReason?: string
   /** A published document whose slug was changed: its address until the save, and whether that will lead to the new one. */
@@ -80,13 +85,12 @@ export function PageForm({
   const isHome = kind === 'page' && page.slug === 'index'
   const isSystem = kind === 'page' && isSystemPage(page.slug)
   const heading = { page: 'Page', entry: 'Entry', single: 'Page', listing: 'Listing page', archive: 'Archive template' }[kind]
-  // Only a page or an entry at its own address can be a draft. A type with its own `draft` field gets the same control,
-  // stored in that field, so the build and the lists read it as they always did.
-  const draftField = kind === 'entry' && hasDraftField(fields)
-  const hasStatus = (kind === 'page' && !isHome && !isSystem) || kind === 'entry'
+  const hasStatus = canBeDraft(isHome ? 'home' : isSystem ? 'system' : kind, otherLanguage)
+  // A type with its own `draft` field gets the same control, stored in that field.
+  const draftField = hasStatus && hasDraftField(fields)
   // The Status control above edits the `draft` field, so the Fields group leaves it out.
   const typeFields = (fields ?? []).filter((field) => !(draftField && isDraftField(field)))
-  const isDraft = draftField ? page.fields?.draft === true : page.status === 'draft'
+  const drafted = isDraft(page)
   return (
     <>
       <div class="bm-stack">
@@ -136,7 +140,7 @@ export function PageForm({
             }
           />
         )}
-        {oldAddress && !isDraft && (
+        {oldAddress && !drafted && (
           <label class="bm-label bm-check">
             <input type="checkbox" checked={oldAddress.redirect} onChange={(event) => oldAddress.onChange(event.currentTarget.checked)} />
             <span>
@@ -148,23 +152,19 @@ export function PageForm({
           <div class="bm-stack bm-stack-tight">
             <Segmented
               label="Status"
-              value={isDraft ? 'draft' : 'published'}
+              value={drafted ? 'draft' : 'published'}
               options={[
                 { value: 'published', label: 'Published', dot: 'published' },
                 { value: 'draft', label: 'Draft', dot: 'draft' },
               ]}
-              onChange={(value) => {
-                if (draftField) {
-                  onChange({ ...page, fields: { ...page.fields, draft: value === 'draft' } })
-                  return
-                }
-                // Published is the default, so it is stored as no status at all: older files stay as they are.
-                const { status: _status, ...rest } = page
-                onChange(value === 'draft' ? { ...rest, status: 'draft' } : rest)
-              }}
+              onChange={(value) => onChange(withDraft(page, value === 'draft', draftField))}
             />
             <p class="bm-hint">
-              {isDraft ? 'Left out of the build and the sitemap. Visible here in the editor.' : 'Included in the build.'}
+              {!drafted
+                ? 'Included in the build.'
+                : isHome
+                  ? 'Left out of the build and the sitemap, and the language switcher does not offer this language. Visible here in the editor.'
+                  : 'Left out of the build and the sitemap. Visible here in the editor.'}
             </p>
           </div>
         )}

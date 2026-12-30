@@ -69,6 +69,16 @@ const plan = () => ({
           after: 'Old',
         },
         {
+          id: `${HOME}#field/status`,
+          kind: 'field',
+          label: 'Status',
+          path: 'status',
+          state: 'ready',
+          now: 'draft',
+          after: 'published',
+          publishes: true,
+        },
+        {
           id: `${HOME}#sections/hero/props.heading`,
           kind: 'field',
           label: 'Hero · heading',
@@ -216,15 +226,22 @@ describe('history UI', () => {
     const dialog = root.querySelector('[role="dialog"]')
     expect(dialog?.getAttribute('aria-label')).toBe('Choose what to undo')
     expect(dialog?.textContent).toContain('adds one new commit')
-    // Ticked: as the commit left it. Not ticked: changed since, and a page the undo would delete.
+    // Ticked: as the commit left it. Not ticked: changed since, and a page the undo would delete or publish.
     expect([box('Home: Hero · heading')?.checked, box('Home: Title')?.checked, box('News: Added')?.checked]).toEqual([true, false, false])
+    expect(box('Home: Status')?.checked).toBe(false)
+    const status = box('Home: Status')?.closest('li')
+    expect(status?.querySelector('.bm-badge')?.textContent).toBe('Publishes it')
+    expect([...(status?.querySelectorAll('.bm-diff-chip') ?? [])].map((chip) => chip.textContent)).toEqual([
+      'Now: draft',
+      'After the undo: published',
+    ])
     expect(box('Home: SEO title')).toBeNull()
     const since = dialog?.querySelector('[aria-label="Changed since"]')
     expect(since?.textContent).toContain('Newest title')
     expect(dialog?.textContent).toContain('Already undone')
     expect(button('Undo 2 changes')).toBeTruthy()
 
-    // The page and the redirect that was written with it go together. "Select all" leaves the other two alone.
+    // The page and the redirect that was written with it go together. "Select all" leaves the other three alone.
     await click(box('Redirects: /old'))
     expect(button('Undo 1 change')).toBeTruthy()
     await click(box('News: Added'))
@@ -235,7 +252,7 @@ describe('history UI', () => {
     await click(box('Select all'))
     await click(box('News: Added'))
     await click(box('Redirects: /old'))
-    expect(box('Home: Title')?.checked).toBe(false)
+    expect([box('Home: Title')?.checked, box('Home: Status')?.checked]).toEqual([false, false])
 
     const discard = vi.spyOn(editor.session, 'discardAndGo').mockImplementation(() => {})
     vi.spyOn(editor.session, 'writeLists').mockImplementation(async (run) => {

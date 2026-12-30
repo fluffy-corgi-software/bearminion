@@ -70,6 +70,50 @@ describe('undoing the fields of a page', () => {
     expect(written(from, 'field/terms.tags')).toEqual(page({ status: 'draft', terms: { categories: ['news'] } }))
   })
 
+  it('says "published" for a page whose file has no status, in both directions', () => {
+    const row = { id: 'field/status', kind: 'field', label: 'Status', path: 'status' }
+    const drafted = source(page(), page({ status: 'draft' }))
+    expect(undoChanges(drafted)).toEqual([{ ...row, state: 'ready', now: 'draft', after: 'published', publishes: true }])
+    expect(written(drafted)).toEqual(page())
+    const published = source(page({ status: 'draft' }), page())
+    expect(undoChanges(published)).toEqual([{ ...row, state: 'ready', now: 'published', after: 'draft' }])
+    expect(written(published)).toEqual(page({ status: 'draft' }))
+    // Published again since, whether the file says it or leaves it out.
+    for (const now of [page(), page({ status: 'published' })]) {
+      expect(undoChanges(source(page(), page({ status: 'draft' }), now))).toMatchObject([{ state: 'undone', now: 'published' }])
+    }
+    // A file that says so now, and did not before, says the same.
+    expect(undoChanges(source(page(), page({ status: 'published' })))).toEqual([])
+  })
+
+  it('says the same for a type with a draft switch of its own', () => {
+    const post = (draft?: boolean) => page({ fields: { excerpt: 'Short', ...(draft === undefined ? {} : { draft }) } })
+    const row = { id: 'field/fields.draft', kind: 'field', label: 'Status', path: 'fields › draft', state: 'ready' }
+    expect(undoChanges(source(post(false), post(true)))).toEqual([{ ...row, now: 'draft', after: 'published', publishes: true }])
+    expect(undoChanges(source(post(true), post()))).toEqual([{ ...row, now: 'published', after: 'draft' }])
+    expect(written(source(post(), post(true)))).toEqual(post())
+    // A text that is only called so.
+    const text = (draft: string) => page({ fields: { draft } })
+    expect(undoChanges(source(text('One'), text('Two')))).toEqual([{ ...row, label: 'Fields › draft', now: 'Two', after: 'One' }])
+  })
+
+  it('says which change publishes the page: the one that takes its last draft mark', () => {
+    const publishing = (from: UndoSource) => undoChanges(from).flatMap((change) => (change.publishes ? [change.id] : []))
+    const post = (status: string | undefined, draft: boolean) => page({ ...(status ? { status } : {}), fields: { draft } })
+    // Set to draft in one commit, by one mark or by both. With both, the undo of the second one is what publishes it.
+    expect(publishing(source(page(), page({ status: 'draft', title: 'New' })))).toEqual(['field/status'])
+    const both = source(post(undefined, false), post('draft', true))
+    expect(publishing(both).sort()).toEqual(['field/fields.draft', 'field/status'])
+    expect(written(both, 'field/status')).toEqual(post(undefined, true))
+    // The other mark was there before the commit, or came after it: the page stays a draft.
+    expect(publishing(source(post('draft', false), post('draft', true)))).toEqual([])
+    expect(publishing(source(post(undefined, false), post(undefined, true), post('draft', true)))).toEqual([])
+    // Nothing is published by what a published page gets back, or by a page that is gone.
+    expect(publishing(source(page({ status: 'draft' }), page()))).toEqual([])
+    expect(publishing(source(page(), page({ status: 'draft' }), page()))).toEqual([])
+    expect(publishing(source(page(), page({ status: 'draft' }), null, { now: undefined }))).toEqual([])
+  })
+
   it('says a page that is gone from its address cannot be changed', () => {
     const from = source(page({ title: 'A' }), page({ title: 'B' }), null, { now: undefined })
     expect(undoChanges(from)[0]).toMatchObject({ state: 'blocked', reason: 'It was deleted, or its address changed, since.' })
@@ -295,6 +339,29 @@ describe('other files', () => {
     const overlay = source(undefined, { name: 'Demo (de)' }, undefined, { shape: 'overlay', now: { name: 'Demo (de)' } })
     expect(summary(overlay)).toEqual([['field/name', 'ready']])
     expect(undone(overlay)).toEqual({ remove: PATH })
+  })
+
+  it('search engines and the sitemap, on while the settings do not say', () => {
+    const settings = (extra: Doc) => ({ name: 'Demo', seo: { titleTemplate: '%s', ...extra } })
+    const off = source(settings({}), settings({ robots: false, sitemap: false }), undefined, {
+      shape: 'site',
+      now: settings({ robots: false, sitemap: false }),
+    })
+    const row = (key: string, name: string) => ({
+      id: `field/seo.${key}`,
+      kind: 'field',
+      label: `Site · ${name}`,
+      path: `seo › ${key}`,
+      state: 'ready',
+    })
+    expect(undoChanges(off)).toEqual([
+      { ...row('robots', 'search engines'), now: 'off', after: 'on' },
+      { ...row('sitemap', 'sitemap'), now: 'off', after: 'on' },
+    ])
+    expect(written(off, 'field/seo.robots')).toEqual(settings({ sitemap: false }))
+    const on = source(settings({ robots: false }), settings({}), undefined, { shape: 'site', now: settings({}) })
+    expect(undoChanges(on)).toEqual([{ ...row('robots', 'search engines'), now: 'on', after: 'off' }])
+    expect(written(on)).toEqual(settings({ robots: false }))
   })
 
   it('redirects one by one, whatever dates they carry', () => {

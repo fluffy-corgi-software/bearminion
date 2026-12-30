@@ -173,6 +173,16 @@ describe('editor overlay', () => {
     await page.getByRole('option', { name: '#features' }).first().waitFor()
     await page.getByRole('option', { name: '#faq' }).first().waitFor()
     await shot(page, 'link_picker_anchors.png')
+    // As in every list of the editor, accents make no difference to the search.
+    await page.getByRole('searchbox', { name: 'Search link targets' }).fill('Féatures')
+    await expect
+      .poll(() =>
+        page
+          .getByRole('option')
+          .allInnerTexts()
+          .then((options) => options.join()),
+      )
+      .toContain('#features')
     await page.close()
   }, 90_000)
 
@@ -1158,6 +1168,25 @@ describe('editor overlay', () => {
     await openScreen(page, 'Site status')
     await page.getByRole('region', { name: 'Status' }).waitFor()
     expect(errors).toEqual([])
+    await page.close()
+  }, 60_000)
+
+  it('offers a newer stylesheet in Site status without calling the site out of date', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    await page.route('**/status', async (route) => {
+      const response = await route.fetch()
+      const status = (await response.json()) as { siteFiles: Record<string, unknown> }
+      status.siteFiles = { total: 59, changed: [], styles: { path: 'src/styles/global.css', state: 'update' } }
+      await route.fulfill({ response, json: status })
+    })
+    await openClean(page, origin)
+    await openScreen(page, 'Site status')
+    const files = page.locator('[data-site-files]')
+    await files.getByText('59 · all up to date').waitFor()
+    await files.getByText('npx bearminion@latest add site-files --styles', { exact: true }).waitFor()
+    expect(await files.getByRole('listitem').textContent()).toBe('src/styles/global.cssOlder, kept')
+    await files.scrollIntoViewIfNeeded()
+    await shot(page, 'site_status_styles.png')
     await page.close()
   }, 60_000)
 

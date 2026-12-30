@@ -50,6 +50,19 @@ export interface PageListItem extends ListMeta {
   translations?: Record<string, string | null>
 }
 
+/**
+ * A declared single, by type id under `singles` in `GET /pages`, on a site in more than one language: what a page's own
+ * entry says there. A single has one document per language, at the same file name.
+ */
+export interface SingleListItem {
+  /** In another language than the site's own, where a single is published only once it is written: a draft there. */
+  draft?: boolean
+  /** In another language than the site's own: nobody has written it there yet. */
+  missing?: boolean
+  /** Its document in each other language (the title), or null where there is none. */
+  translations: Record<string, string | null>
+}
+
 /** One type in `GET /types`. */
 export interface ContentTypeInfo {
   id: string
@@ -216,7 +229,7 @@ export interface UploadedImage {
   usages?: string[]
   /** With `?usage=1`: the same places, in the same order, with their address and alt text. */
   uses?: ImageUse[]
-  /** With `?usage=1`, on a site in several languages: the library's alt texts by language, those that have one. */
+  /** On a site in several languages: the library's alt texts by language, those that have one. */
   alts?: Record<string, string>
 }
 

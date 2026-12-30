@@ -44,46 +44,13 @@ describe('githubStore versions', () => {
     expect(text(await versions.read(page.commits[0]!.sha, 'content/pages/a.json'))).toBe('{}')
   })
 
-  it('restores the files of a commit as a new commit, with the images they point at', async () => {
-    const { github, versions } = setup({
-      'content/pages/index.json': '{"t":"one","img":"src/assets/uploads/hero.png"}',
-      'content/pages/about.json': '{"t":"about"}',
-      'src/assets/uploads/hero.png': 'png',
-    })
-    const one = github.head
-    github.push({ 'content/pages/index.json': '{"t":"two"}', 'content/pages/about.json': '{"t":"about 2"}' }, 'two')
-    github.remove(['src/assets/uploads/hero.png'], 'remove hero')
-
-    const count = github.commitCount
-    const result = await versions.restore(one, { paths: ['content/pages/index.json'] })
-    expect(result.written.sort()).toEqual(['content/pages/index.json', 'src/assets/uploads/hero.png'])
-    expect(github.commitCount).toBe(count + 1)
-    expect(github.text('content/pages/index.json')).toContain('"one"')
-    expect(github.text('src/assets/uploads/hero.png')).toBe('png')
-    expect(github.text('content/pages/about.json')).toContain('about 2')
-    expect(github.commits.at(-1)?.message).toMatch(/^Restore 2 files from c00000/)
-    expect(result.commit).toBe(github.head.slice(0, 7))
-  })
-
-  it('says when there is nothing to restore', async () => {
-    const { github, versions } = setup({ 'content/pages/index.json': '{}' })
-    await expect(versions.restore(github.head, {})).rejects.toMatchObject({ code: 'empty' })
-    await expect(versions.restore('abcdef1', {})).rejects.toMatchObject({ code: 'not_found' })
-  })
-
-  it('in pull request mode, lists unmerged saves and restores onto the entry branch', async () => {
+  it('in pull request mode, lists unmerged saves first, with their branch', async () => {
     const { github, store, versions } = setup({ 'content/pages/about.json': '{"t":"one"}' }, { mode: 'pr' })
-    const one = github.head
     github.push({ 'content/pages/about.json': '{"t":"two"}' }, 'published two')
     await store.scoped!('page:about').apply([{ type: 'write', key: 'pages/about.json', text: '{"t":"draft"}' }])
 
     const page = await versions.list({ limit: 10 })
     expect(page.commits[0]).toMatchObject({ message: 'Update content/pages/about.json', branch: 'bearminion/page-about' })
     expect(page.commits.slice(1).map((item) => item.branch)).toEqual([undefined, undefined])
-
-    await versions.restore(one, {})
-    // Onto the open pull request of that page, not the published branch.
-    expect(github.text('content/pages/about.json', 'bearminion/page-about')).toBe('{"t":"one"}')
-    expect(github.text('content/pages/about.json')).toBe('{"t":"two"}')
   })
 })

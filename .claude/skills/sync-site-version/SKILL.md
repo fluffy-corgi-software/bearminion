@@ -38,7 +38,11 @@ Known places: the hero badge in `apps/web/content/pages/index.json` (`tag`, for 
 | `bearminion({...})` options, env variables | `docs/integration.md` |
 | Dev API endpoints or responses | `docs/dev-api.md` |
 | `create-bearminion` flags, prompts, output | `docs/getting-started.md`, `packages/create-bearminion/README.md` |
-| New or changed template section | `docs/sections.md` (layouts, options, content, and the screenshots in `docs/images/sections/`), `templates/default/README.md`, then `apps/web` content if the site should use it |
+| Content types, taxonomies, locales, redirects | `docs/content-types.md`, `docs/taxonomies.md`, `docs/locales.md`, `docs/redirects.md` |
+| Hosted editor, sign-in, pull request mode | `docs/hosted-editor.md`, and `SECURITY.md` when it is about access or tokens |
+| `npx bearminion` commands, updating a site's own files | `docs/cli.md`, `docs/updating.md` |
+| Forms and their hosts | `docs/forms/` |
+| New or changed template section | Its page in `docs/sections/` (layouts, options, content, and the screenshots in `docs/images/sections/`), `docs/sections/README.md`, `templates/default/README.md`, then `apps/web` content if the site should use it |
 | Any user-facing feature | Claims on bearminion.com: features, FAQ, stats, hero, video label |
 | A release, or a pull request that ships one | The Changelog section on bearminion.com (`apps/web/content/pages/index.json`, id `changelog`): the release this pull request ships first, the two before it after, each with a title, three lines and its `CHANGELOG.md` anchor; the hero demo's trust line (`17 sections · 50 layouts`) when the counts change |
 
@@ -47,7 +51,7 @@ Rules:
 1. `docs/*.md` is the single source for docs.bearminion.com. Keep each page's `title` and `description` frontmatter and do not add an `# H1`. Use `other.md#anchor` links; the build rewrites and checks them.
 2. Never edit template code inside `apps/web`; it is copied from `templates/default` by `scripts/sync-template.mjs`. Change the template, then run the sync.
 3. `apps/web/content` and `src/assets/uploads` are the site's own. Keep the editor's sorted-key JSON layout; prefer saving through the editor (`pnpm web:dev`) so Zod validates the write.
-4. Copy follows `claude/bearminion-brand-voice.md` (project doc): plain facts in docs, personality in intros and warnings.
+4. Docs state plain facts, with personality only in intros and warnings. No marketing words ("seamless", "powerful", "next-generation"). The maintainer keeps the full brand voice guide outside this repository: ask for it before writing website copy.
 5. Prefer "latest" over a version number in prose. A number is only for the badge and release notes.
 6. A changeset is required for any change to a published package. The `bearminion` and `create-bearminion` bump together.
 
