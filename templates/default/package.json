@@ -18,7 +18,7 @@
     "@fontsource/instrument-serif": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.5.3",
+    "astro": "^7.5.4",
     "bearminion": "^1.32.2",
     "class-variance-authority": "^0.7.1",
     "sharp": "^0.35.6",
